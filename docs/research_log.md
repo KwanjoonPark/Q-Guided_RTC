@@ -114,3 +114,13 @@ now defaults to `all` (EXP002 as run kept 1 per task; not re-run); (2) no run id
 `outputs/<EXP>/demo_videos/<run label>/<method>/<suite>/task<t>_ep<k>_<RESULT>.mp4` (run label = run tag, `_2`, `_3`
 for repeated tags), the overlay shows `EXP002 · sweep` instead of the run id, and run ids appear only in `index.csv`
 and in the run directories themselves (kept unique so results are never overwritten).
+
+
+## 2026-11-27 — EXP002 additional metrics (no new rollouts)
+
+Shared metric module `qguided_rtc.analysis.metrics` (overall / suite / task, paired success steps; reusable for
+RTC / QGF / AGF), called from the EXP002 analysis; existing outputs verified byte-identical, 6 tables + 6 figures added.
+Control frequency 20 Hz confirmed in configs and robosuite (`control_timestep` 0.05 s). Key results: success step on
+common successes unchanged across s (Δ −0.7 / +1.3 / −0.2 steps, CIs include 0) — the benefit of small s is fewer
+timeouts, not faster success; NFE / episode 50 → 85 → 197; inference per 100 steps 1.02 → 4.91 s; simulated success
+time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Metric definitions: protocol §7.

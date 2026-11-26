@@ -142,3 +142,28 @@ $QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<run label>/<method>/<suite>/task<t>_ep<k>_<
 - **Pairing tolerance.** Proprioceptive state must be identical; rendered initial images may differ by < 1.0 in their
   [0, 1]-scaled pixel sum (rare EGL pixel noise, D16). Report bitwise-identical counts and a sensitivity analysis on
   the exactly identical pairs.
+
+## 7. Metric definitions and aggregation (`qguided_rtc.analysis.metrics`, reused by every experiment)
+
+Computed only from what the runs recorded (`tasks_completed.jsonl` / `episodes.csv` / per-task chunk latencies);
+anything not recorded is `N/A`, never imputed. Levels: **overall** (all episodes of a method), **suite**, **task**
+(10 episodes). Unless stated, values are episode-weighted means within the group.
+
+| Metric | Definition |
+|---|---|
+| Success rate | successes / episodes (LIBERO `check_success()`), 95% Wilson CI |
+| Timeout rate | episodes that reached the suite's step cap without success / episodes |
+| Success step (mean / median / p95) | env steps until the first success, **successful episodes only**; `N/A` if a group has none (never 0). The 10 settle no-op steps after reset are not counted. CI: task-cluster bootstrap (5,000) |
+| Average episode steps | mean env steps over all episodes (timeouts count at the cap) |
+| Paired success step | for a method pair (a → b), episodes with the same suite / task / episode index (same init state, env and sampling seed) that succeed under **both**; Δ = steps_b − steps_a; mean, median, task-bootstrap CI, counts faster / slower / equal, Wilcoxon signed-rank p (zero differences dropped). Removes the selection effect of comparing different success sets |
+| Inference latency (mean / median / p95) | steady-state `_get_action_chunk` wall time (CUDA-synchronised), pooled over all chunks of the group, first chunk of each job excluded (warm-up reported separately) |
+| Policy calls per episode | chunk generations per episode |
+| NFE per episode | action-expert velocity evaluations = policy calls × `num_steps` (10 Euler steps per chunk, read from `config_resolved.yaml`); VLM prefix passes per episode = policy calls (reported separately). Valid because base sampling has no extra evaluations; guided methods must log NFE directly |
+| Total inference time per episode | sum of the episode's chunk latencies (the first episode of a job includes the warm-up chunk) |
+| Inference cost per success | total inference time of all episodes in the group / successes (`N/A` if 0); also the mean over successful episodes only |
+| GPU peak memory | max over the group's tasks of `torch.cuda.max_memory_allocated` (reset at every task start; PyTorch allocations only, EGL rendering excluded); no per-episode value exists |
+| Action utilization | Σ executed actions / Σ generated actions (ratio of sums; theory s / H) |
+| Generated / executed / unused actions per episode | calls × `chunk_size` / env steps / generated − executed |
+| Inference time per 100 env steps | 100 × Σ inference time / Σ env steps |
+| Successful-episode wall-clock duration | mean `episode_wall_s` of successful episodes (synchronous simulation: reset + physics + inference + rendering); also without rendered episodes |
+| Simulated success completion time | success step / control frequency. Control frequency = `env.fps` in `config_resolved.yaml` (20 Hz; robosuite `control_timestep` 0.05 s = 25 × 2 ms MuJoCo substeps, verified 2026-11-27): robot time if actions run at 20 Hz without pauses. **Synchronous variant** (hypothetical): + the episode's inference time, i.e. a robot that stops during every chunk inference |

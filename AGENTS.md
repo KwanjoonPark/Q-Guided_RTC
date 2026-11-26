@@ -53,6 +53,8 @@ EXP id + `registry.yaml`), `docs/`, `references/`, `tests/` (unit = CPU, smoke =
 - Evaluation: `python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/<name>.yaml [--method <m>]`.
   Multi-arm / multi-GPU: `python -m qguided_rtc.evaluation.sweep --config <cfg>` (resumable), then
   `python -m qguided_rtc.analysis.horizon_sweep --config <cfg>` (integrity gate, tables, figures).
+- Metrics for any experiment: reuse `qguided_rtc.analysis.metrics` (definitions in `docs/experiment_protocol.md` §7);
+  do not re-implement success-step / cost metrics per experiment.
 - Paired comparisons rely on LIBERO's evaluation order (fresh env per task, episodes 0..9, batch size 1): keep it.
 - Demo videos (every reported rollout, any benchmark): the instruction at the very top, VLA information top-left
   (policy, checkpoint@revision, method incl. RTC/guidance, chunk/execute/flow steps, chunk latency), task information

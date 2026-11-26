@@ -21,14 +21,16 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from qguided_rtc.analysis import metrics
+from qguided_rtc.analysis.plotting import GRID, INK, INK_2, METHOD_COLORS, SEQ_BLUE
+from qguided_rtc.analysis.plotting import errbar as _errbar
+from qguided_rtc.analysis.plotting import save as _save
+from qguided_rtc.analysis.plotting import style as _style
 from qguided_rtc.evaluation.sweep import completed_task_records, list_suite_tasks, method_runs
 from qguided_rtc.utils.config import load_experiment_config
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SUITE_LABELS = {"libero_spatial": "Spatial", "libero_object": "Object", "libero_goal": "Goal", "libero_10": "Long"}
-# Categorical slots 1-3 of the dataviz reference palette (validated all-pairs, light mode); fixed per method.
-METHOD_COLORS = ["#257de0", "#f47230", "#00b894"]
-INK, INK_2, GRID = "#191919", "#666666", "#e6e6e6"
 IMAGE_SUM_TOL = 1.0  # max |delta| of a [0, 1]-scaled image's pixel sum still counted as the same rendered scene
 
 
@@ -62,6 +64,20 @@ def load_sweep(cfg: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame, dict[st
                 "chunk_ms_warmup": record["chunk_ms_warmup"], "official_successes": record["official"]["successes"],
             })  # fmt: skip
     return pd.DataFrame(episodes), pd.DataFrame(tasks), sources
+
+
+def run_settings(run_dirs: list[str]) -> dict[str, float]:
+    """Control frequency and flow steps as recorded in every used run's config_resolved.yaml (must agree)."""
+    import yaml
+
+    seen = set()
+    for run_dir in run_dirs:
+        cfg = yaml.safe_load((Path(run_dir) / "config_resolved.yaml").read_text())
+        seen.add((cfg["lerobot_eval_config"]["env"]["fps"], cfg["checked_policy_fields"]["num_steps"]))
+    if len(seen) != 1:
+        raise ValueError(f"runs disagree on (control_hz, num_steps): {seen}")
+    control_hz, num_steps = seen.pop()
+    return {"control_hz": float(control_hz), "num_steps": int(num_steps)}
 
 
 # ---------------------------------------------------------------------------------------------- statistics
@@ -360,33 +376,6 @@ def write_tables(prefix: Path, label: dict, mm, suite_sr, task_sr, paired, suite
 
 
 # ---------------------------------------------------------------------------------------------- figures
-def _style():
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    plt.rcParams.update({
-        "font.family": "DejaVu Sans", "font.size": 9, "axes.titlesize": 10, "axes.labelsize": 9,
-        "axes.edgecolor": INK_2, "axes.labelcolor": INK, "xtick.color": INK_2, "ytick.color": INK_2,
-        "text.color": INK, "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
-        "axes.grid.axis": "y", "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True,
-        "legend.frameon": False, "savefig.dpi": 200, "savefig.bbox": "tight", "pdf.fonttype": 42,
-    })  # fmt: skip
-    return plt
-
-
-def _save(fig, prefix: Path, name: str, data: pd.DataFrame) -> None:
-    for ext in ("png", "pdf"):
-        fig.savefig(prefix.with_name(f"{prefix.name}_{name}.{ext}"))
-    data.to_csv(prefix.with_name(f"{prefix.name}_{name}_data.csv"), index=False)
-
-
-def _errbar(ax, x, y, lo, hi):
-    ax.errorbar(x, y, yerr=[np.asarray(y) - np.asarray(lo), np.asarray(hi) - np.asarray(y)], fmt="none",
-                ecolor=INK_2, elinewidth=1, capsize=3, capthick=1, zorder=3)  # fmt: skip
-
-
 def write_figures(prefix: Path, label: dict, mm: pd.DataFrame, suite_sr: pd.DataFrame, task_sr: pd.DataFrame, task_info) -> None:
     plt = _style()
     methods = list(mm["method"])
@@ -482,8 +471,7 @@ def write_figures(prefix: Path, label: dict, mm: pd.DataFrame, suite_sr: pd.Data
     # Fig 6: task x horizon heatmap (sequential blue, one hue light -> dark).
     from matplotlib.colors import LinearSegmentedColormap
 
-    ramp = ["#f4f8fd", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"]
-    cmap = LinearSegmentedColormap.from_list("seq_blue", ramp)
+    cmap = LinearSegmentedColormap.from_list("seq_blue", SEQ_BLUE)
     wide = task_sr.pivot_table(index=["suite", "task_id"], columns="method", values="success_rate")
     wide = wide.reindex([(s, t) for s in suites for t in sorted(task_sr[task_sr["suite"] == s]["task_id"].unique())])[methods]
     fig, ax = plt.subplots(figsize=(5.6, 11.5))
@@ -559,6 +547,14 @@ def main(argv: list[str] | None = None) -> None:
             "rows": paired_exact.to_dict(orient="records")},
     }  # fmt: skip
     (tables / f"{exp}_analysis.json").write_text(json.dumps(analysis, indent=2, default=float))
+
+    # Additional metrics (metrics.py; same definitions for later RTC / QGF / AGF experiments).
+    settings = run_settings(integrity["runs_used"])
+    metric_tables = metrics.write_metric_tables(prefix, ep, tk, methods, **settings)
+    (tables / f"{exp}_master_metrics.md").write_text(metrics.master_markdown(metric_tables["overall"], label))
+    (tables / f"{exp}_suite_metrics.md").write_text(metrics.master_markdown(metric_tables["suite"], label, with_suite=True))
+    new_figures = metrics.write_metric_figures(figures / exp, metric_tables, ep, tk, methods, label)
+    print(f"[analysis] metric tables: master/suite/task/paired_success_steps ({settings}); figures: {new_figures}")
     agg_ok = bool(np.allclose(mm["success_rate"], mm["success_rate_task_mean"]))
     print(f"[analysis] episode mean == task mean for every method: {agg_ok}")
     print(mm[["method", "episodes", "successes", "success_rate", "latency_mean_ms", "policy_calls_per_episode"]].to_string(index=False))

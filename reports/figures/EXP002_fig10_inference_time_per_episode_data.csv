@@ -1,0 +1,16 @@
+group,method,inference_time_per_episode_s
+All,base_s50,2.327264995408058
+libero_spatial,base_s50,1.795128960828781
+libero_object,base_s50,2.0125983575153352
+libero_goal,base_s50,1.7088504931640625
+libero_10,base_s50,3.792482170124054
+All,base_s25,4.042850251743793
+libero_spatial,base_s25,3.2362665429592137
+libero_object,base_s25,3.451054696683883
+libero_goal,base_s25,2.9487257775020597
+libero_10,base_s25,6.535353989830018
+All,base_s10,9.495631575274468
+libero_spatial,base_s10,7.343956811342239
+libero_object,base_s10,7.3537613734436045
+libero_goal,base_s10,6.7539991721343995
+libero_10,base_s10,16.530808944177625
