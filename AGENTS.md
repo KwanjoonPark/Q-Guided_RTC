@@ -59,7 +59,10 @@ EXP id + `registry.yaml`), `docs/`, `references/`, `tests/` (unit = CPU, smoke =
   top-right (suite/task, episode, seed, init state, run, live step counter), and a SUCCESS/FAILURE banner held on the
   final frame. `qguided_rtc.evaluation.demo_video` does this for LIBERO runs (automatic in `libero_eval`). The annotated
   file must be the one people open first: `videos/` in each run (raw renders in `videos_raw/`) and the per-experiment
-  collection `$QRTC_OUTPUT_ROOT/<EXP>/demo_videos/` (+ `index.csv`). Always name that collection in reports.
+  collection `$QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<run label>/<method>/<suite>/` (+ `index.csv`). Always name that
+  collection in reports. Every episode of every experiment gets a demo video (`output.videos_per_task: all`, default).
+- Human-facing names use readable labels (suite / method / run tag such as `libero_spatial`, `base_s10`, `sweep`),
+  never raw run ids; unique run ids stay in run directories and `index.csv` for provenance.
 - The baseline (E0) is the official LeRobot pipeline. Do not change image preprocessing, normalisation, action
   chunking, sampling schedule or success detection for E0; new methods go in `configs/method/` + `src/`.
 - Full-benchmark evaluations, training runs, system-wide installs and anything needing `sudo` require the

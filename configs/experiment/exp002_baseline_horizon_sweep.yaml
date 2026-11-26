@@ -19,7 +19,7 @@ latency:
 output:
   root: ${QRTC_OUTPUT_ROOT}
   demo_videos: true
-  videos_per_task: 1       # render episode 0 of every task (pre-specified, outcome-independent)
+  videos_per_task: 1       # as run (Phase 0.5 spec: episode 0 of every task). Project default since 2026-11-27: all
 sweep:
   methods: [base_s50, base_s25, base_s10]
   job_split: suite         # one job per (method, suite): 12 jobs x 100 episodes

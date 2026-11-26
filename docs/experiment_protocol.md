@@ -76,8 +76,9 @@ $QRTC_OUTPUT_ROOT/<experiment_id>/<benchmark>/<method>/seed_<seed>/run_<YYYYmmdd
 ├── videos/<suite>_<task>/eval_episode_<k>.mp4      annotated demo videos (see below) -- open these
 └── videos_raw/<suite>_<task>/eval_episode_<k>.mp4  LeRobot's raw renders, moved here unchanged after the run
 
-$QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<method>/<run_id>/<suite>_task<t>_ep<k>_<SUCCESS|FAILURE>.mp4  + index.csv
-                                                     every demo video of the experiment in one place (hard links)
+$QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<run label>/<method>/<suite>/task<t>_ep<k>_<SUCCESS|FAILURE>.mp4  + index.csv
+        every demo video of the experiment, readable names (run label = run tag such as sweep / pilot / smoke;
+        unique run ids only in index.csv); hard links, no extra disk
 ```
 
 - **Demo videos** (`qguided_rtc.evaluation.demo_video`, run automatically when `output.demo_videos: true`; for an
@@ -88,6 +89,9 @@ $QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<method>/<run_id>/<suite>_task<t>_ep<k>_<SUC
   counter). The last frame is held for 2 s with a green **SUCCESS** ("goal reached at step N") or red **FAILURE**
   ("time limit reached (N/N steps)") banner. Frame *k* shows the scene after *k* env steps. Built only from files
   already in the run directory; existing demo videos are skipped unless `--overwrite`.
+- **Every episode is rendered** (project rule since 2026-11-27): `output.videos_per_task` defaults to `all`;
+  LeRobot alone would render at most 10 per task. EXP002 (as run) rendered only episode 0 per task. Rendering adds
+  ≈ 0.7–2.3 s of wall time per episode (outside the latency timers).
 - **Video locations.** Since 2026-11-27 (`run_20261127-020514_video-layout-check_4170c8` onwards) the annotated video is
   written to LeRobot's default path `videos/…` and the raw render is moved to `videos_raw/…` (`episodes.csv`:
   `video_path` = annotated, `raw_video_path` = raw; `eval_info.json` keeps LeRobot's paths, which now resolve to the

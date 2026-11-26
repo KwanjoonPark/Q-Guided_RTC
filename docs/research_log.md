@@ -105,3 +105,12 @@ separate `demo_videos/` folder that the Phase 0.5 report did not point to. All 1
 location and reporting. Fix: new runs write the annotated video to `videos/` and move raw renders to `videos_raw/`;
 every experiment has `outputs/<EXP>/demo_videos/<method>/<run_id>/…_<SUCCESS|FAILURE>.mp4` + `index.csv`
 (hard links; EXP000 41, EXP002 130 + 1 check run). Verified with `run_20261127-020514_video-layout-check_4170c8`.
+
+## 2026-11-27 — Demo videos: every episode, readable names
+
+Project lead's rules: (1) save demo videos of all episodes in every experiment from now on — `output.videos_per_task`
+now defaults to `all` (EXP002 as run kept 1 per task; not re-run); (2) no run ids like
+`run_20261127-002926_sweep_22ee5d` in human-facing names. The per-experiment collection is now
+`outputs/<EXP>/demo_videos/<run label>/<method>/<suite>/task<t>_ep<k>_<RESULT>.mp4` (run label = run tag, `_2`, `_3`
+for repeated tags), the overlay shows `EXP002 · sweep` instead of the run id, and run ids appear only in `index.csv`
+and in the run directories themselves (kept unique so results are never overwritten).

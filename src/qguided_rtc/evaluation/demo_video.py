@@ -13,8 +13,8 @@ File layout (runs from 2026-11-27 on, ``episodes.csv`` has ``raw_video_path``):
   videos/<suite>_<task>/eval_episode_<k>.mp4       annotated demo video  <- the file people open first
   videos_raw/<suite>_<task>/eval_episode_<k>.mp4   LeRobot's raw render (moved there by libero_eval)
 Older runs keep LeRobot's raw videos in ``videos/`` and get the demo in ``demo_videos/<suite>_<task>/demo_episode_<k>.mp4``.
-Every demo is also hard-linked into the experiment-level collection
-  $QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<method>/<run_id>/<suite>_task<t>_ep<k>_<SUCCESS|FAILURE>.mp4  (+ index.csv)
+Every demo is also hard-linked into the experiment-level collection (readable names; unique run ids in index.csv)
+  $QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<run label>/<method>/<suite>/task<t>_ep<k>_<SUCCESS|FAILURE>.mp4
 
 Usage:  python -m qguided_rtc.evaluation.demo_video <run_dir> [<run_dir> ...] [--overwrite]
         python -m qguided_rtc.evaluation.demo_video --collect $QRTC_OUTPUT_ROOT/EXP002   # (re)build collection
@@ -163,7 +163,7 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
     per_task = {(t["suite"], t["task_id"]): t for t in ctx["summary"]["per_task"]}
     descriptions_file = run_dir / "task_descriptions.json"  # written by LeRobot's eval_main
     descriptions = json.loads(descriptions_file.read_text()) if descriptions_file.exists() else {}
-    run_short = ctx["metadata"]["run_id"]
+    label = run_tag(run_dir)
     written = []
     with open(run_dir / "episodes.csv") as handle:
         episodes = list(csv.DictReader(handle))
@@ -173,7 +173,6 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
             continue
         suite, task_id, index = ep["suite"], int(ep["task_id"]), int(ep["episode_index"])
         if out.exists() and not overwrite:
-            link_into_collection(run_dir, ep, out)
             continue
         task = per_task[(suite, task_id)]
         latency = task["inference_latency_ms"]["mean"]
@@ -187,7 +186,7 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
         task_lines = [
             f"{SUITE_NAMES.get(suite, suite)} · task {task_id}",
             f"episode {index + 1}/{task['n_episodes']} · seed {ep['seed']} · init state {ep['init_state_index']}",
-            f"{ctx['exp']['experiment_id']} · {run_short}",
+            f"{ctx['exp']['experiment_id']} · {label}",
         ]
         instruction = ep["task_description"] or descriptions.get(f"{suite}_{task_id}") or ""
         card = EpisodeCard(instruction, vla_lines, task_lines)
@@ -210,7 +209,6 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
         final.paste(_outcome_overlay(final_video, success, detail), (0, card.height))
         composed += [final] * max(1, int(round(hold_s * fps)))
         _write_video(out, [np.asarray(img) for img in composed], fps)
-        link_into_collection(run_dir, ep, out)
         written.append(out)
     return written
 
@@ -225,42 +223,62 @@ def demo_paths(run_dir: Path, ep: dict) -> tuple[Path | None, Path]:
     return None, Path()
 
 
-def _collection_entry(run_dir: Path, ep: dict) -> tuple[Path, dict]:
-    exp_dir, method = run_dir.parents[3], run_dir.parents[1].name  # <root>/<EXP>/<benchmark>/<method>/seed_<s>/<run>
-    result = "SUCCESS" if ep["success"] == "True" else "FAILURE"
-    name = f"{ep['suite']}_task{ep['task_id']}_ep{ep['episode_index']}_{result}.mp4"
-    path = exp_dir / "demo_videos" / method / run_dir.name / name
-    row = {"method": method, "run_id": run_dir.name, "suite": ep["suite"], "task_id": ep["task_id"],
-           "episode_index": ep["episode_index"], "result": result, "n_steps": ep["n_steps"],
-           "instruction": ep.get("task_description", ""), "video": str(path.relative_to(exp_dir / "demo_videos"))}  # fmt: skip
-    return path, row
+def run_tag(run_dir: Path) -> str:
+    """Readable run label from the run's config (e.g. 'sweep', 'pilot', 'smoke'); unique ids stay in index.csv."""
+    path = run_dir / "config_resolved.yaml"
+    tag = (yaml.safe_load(path.read_text()).get("experiment") or {}).get("run_tag") if path.exists() else None
+    return tag or "run"
 
 
-def link_into_collection(run_dir: Path, ep: dict, demo: Path) -> Path:
-    """Hard-link one demo video into <EXP>/demo_videos/ (no extra disk; plays like a normal file)."""
-    path, _ = _collection_entry(run_dir, ep)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    if not path.exists():
-        try:
-            os.link(demo, path)
-        except OSError:  # different filesystem: fall back to a copy
-            shutil.copy2(demo, path)
-    return path
+def _same_file(a: Path, b: Path) -> bool:
+    try:
+        return os.path.samefile(a, b)
+    except OSError:
+        return False
 
 
 def collect(exp_dir: Path) -> Path:
-    """Link every existing demo video of an experiment into <EXP>/demo_videos/ and write index.csv."""
+    """Link every demo video of an experiment into readable folders and write index.csv.
+
+    <EXP>/demo_videos/<run label>/<method>/<suite>/task<t>_ep<k>_<SUCCESS|FAILURE>.mp4
+    run label = the run's tag ('sweep', 'pilot', ...); a later run whose episodes would collide with an earlier run of
+    the same tag gets '<tag>_2', '<tag>_3', ... (runs are processed oldest first, so labels are stable). Files are hard
+    links into the run directories (no extra disk). Idempotent.
+    """
+    base = exp_dir / "demo_videos"
     rows = []
-    for episodes_csv in sorted(exp_dir.glob("*/*/seed_*/run_*/episodes.csv")):
+    for episodes_csv in sorted(exp_dir.glob("*/*/seed_*/run_*/episodes.csv"), key=lambda p: p.parent.name):
         run_dir = episodes_csv.parent
+        method = run_dir.parents[1].name  # <root>/<EXP>/<benchmark>/<method>/seed_<s>/<run>
         with open(episodes_csv) as handle:
-            for ep in csv.DictReader(handle):
-                _, demo = demo_paths(run_dir, ep)
-                if demo != Path() and demo.exists():
-                    link_into_collection(run_dir, ep, demo)
-                    rows.append(_collection_entry(run_dir, ep)[1])
-    index = exp_dir / "demo_videos" / "index.csv"
-    index.parent.mkdir(parents=True, exist_ok=True)
+            items = [(ep, demo) for ep in csv.DictReader(handle) for demo in [demo_paths(run_dir, ep)[1]]
+                     if demo != Path() and demo.exists()]  # fmt: skip
+        if not items:
+            continue
+        tag, k = run_tag(run_dir), 1
+        while True:  # smallest label in which none of this run's episodes collides with another run's file
+            label = tag if k == 1 else f"{tag}_{k}"
+            clash = any(not _same_file(other, demo)
+                        for ep, demo in items
+                        for other in (base / label / method / ep["suite"]).glob(f"task{ep['task_id']}_ep{ep['episode_index']}_*.mp4"))  # fmt: skip
+            if not clash:
+                break
+            k += 1
+        for ep, demo in items:
+            result = "SUCCESS" if ep["success"] == "True" else "FAILURE"
+            path = base / label / method / ep["suite"] / f"task{ep['task_id']}_ep{ep['episode_index']}_{result}.mp4"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            if not path.exists():
+                try:
+                    os.link(demo, path)
+                except OSError:  # different filesystem: fall back to a copy
+                    shutil.copy2(demo, path)
+            rows.append({"run_label": label, "method": method, "suite": ep["suite"], "task_id": ep["task_id"],
+                         "episode_index": ep["episode_index"], "result": result, "n_steps": ep["n_steps"],
+                         "instruction": ep.get("task_description", ""), "video": str(path.relative_to(base)),
+                         "run_id": run_dir.name})  # fmt: skip
+    index = base / "index.csv"
+    base.mkdir(parents=True, exist_ok=True)
     tmp = index.with_name(f".index.{os.getpid()}.tmp")  # concurrent jobs: write then rename atomically
     with open(tmp, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]) if rows else ["video"])
@@ -281,6 +299,7 @@ def main(argv: list[str] | None = None) -> None:
     for run_dir in args.run_dirs:
         paths = make_demo_videos(run_dir, overwrite=args.overwrite, hold_s=args.hold_s)
         print(f"{run_dir}: wrote {len(paths)} demo videos")
+    args.collect = list(args.collect) + sorted({Path(r).resolve().parents[3] for r in args.run_dirs})
     for exp_dir in args.collect:
         index = collect(exp_dir)
         n = sum(1 for _ in open(index)) - 1

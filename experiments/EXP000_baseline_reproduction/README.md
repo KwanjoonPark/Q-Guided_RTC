@@ -87,7 +87,7 @@ Other required metrics (whole run):
 | GPU peak memory (PyTorch) | 1.08 GB allocated, 1.11 GB reserved (0.93 GB after load); EGL rendering ≈0.7 GB on another GPU, not included |
 | Wall time | 414 s for 30 episodes (incl. hard resets, rendering, video) |
 | NaN / Inf | none (0 non-finite chunks, 0 non-finite actions) |
-| Videos | all EXP000 demo videos collected in `$QRTC_OUTPUT_ROOT/EXP000/demo_videos/` (+ `index.csv`); per run: 30 raw mp4 in `videos/<suite>_0/eval_episode_<k>.mp4`; 30 annotated demo videos in `demo_videos/<suite>_0/demo_episode_<k>.mp4` (generated 2026-11-26 after the run, from the run's own files) |
+| Videos | all EXP000 demo videos collected in `$QRTC_OUTPUT_ROOT/EXP000/demo_videos/<baseline3x10\|smoke\|smoke_2\|demo_check>/base/<suite>/` (+ `index.csv`); per run: 30 raw mp4 in `videos/<suite>_0/eval_episode_<k>.mp4`; 30 annotated demo videos in `demo_videos/<suite>_0/demo_episode_<k>.mp4` (generated 2026-11-26 after the run, from the run's own files) |
 
 ## Observations
 

@@ -169,6 +169,12 @@ def _latency_block(calls: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+def videos_per_task(cfg: dict[str, Any]) -> int:
+    """Episodes rendered per task. Project default (2026-11-27): every episode ('all'); LeRobot alone renders 10."""
+    value = cfg["output"].get("videos_per_task", "all")
+    return cfg["eval"]["n_episodes"] if value in (None, "all") else int(value)
+
+
 def termination_reason(success: bool, n_steps: int, max_steps: int) -> str:
     if success:
         return "success"  # LIBERO check_success() became true; LeRobot terminates the episode
@@ -186,8 +192,7 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
     description = next((t["task_description"] for t in recorder.tasks if (t["suite"], t["task_id"]) == key), None)
     horizon = recorder.policy_config["n_action_steps"]
     chunk_size = recorder.policy_config["chunk_size"]
-    rendered_limit = cfg["output"].get("videos_per_task")
-    rendered_limit = 10 if rendered_limit is None else rendered_limit  # LeRobot eval_main default
+    rendered_limit = videos_per_task(cfg)
     calls_by_rollout: dict[int, list[dict]] = {}
     for call in recorder.calls:
         if (call["suite"], call["task_id"]) == key and call["chunk_generated"]:
@@ -353,7 +358,7 @@ def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg, cfg: dict[
             "nonfinite_chunks": recorder.nonfinite_chunks,
             "warmup_chunks_excluded": recorder.warmup_chunks,
         },
-        "evaluation": {"rng_mode": recorder.rng_mode, "videos_per_task": cfg["output"].get("videos_per_task")},
+        "evaluation": {"rng_mode": recorder.rng_mode, "videos_per_task": videos_per_task(cfg)},
         "model_load": recorder.model_load,
         "consistency": {
             "success_matches_rollout_check": all(r["success"] == r["success_check"] for r in rows),
@@ -442,7 +447,7 @@ def main(argv: list[str] | None = None) -> Path:
         warmup_chunks=cfg["latency"]["warmup_chunks"],
         rng_mode=cfg["eval"].get("rng", "global"),
         base_seed=cfg["seed"],
-        videos_per_task=cfg["output"].get("videos_per_task"),
+        videos_per_task=videos_per_task(cfg),
     )
     recorder.on_task_done = make_task_logger(run_dir, recorder, cfg)
     try:
