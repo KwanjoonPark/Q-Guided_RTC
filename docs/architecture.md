@@ -32,6 +32,11 @@ episodes.csv, latency.csv, summary.json   ◄── eval_info.json, videos/ (wri
   `lerobot_eval.rollout`, `SmolVLAPolicy.select_action`, `SmolVLAPolicy._get_action_chunk`,
   `VLAFlowMatching.sample_actions`. Each wrapper calls the original with unchanged arguments.
 
+Added in Phase 0.5: `evaluation/sweep.py` (multi-arm jobs on a GPU pool, resume from `tasks_completed.jsonl`),
+`analysis/horizon_sweep.py` (integrity gate, paired statistics, tables, figures), `utils/egl.py` (physical
+EGL ↔ CUDA mapping, co-located rendering). `EvalRecorder` options: per-episode sampling RNG, pre-specified video
+episodes, per-task callback, initial-observation / first-chunk fingerprints.
+
 Empty packages reserved for later phases (only `.gitkeep`): `policies/`, `guidance/`, `sampling/`,
 `execution/`, `critics/`, `benchmarks/`.
 
@@ -80,6 +85,14 @@ re-created cross-attention K/V projections of the expert). `denoise_step` upcast
 before `action_out_proj`; noise and `x_t` are float32. Evaluation runs under `torch.inference_mode()`
 (`lerobot_eval.py:325`) and `select_action` / `predict_action_chunk` carry `@torch.no_grad()`.
 
+### Horizons (verified for EXP002)
+
+- Prediction horizon H = `chunk_size` (50): `sample_actions` always integrates a (B, 50, 32) noise tensor.
+- Execution horizon s = `n_action_steps`: `select_action` queues `chunk[:s]` and re-plans when the queue is empty;
+  the remaining 50 − s actions are discarded (`modeling_smolvla.py:256-288`). Changed with `--policy.n_action_steps`.
+- `RTCConfig.execution_horizon` (default 10) is the end of RTC's guided prefix (`rtc/modeling_rtc.py:255-274`),
+  i.e. the RTC paper's H − s, not s; the paper's s_min is the minimum s of its asynchronous loop.
+
 ## 3. Candidate integration points for Phase 1+ (analysis only, nothing changed)
 
 | Need | Candidate location | Why |
@@ -91,6 +104,6 @@ before `action_out_proj`; noise and `x_t` are float32. Evaluation runs under `to
 | **Execution horizon / delay sweep** | `n_action_steps` override (`configs/method/*.yaml: policy_overrides`) and the new execution loop | Baseline executes all 50 actions; RTC needs `n_action_steps < chunk_size`. |
 | **Latency measurement** | existing hooks in `src/qguided_rtc/evaluation/instrumentation.py` | Same timers apply to guided sampling; guidance adds backward passes inside `sample_actions`. |
 
-Phase 0 observation that matters for RTC: one 10-step chunk takes about 0.47 s on the V100 (see
-`experiments/EXP000_baseline_reproduction/README.md`). At LIBERO's 20 Hz control that is a delay of
-d ≈ 9–10 steps if inference ran concurrently, well inside the 50-step chunk.
+Phase 0 / 0.5 observations that matter for RTC: one 10-step chunk takes about 0.47 s on the V100 (p95 ≈ 0.52 s),
+i.e. d ≈ 10 steps at LIBERO's 20 Hz control; and the synchronous base policy is ~20 pts better at s = 10 than at
+s = 50 (EXP002), so RTC should be compared against s = 25 / 10 synchronous baselines, not only s = 50.

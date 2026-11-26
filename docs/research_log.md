@@ -58,3 +58,41 @@ LeRobot's raw renders using the run's own records; raw videos untouched) and cal
 `libero_eval` (`output.demo_videos: true`). Generated for all completed EXP000 runs (40 videos; 30 for the
 baseline run). Runner integration checked with `run_20261126-181954_demo_check_7532bd` (1 episode, dirty tree,
 not for reporting).
+
+## 2026-11-26/27 — Phase 0.5: full LIBERO baseline and execution-horizon sweep (EXP002)
+
+**Literature.** SmolVLA (2506.01844) §4.3: simulation results re-plan after every action (s = 1); Table 13 (ablation
+models trained from scratch, frozen VLM): s = 1/10/30/50 → 80.3/82.8/70.8/51.8. RTC (2506.07339): s = actions
+executed per chunk (§2), s_min = minimum horizon of asynchronous Algorithm 1, real-world H = 50, s_min = 25
+(Table 4), synchronous baseline s = 25. LeRobot: `n_action_steps` = s (synchronous); `RTCConfig.execution_horizon`
+= RTC guided-prefix end (= paper's H − s). Details: `experiments/EXP002_baseline_horizon_sweep/README.md`.
+
+**Implementation.** Arms `base_s{50,25,10}` change only `--policy.n_action_steps`; per-episode sampling RNG
+(D12); rendering on the compute GPU (D13, needs `CUDA_VISIBLE_DEVICES=i,e` because of a robosuite assertion, K19);
+task-level resume (`tasks_completed.jsonl`); sweep scheduler and analysis module.
+
+**Pre-flight.** Test A: S50 with LeRobot's global RNG reproduces EXP000 spatial/0 bitwise (10/10 episodes).
+Test A2: per-episode RNG is order-independent (bitwise). Test B: s = 50/25/10 execute exactly `chunk[:, :s]` of a
+(1, 50, 7) chunk and re-plan at 0, s, 2s. Test C: 4 × 10 tasks. Test D: pilots per arm fine; runtime fit
+2.5 s + 36 ms/step + 0.48 s/call → ≤ 8 GPU-h upper bound. Bug found and fixed: EGL logical vs physical ids (K20).
+
+**Sweep.** 12 jobs (3 arms × 4 suites) on 4 V100s, 00:05–01:34 on 2026-11-27, 5.21 GPU-h, all exit 0, commit
+`3ebda81`, `$QRTC_OUTPUT_ROOT/EXP002/sweeps/sweep_20261127-000544`.
+
+**Integrity.** 400 unique episodes per arm, no duplicates / failures; env seed, sampling seed, init state and
+proprioceptive state identical across arms for 400/400. The pairing gate first failed: 6/400 initial images differed.
+Root cause (scratch probes): (a) LIBERO re-samples joint-less objects on every hard reset and init states only hold
+`qpos`, so the scene of episode k depends on the reset index (K23, D17) — harmless here because every arm runs each task
+in a fresh env in the same order; (b) the 6 cases are pixel noise (≤ 6 uint8 levels in total, K24). Gate changed to
+"state exact, images within pixel noise" (D16) with a sensitivity analysis on the 394 exact pairs.
+
+**Results** (Wilson 95% CI): S50 61.3% (56–66), S25 75.8% (71–80), S10 81.0% (77–85). Suites S50/S25/S10:
+Spatial 62/73/76, Object 60/80/91, Goal 70/81/86, Long 53/69/71. Paired: S50→S25 +14.5 pts (+8.8, +20.0),
+S50→S10 +19.8 pts (+14.0, +25.8), S25→S10 +5.3 pts (+1.0, +10.0), McNemar p 8.6e-8 / 1.6e-13 / 0.026. Cost S50→S10:
+policy calls/episode 5.0→19.7, inference/episode 2.33→9.50 s, inference/success 3.80→11.72 s; chunk latency
+unchanged (≈ 470–480 ms). Hard at every s: Spatial 5, Long 0, Long 4, Long 6, Goal 6. libero_10/0: 2/4/4 of 10.
+All failures were timeouts.
+
+**Takeaways.** The checkpoint's default s = 50 underestimates the policy by ~20 pts on LIBERO; s = 25 or 10 must be
+the reference for later methods. On a V100 (d ≈ 10 at 20 Hz) synchronous s = 10 would idle the robot about half of
+the time — the case RTC is meant for. Recommendation for Phase 1 in the EXP002 README.

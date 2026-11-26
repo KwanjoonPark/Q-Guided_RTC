@@ -86,10 +86,14 @@ from `CUDA_VISIBLE_DEVICES`, but EGL and CUDA enumerate the GPUs in opposite ord
 |---|---|---|---|---|
 | EGL device index | 3 | 2 | 1 | 0 |
 
-(`python scripts/setup/egl_devices.py`; EGL indices 4–8 are DRM/software devices.) With only
+(`python -m qguided_rtc.utils.egl`; EGL indices 4–8 are DRM/software devices.) With only
 `CUDA_VISIBLE_DEVICES=1`, rendering therefore runs on physical GPU 2. To render on the compute GPU:
 
 ```bash
-export CUDA_VISIBLE_DEVICES=1
-export MUJOCO_EGL_DEVICE_ID=$(python scripts/setup/egl_devices.py --egl-index-for-cuda 1)   # -> 2
+eval "$(python -m qguided_rtc.utils.egl --env-for-gpu 1)"   # -> CUDA_VISIBLE_DEVICES=1,2 MUJOCO_EGL_DEVICE_ID=2
 ```
+
+robosuite asserts that `MUJOCO_EGL_DEVICE_ID` occurs in `CUDA_VISIBLE_DEVICES` (it assumes both use the same
+numbering), so the EGL index must also be listed there; torch uses only the first entry (cuda:0 = physical GPU 1).
+`EGL_CUDA_DEVICE_NV` reports logical ordinals under `CUDA_VISIBLE_DEVICES`, so the tool queries the mapping in a
+child process without it. The sweep scheduler applies this per job (`sweep.colocate_rendering: true`).

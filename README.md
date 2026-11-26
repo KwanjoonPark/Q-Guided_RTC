@@ -6,7 +6,7 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 
 | ID | Method | Status |
 |---|---|---|
-| E0 | SmolVLA (base policy) | baseline pipeline ready (Phase 0, EXP000) |
+| E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002) |
 | E1 | SmolVLA + RTC | planned |
 | E2 | SmolVLA + QGF | planned |
 | E3 | SmolVLA + RTC + QGF | planned |
@@ -81,17 +81,36 @@ repeated with plain `lerobot-eval` too.
 `demo_videos/` (instruction on top, VLA info top-left, task info top-right, SUCCESS/FAILURE at the end). Run directories are never
 reused. Field definitions: `docs/experiment_protocol.md`.
 
-## Current status (Phase 0)
+## Current status (Phase 0.5)
 
-- Pinned environment (LeRobot v0.7.0, hf-libero 0.1.5, torch 2.14.1+cu126) installed and verified.
-- Checkpoint `lerobot/smolvla_libero` @ `a24f1f38`: LIBERO-finetuned, the revision LeRobot's own LIBERO CI uses.
-- Smoke tests 1–4 pass; a small baseline (3 tasks × 10 episodes) has been run: results and limits are in
-  `experiments/EXP000_baseline_reproduction/README.md`.
-- No RTC/QGF/AGF code yet. The integration points in LeRobot's SmolVLA are mapped in `docs/architecture.md`.
+- Pinned environment (LeRobot v0.7.0, hf-libero 0.1.5, torch 2.14.1+cu126) installed and verified; checkpoint
+  `lerobot/smolvla_libero` @ `a24f1f38` (LIBERO-finetuned, the revision LeRobot's own LIBERO CI uses).
+- EXP000 (Phase 0): smoke tests and a 3-task pilot — `experiments/EXP000_baseline_reproduction/README.md`.
+- **EXP002 (Phase 0.5): full LIBERO (40 tasks × 10 episodes) at execution horizon s = 50 / 25 / 10**, paired by
+  episode, 1,200 episodes, integrity-checked — `experiments/EXP002_baseline_horizon_sweep/README.md`:
+
+  | Method | Spatial | Object | Goal | Long | Average (95% CI) | Policy calls / episode |
+  |---|---:|---:|---:|---:|---:|---:|
+  | Base-S50 (checkpoint default) | 62.0 | 60.0 | 70.0 | 53.0 | 61.3 (56–66) | 5.0 |
+  | Base-S25 | 73.0 | 80.0 | 81.0 | 69.0 | 75.8 (71–80) | 8.5 |
+  | Base-S10 | 76.0 | 91.0 | 86.0 | 71.0 | 81.0 (77–85) | 19.7 |
+
+- No RTC/QGF/AGF code yet. Integration points in LeRobot's SmolVLA: `docs/architecture.md`.
+
+### Multi-arm evaluation (EXP002)
+
+```bash
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml       # 4 GPUs, resumable
+python -m qguided_rtc.analysis.horizon_sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml  # tables + figures
+```
+
+Tables: `reports/tables/EXP002_*.{md,csv}`; figures: `reports/figures/EXP002_*.{png,pdf}`.
 
 ## Next phases
 
-1. Full four-suite LIBERO E0 evaluation (400 episodes × 3 seeds; needs approval, see the EXP000 cost estimate).
-2. E1: LIBERO execution loop with simulated inference delay, using LeRobot's `RTCProcessor`.
-3. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; paper code not yet released).
-4. LIBERO-Plus (`lerobot/smolvla_libero_plus`), then SO-101 real-robot validation.
+1. E1: LIBERO execution loop with simulated inference delay (d ≈ 10 on the V100), LeRobot's `RTCProcessor`,
+   H = 50, s = 25 (and 10); controls: synchronous S50 / S25 / S10, naive asynchronous (see EXP002 README).
+2. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; paper code not yet released); report gains
+   against s = 25 / 10, not only the checkpoint default.
+3. Additional seeds for E0 if per-suite differences of a few points matter; LIBERO-Plus
+   (`lerobot/smolvla_libero_plus`); then SO-101 real-robot validation.

@@ -15,6 +15,13 @@ Compare, on LIBERO and LIBERO-Plus (LIBERO+), with SmolVLA as the base policy:
 | E4 | SmolVLA + AGF | AGF guidance network (paper code not released yet) |
 | E5 | SmolVLA + RTC + AGF | E1 + E4 |
 
+## Input from EXP002 (Phase 0.5)
+
+- The checkpoint default s = 50 scores 61.3% on full LIBERO, s = 25 75.8%, s = 10 81.0% (paired, same episodes).
+  E0 must therefore be reported at s = 25 (and 10), not only at the default, or the horizon effect would be
+  credited to RTC / guidance. Recommended RTC setting and controls: `experiments/EXP002_baseline_horizon_sweep/README.md`.
+- Keep EXP002's evaluation order (fresh env per task, episodes 0..9, batch size 1) so new arms pair with its episodes.
+
 ## Open questions to settle before configs are written
 
 - Critic: training data (LIBERO demos and/or policy rollouts), action space (normalised vs env), architecture.

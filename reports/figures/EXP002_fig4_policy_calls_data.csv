@@ -1,0 +1,4 @@
+method,execution_horizon,policy_calls_per_episode,policy_calls_per_100_env_steps,mean_episode_steps
+base_s50,50,4.9725,2.1881428838601087,227.2475
+base_s25,25,8.485,4.226597427180234,200.7525
+base_s10,10,19.695,10.181451612903226,193.44

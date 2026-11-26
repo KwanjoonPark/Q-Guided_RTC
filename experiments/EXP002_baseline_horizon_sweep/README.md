@@ -1,0 +1,217 @@
+# EXP002 — Full LIBERO baseline and execution-horizon sweep (Phase 0.5)
+
+**Status: completed (2026-11-27).** 1,200 / 1,200 episodes, integrity checks passed. Base policy only: no RTC,
+QGF, AGF, critic or adaptive sampling. (EXP001 is taken by the planned `main_comparison`, hence EXP002.)
+
+## Objective
+
+1. The full 40-task LIBERO success rate of the public SmolVLA checkpoint.
+2. The effect of the execution horizon s (50 / 25 / 10) at a fixed prediction horizon H = 50.
+3. The inference-frequency / latency cost of smaller s.
+4. A fair, paired baseline for RTC / QGF / AGF, and the tasks where they could matter.
+
+## Literature verification (local PDFs in `references/papers/`)
+
+| Source | What it says | Relation to this experiment |
+|---|---|---|
+| SmolVLA (arXiv 2506.01844) §4.3 | Chunks of n = 50; "in simulation, we perform inference by sampling new observations and predicting a new action after each executed action"; 10 flow steps | The paper's main LIBERO numbers (Table 2: 90 / 96 / 92 / 71, avg 87.3) use **s = 1**, not the checkpoint default s = 50 |
+| SmolVLA §4.7 + Table 13 "Action execution steps" | S / O / G / 10 / Avg: 1 → 89 / 94 / 85 / 53 / 80.3; 10 → 89 / 94 / 91 / 57 / 82.8; 30 → 76 / 91 / 74 / 42 / 70.8; 50 → 54 / 70 / 58 / 25 / 51.8 | Same knob as `n_action_steps`, but on **ablation models** ("trained from scratch without any pretraining on robotics data. The VLM backbone is frozen, and only the action expert is trained") — not `lerobot/smolvla_libero` |
+| SmolVLA Table 12 "Action chunk size" | 1 / 10 / 30 / 50 / 100 → avg 50.0 / 84.0 / 78.5 / 80.3 / 74.5 | Varies H, which is fixed here |
+| RTC (arXiv 2506.07339) §2 | H = prediction horizon; "only the first s ≤ H actions from each chunk are executed. We call s the execution horizon"; asynchronous constraint d ≤ s ≤ H − d | s here = `n_action_steps` (synchronous) |
+| RTC §3 + Algorithm 1 | User sets a **minimum** execution horizon s_min; actual per-chunk horizon = max(d, s_min) | s_min only exists for asynchronous execution; it is not `n_action_steps` |
+| RTC Appendix A.5, Table 4 | Real world: n = 5 steps, H = 50, **s_min = 25**, β = 5, b = 10; simulation: H = 8, s_min not used | Motivates the s = 25 arm |
+| RTC §5 baselines | "Synchronous … executes s = 25 actions and then pauses while the new chunk is generated"; TE sparse s = 25; TE dense s = d | s = 25 synchronous is a standard control |
+| LeRobot v0.7.0 source | `n_action_steps`: actions executed from each chunk before re-planning (`modeling_smolvla.py:256-288`); `RTCConfig.execution_horizon`: end of RTC's guided prefix (`rtc/modeling_rtc.py:255-274`, weights 1 → linear → 0), docs: "prefix capacity, not the amount of playback" | `RTCConfig.execution_horizon` corresponds to the paper's H − s, **not** s |
+
+## Experimental configuration
+
+| Item | Value |
+|---|---|
+| Checkpoint | `lerobot/smolvla_libero` @ `a24f1f380461b665158d52acd140152c79e8b36d` (LIBERO-finetuned) |
+| Code | main repo `3ebda81` (clean) for all 12 jobs; LeRobot v0.7.0 `410c095e`; hf-libero 0.1.5; torch 2.14.1+cu126 |
+| Prediction horizon H | 50 (`chunk_size`, asserted per run) |
+| Execution horizons s | 50 / 25 / 10 (`configs/method/base_s{50,25,10}.yaml` → `--policy.n_action_steps`) |
+| Sampling | 10 Euler flow steps (asserted), t = 1 (noise) → 0 |
+| Benchmark | libero_spatial, libero_object, libero_goal, libero_10: 4 × 10 tasks × 10 episodes = 400 per arm, 1,200 total |
+| Episode k of every task | fixed initial state k, env seed 42 + k, sampling seed `crc32(42:suite:task:k)` — identical in all arms |
+| Execution | synchronous (`batch_size=1`, the simulator waits during inference), LeRobot step caps (280 / 280 / 300 / 520) |
+| Seed | 42 (single seed) |
+| GPUs | 4 × V100-32GB; one job (arm × suite) per GPU; CUDA and EGL rendering on the same physical GPU; 8 CPU threads per job |
+| Videos | episode 0 of every task (pre-specified): 120 raw + 120 annotated demo videos |
+| Config | `configs/experiment/exp002_baseline_horizon_sweep.yaml` |
+
+## Correctness validation
+
+| Test | Status | Evidence |
+|---|---|---|
+| A — S50 equals Phase 0 | ✅ | S50 with LeRobot's global RNG on libero_spatial/0 (`run_20261126-235733_preflight-A_66ab9b`): 10 / 10 episodes bitwise identical to EXP000 (success, steps, action min/max to 9 digits); latency 473.8 / 514.6 ms vs 471.9 / 497.2 ms (mean / p95). Rendering on the compute GPU and 1 video per task do not change rollouts |
+| A2 — per-episode RNG is order-independent | ✅ | spatial/0 episodes 0–1 bitwise identical after LIBERO-Goal, alone, and inside a pilot (`preflight-A2a`, `preflight-A2b`, `pilot`) |
+| B — horizon semantics | ✅ | `tests/smoke/test_04_execution_horizon.py`: for s = 50/25/10 the chunk is (1, 50, 7), the first s calls return exactly `chunk[:, :s]`, re-plans at calls 0 and s, queue empty after reset, `n_action_steps > chunk_size` rejected. Runtime: `replan_steps_ok` (chunks generated exactly at steps 0, s, 2s, …) holds for all 1,200 episodes |
+| B' — prediction horizon unchanged | ✅ | every chunk of every arm observed as (1, 50, 7); `chunk_size = 50`, `num_steps = 10` asserted per run |
+| C — suite coverage | ✅ | 10 tasks in each of the 4 suites; ids and instructions in `reports/tables/EXP002_libero_tasks.{csv,md}` |
+| D — pilot per horizon | ✅ | spatial/0 + libero_10/0 × 2 episodes per arm: no NaN/Inf, chunk shape (1, 50, 7), calls 2·11 / 4·21 / 8·52, peak 1.08 GB, logs and videos written |
+| Same initial states | ✅ | per episode, identical across arms: env seed 400/400, sampling seed 400/400, init-state index 400/400, initial proprioceptive state 400/400; initial camera images bitwise identical 394/400, the other 6 within ≤ 0.024 of a [0,1]-scaled pixel sum (≈ 6 uint8 levels in a 360×360×3 image; see K24) |
+| GPU / EGL mapping | ✅ | `python -m qguided_rtc.utils.egl`: EGL k = CUDA 3 − k; every used run has `metadata.json: system.devices.colocated = true` |
+| 1,200 unique episodes | ✅ | 400 unique episode ids per arm, 0 duplicates, 0 missing, 0 failed runs (`reports/tables/EXP002_integrity.json`) |
+
+## Results
+
+All tables and figures are generated by `python -m qguided_rtc.analysis.horizon_sweep --config <cfg>` from the run
+files (`reports/tables/EXP002_*`, `reports/figures/EXP002_*`).
+
+### Table 1 — LIBERO success rate (%), 95% Wilson CI
+
+| Method | Spatial | Object | Goal | Long | Average |
+|---|---:|---:|---:|---:|---:|
+| Base-S50 | 62.0 (52–71) | 60.0 (50–69) | 70.0 (60–78) | 53.0 (43–62) | **61.3** (56–66) |
+| Base-S25 | 73.0 (64–81) | 80.0 (71–87) | 81.0 (72–87) | 69.0 (59–77) | **75.8** (71–80) |
+| Base-S10 | 76.0 (67–83) | 91.0 (84–95) | 86.0 (78–91) | 71.0 (61–79) | **81.0** (77–85) |
+
+Average = mean over all 400 episodes of an arm; it equals the unweighted mean of the 40 task success rates
+because every task has 10 episodes (checked). Every failure was a timeout at the step cap (S50 155, S25 97,
+S10 76); no episode ended without success before the cap.
+
+### Table 2 — computational cost (V100, synchronous, 4 concurrent jobs)
+
+| Method | Mean Latency | P95 Latency | Policy Calls/Episode | Inference Time/Episode | Episode Duration |
+|---|---:|---:|---:|---:|---:|
+| Base-S50 | 467.5 ms | 509.0 ms | 5.0 | 2.33 s | 12.4 s |
+| Base-S25 | 476.2 ms | 517.3 ms | 8.5 | 4.04 s | 13.2 s |
+| Base-S10 | 482.0 ms | 522.8 ms | 19.7 | 9.50 s | 18.5 s |
+
+| Method | Action utilization | Calls / 100 env steps | Inference / env step | Inference / successful episode | Inference / success | Median latency | Warm-up | GPU peak |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Base-S50 | 91.4% | 2.19 | 10.2 ms | 1.58 s | 3.80 s | 463.7 ms | 732 ms | 1.08 GB |
+| Base-S25 | 47.3% | 4.23 | 20.1 ms | 3.07 s | 5.34 s | 470.7 ms | 724 ms | 1.08 GB |
+| Base-S10 | 19.6% | 10.18 | 49.1 ms | 7.46 s | 11.72 s | 478.6 ms | 739 ms | 1.08 GB |
+
+Action utilization = executed / generated actions (theory 100 / 50 / 20%; S50 is lower than 100% because episodes
+end inside a chunk). *Inference / successful episode* = mean inference time over successful episodes only;
+*inference / success* = total inference time of all 400 episodes / number of successes. Latency = steady-state
+`_get_action_chunk` (CUDA-synchronised; the first chunk of each job is the warm-up). Episode duration is the
+synchronous wall time of a rollout (reset + simulation + inference; episode 0 of a task also renders video:
++0.7–2.3 s) — not a physical robot execution time.
+
+### Table 4 — paired comparison (400 episode pairs; same initial state, env seed and sampling seed)
+
+| Comparison | Improved Episodes | Regressed Episodes | Unchanged Episodes | SR Change (task-bootstrap 95% CI) | McNemar p (Holm) | Tasks +/−/= |
+|---|---:|---:|---:|---:|---:|---:|
+| S50 → S25 | 88 | 30 | 282 | +14.5 pts (+8.8, +20.0) | 8.6e-08 (1.7e-07) | 25 / 7 / 8 |
+| S50 → S10 | 100 | 21 | 279 | +19.8 pts (+14.0, +25.8) | 1.6e-13 (4.8e-13) | 31 / 4 / 5 |
+| S25 → S10 | 51 | 30 | 319 | +5.3 pts (+1.0, +10.0) | 0.026 (0.026) | 16 / 8 / 16 |
+
+Improved = fails with the larger s, succeeds with the smaller s. Bootstrap: 10,000 resamples of the 40 tasks
+(within-task correlation kept). Per-suite paired results: `reports/tables/EXP002_suite_paired.md`. Sensitivity:
+restricted to the 394 pairs with bitwise-identical initial images, the changes are +15.0 / +20.6 / +5.6 pts
+(McNemar p < 1e-6 / < 1e-6 / 0.018) — the conclusions do not depend on the 6 pixel-noise pairs.
+
+Figures: `reports/figures/EXP002_fig1_overall_success`, `fig2_suite_success`, `fig3_horizon_vs_success`,
+`fig4_policy_calls`, `fig5_success_vs_inference_time`, `fig6_task_heatmap` (`.png` / `.pdf`, each with `_data.csv`).
+
+## Task-level analysis (Table 3: `reports/tables/EXP002_task_level.md`, Fig. 6)
+
+- **Largest gains (S50 → S10):** Long 1 "cream cheese box and butter in the basket" 40 → 100 (S25 already 100);
+  Goal 3 "open the top drawer and put the bowl inside" 40 → 100; Object 0 alphabet soup 40 → 90; Object 9 orange
+  juice 50 → 100; Spatial 8 "bowl next to the plate" 20 → 70; Goal 8 "bowl on the plate" 60 → 100.
+- **Regressions (S50 → S10):** at most −10 pts on single tasks (Spatial 9, Spatial 6, Long 8, Goal 9) — within
+  10-episode noise. Largest S25 → S10 drops: Long 6 50 → 30 and Object 8 100 → 80.
+- **Hard at every horizon (max ≤ 50%):** Spatial 5 "bowl on the ramekin" 0 / 10 / 0; Long 0 20 / 40 / 40; Long 6
+  20 / 50 / 30; Long 4 40 / 30 / 50; Goal 6 "cream cheese in the bowl" 40 / 30 / 40.
+- **Near ceiling at every horizon (≥ 90%):** Goal 0, 2, 4, 7 and Long 9.
+- **LIBERO-10 task 0** (Phase 0: 1/10 at S50 with LeRobot's global RNG): 2 / 4 / 4 out of 10 at S50 / S25 / S10.
+  Paired, S50 → S10 improves 3 episodes and regresses 1 (McNemar p = 0.63); mean steps 469 → 424. A smaller s
+  helps a little but does not fix the task; it stays among the five hardest.
+- **Failure types** (only from the pre-specified episode-0 videos, so not representative of all failures): all
+  failures are timeouts. Spatial 5 (S10): the bowl is lifted from the ramekin but never carried to the plate.
+  Goal 6 (S10): the policy grasps the bowl instead of the cream cheese (instruction grounding in a shared scene).
+  Phase 0 libero_10/0 videos: hovering without a grasp, and dropping the can.
+
+## Statistical notes and limitations
+
+- One seed, 10 episodes per task. Per-task differences of ±10–20 pts are within noise (a 10-episode Wilson interval
+  is ±25–30 pts); the conclusions rest on the 400-pair paired tests and the task bootstrap, not on single tasks.
+- Episodes within a task share a scene and are correlated; the task-level bootstrap accounts for this, the
+  McNemar test does not (it treats pairs as independent). Both agree for S50 vs S25/S10; S25 vs S10 is weaker
+  (+5.3 pts, CI lower bound +1.0, p = 0.026), which is suggestive, not conclusive.
+- Within an episode the noise *sequence* differs across arms after the first re-plan (S10 draws 4× more chunks);
+  only the first chunk is shared. Horizon effects therefore include the effect of drawing new noise more often.
+- Fixed-object placement in LIBERO depends on the reset index within an env (K23); pairing holds because every arm
+  evaluates each task in a fresh env in the same episode order. This must be kept for future comparisons.
+- Latency was measured with 4 jobs running at once. The small increase with smaller s (467 → 482 ms) is not a
+  per-call effect of s (the forward pass is identical) and should not be interpreted; on an idle GPU a chunk takes
+  ≈ 474 ms (Test A).
+- `lerobot/smolvla_libero` is not the paper's LIBERO model and the paper evaluated at s = 1; neither the paper's
+  Table 2 nor its Table 13 is reproduced or refuted here.
+
+## Research questions
+
+1. **Full-LIBERO performance of the public checkpoint:** 61.3% (95% CI 56–66) at its default s = 50
+   (Spatial 62, Object 60, Goal 70, Long 53); 81.0% (77–85) at s = 10.
+2. **Does a smaller s help?** Yes: +14.5 pts at s = 25 and +19.8 pts at s = 10 vs s = 50 (paired, p < 1e-7,
+   bootstrap CIs exclude 0). From 25 to 10 the gain is smaller (+5.3 pts) and only marginally significant.
+3. **Where is the effect largest?** LIBERO-Object (+31 pts S50 → S10, all 10 tasks improved), then Long (+18),
+   Goal (+16), Spatial (+14).
+4. **LIBERO-10 task 0:** modest, non-significant improvement (2 → 4 / 10); it remains hard.
+5. **Cost of a smaller s:** 4.0× more policy calls per episode (5.0 → 19.7), 4.1× inference time per episode
+   (2.33 → 9.50 s), 4.8× inference per env step (10.2 → 49.1 ms), 3.1× inference per success (3.80 → 11.72 s).
+   At 20 Hz control a 10-step execution window lasts 0.5 s, about the V100 inference time (0.47 s), so synchronous
+   S10 on a robot would pause for roughly as long as it moves.
+6. **Same trend as SmolVLA Table 13?** Same direction and similar level at s = 10 (81.0 vs 82.8); at s = 50 this
+   checkpoint degrades less (61.3 vs 51.8). Different models (pretrained + full fine-tune vs from-scratch ablation),
+   so only the qualitative trend is comparable.
+7. **Baseline execution horizon for RTC:** see the recommendation below.
+8. **Useful tasks for QGF / AGF:** mid-range tasks with headroom at every s — Long 0, Long 4, Long 6, Goal 6,
+   Spatial 4 (40–60%) — and the near-zero Spatial 5 as a stress case. They are candidates for development analysis
+   only: the final benchmark stays all 40 tasks. Critic training data must not reuse the evaluation initial states
+   (episodes use init states 0–9 of the 50 per task; LIBERO demonstrations / rollouts for critics should come from
+   other states, e.g. 10–49, and the overlap between demo initial states and `init_files` still has to be checked).
+
+## Recommended RTC configuration (Phase 1)
+
+- **Prediction horizon:** H = 50 (the checkpoint's `chunk_size`; unchanged).
+- **Inference delay** (controller steps at 20 Hz, d = ⌈latency / 50 ms⌉): measured V100 chunk latency
+  0.47–0.52 s → **d ≈ 10** (p95 ≈ 11). Conditions: d ∈ {0 (ideal reference), 5, 10 (measured V100), 15–20
+  (slower hardware / remote inference)}; constraint d ≤ s ≤ H − d.
+- **Execution horizon (RTC paper s / s_min, = `n_action_steps` for synchronous controls):** primary **s = 25**
+  (RTC's real-world s_min; allows d up to 25), secondary s = 10 (only valid for d ≤ 10). RTC's guided prefix in
+  LeRobot is `RTCConfig.execution_horizon` = H − s (25 for s = 25), not s.
+- **Required control baselines (same tasks, init states, seeds):** synchronous S50 (checkpoint default),
+  synchronous S25 and S10 (zero-delay references = EXP002 rows), synchronous with pauses under the same d (same
+  success as EXP002 in simulation, but longer episodes), naive asynchronous execution with delay d without
+  inpainting (switch to the new chunk after d steps), and RTC (guided inpainting) at the same d and s.
+- Because S50 is far below S25 / S10, method gains for QGF / AGF should be reported against S25 (and S10), not only
+  against the checkpoint default, to avoid attributing the horizon effect to guidance.
+
+## Resource usage
+
+| Item | Value |
+|---|---|
+| Main sweep wall time | 88 min (2026-11-27 00:05:44 → 01:33:58) |
+| GPU time per GPU | GPU 0 71.5 min, GPU 1 88.2 min, GPU 2 73.1 min, GPU 3 79.6 min |
+| Total GPU hours | 5.21 (estimate before the run: 4.7 typical, ≤ 8.0 upper bound) |
+| Job durations | S50: 34.0 / 16.9 / 20.8 / 18.0 min (Long / Goal / Spatial / Object); S25: 35.8 / 17.5 / 21.4 / 19.1; S10: 52.4 / 23.7 / 28.0 / 24.8 |
+| Pre-flight + pilot | 6 runs, 9.8 GPU-min (reported separately, not part of the 1,200 episodes) |
+| Disk | 187 MB in `outputs/EXP002` (240 videos, logs, CSVs); 1.6 MB of tables / figures in `reports/` |
+
+## Runs
+
+- Sweep: `$QRTC_OUTPUT_ROOT/EXP002/sweeps/sweep_20261127-000544/manifest.json` (12 jobs, all exit 0, one attempt);
+  run directories `EXP002/libero/base_s{50,25,10}/seed_42/run_20261127-*_sweep_*`.
+- Pre-flight / pilot (separate, not aggregated): `run_20261126-235733_preflight-A_66ab9b`,
+  `run_20261127-000119_preflight-A2a_852922`, `run_20261127-000119_preflight-A2b_a6c514`,
+  `run_20261127-000119_pilot_861b25` (S50), `run_20261127-000119_pilot_26770e` (S25), `run_20261127-000200_pilot_6ec28a` (S10).
+
+## Reproduction
+
+```bash
+source scripts/setup/env.sh
+python -m pytest tests/unit -q && python -m pytest tests/smoke -s -q            # incl. execution-horizon test
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml --list-tasks
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml --dry-run
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml   # resumable
+python -m qguided_rtc.analysis.horizon_sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml
+# one arm / one suite by hand (physical GPU 1, rendering co-located):
+eval "$(python -m qguided_rtc.utils.egl --env-for-gpu 1)"
+python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/exp002_baseline_horizon_sweep.yaml \
+    --method base_s25 --set "eval.suites=[libero_goal]"
+```

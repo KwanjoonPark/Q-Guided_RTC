@@ -50,7 +50,10 @@ EXP id + `registry.yaml`), `docs/`, `references/`, `tests/` (unit = CPU, smoke =
   All paths come from the `QRTC_*` variables defined there; never hard-code absolute paths in code or configs.
 - Select a GPU with `CUDA_VISIBLE_DEVICES`; check `nvidia-smi` first and never stop other users' processes.
 - Tests: `python -m pytest tests/unit` (CPU, fast) and `python -m pytest tests/smoke -s` (GPU, ~1 min).
-- Evaluation: `python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/<name>.yaml`.
+- Evaluation: `python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/<name>.yaml [--method <m>]`.
+  Multi-arm / multi-GPU: `python -m qguided_rtc.evaluation.sweep --config <cfg>` (resumable), then
+  `python -m qguided_rtc.analysis.horizon_sweep --config <cfg>` (integrity gate, tables, figures).
+- Paired comparisons rely on LIBERO's evaluation order (fresh env per task, episodes 0..9, batch size 1): keep it.
 - Demo videos (every reported rollout, any benchmark): the instruction at the very top, VLA information top-left
   (policy, checkpoint@revision, method incl. RTC/guidance, chunk/execute/flow steps, chunk latency), task information
   top-right (suite/task, episode, seed, init state, run, live step counter), and a SUCCESS/FAILURE banner held on the

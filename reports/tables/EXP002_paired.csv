@@ -1,0 +1,4 @@
+scope,comparison,from,to,pairs,both_success,both_failure,improved,regressed,unchanged,sr_from,sr_to,sr_change,bootstrap_ci95_low,bootstrap_ci95_high,mcnemar_p,tasks_improved,tasks_regressed,tasks_tied,mcnemar_p_holm
+all,base_s50 -> base_s25,base_s50,base_s25,400,215,67,88,30,282,0.6125,0.7575,0.1449999999999999,0.08750000000000002,0.2,8.553538707156113e-08,25,7,8,1.7107077414312227e-07
+all,base_s50 -> base_s10,base_s50,base_s10,400,224,55,100,21,279,0.6125,0.81,0.1975,0.13999999999999999,0.2575,1.606311290539171e-13,31,4,5,4.818933871617513e-13
+all,base_s25 -> base_s10,base_s25,base_s10,400,273,46,51,30,319,0.7575,0.81,0.0525000000000001,0.009999999999999998,0.1,0.02565435797169624,16,8,16,0.02565435797169624

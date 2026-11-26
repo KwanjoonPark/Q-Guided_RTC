@@ -1,6 +1,7 @@
 # Experiment protocol
 
-Applies to every LIBERO evaluation run by `qguided_rtc.evaluation.libero_eval` (Phase 0: method `base` only).
+Applies to every LIBERO evaluation run by `qguided_rtc.evaluation.libero_eval` (Phase 0: method `base`; Phase 0.5:
+execution-horizon arms `base_s50/25/10`, §6).
 
 ## 1. Evaluation conditions (E0)
 
@@ -88,3 +89,43 @@ $QRTC_OUTPUT_ROOT/<experiment_id>/<benchmark>/<method>/seed_<seed>/run_<YYYYmmdd
 - Failed runs keep their directory; `metadata.json: status` is `failed` with the error.
 - Every reported number must point to a run directory. Summaries for docs/papers are copied into `reports/` with
   the run path.
+
+## 6. Execution-horizon sweeps (EXP002 and later)
+
+- **Arms** differ only in `policy.n_action_steps` (`configs/method/base_s*.yaml`); the runner asserts
+  `chunk_size=50`, `num_steps=10` and the rest of the checkpoint config for every arm.
+- **Pairing.** Every arm evaluates the same 40 tasks × episodes 0–9: same fixed initial state (`init_state_index =
+  episode_index`), same env seed (`42 + k`), same per-episode sampling seed (`eval.rng: per_episode`, D12). The
+  analysis verifies, per episode, identical env seed, sampling seed, init state and initial-observation fingerprint
+  across arms, and reports how many first chunks are identical (they should all be: same observation, same noise).
+- **Jobs.** One process per (arm, suite) on one GPU, rendering on the same GPU, 8 CPU threads; launched by
+  `python -m qguided_rtc.evaluation.sweep --config <cfg>`; sweep record in
+  `$QRTC_OUTPUT_ROOT/<EXP>/sweeps/sweep_<ts>/manifest.json` (+ one log per job). Re-running the same command resumes:
+  only tasks without a complete record in some run's `tasks_completed.jsonl` are launched again.
+- **Integrity gate** (`python -m qguided_rtc.analysis.horizon_sweep --config <cfg>`, refuses to write results
+  otherwise): per arm exactly 40 × 10 unique episode ids, no duplicates, one horizon value, chunk size 50, re-plan
+  steps exactly `0, s, 2s, …` in every episode, LeRobot success == recomputed success, no non-finite action;
+  pairing fields identical across arms; duplicated task records (if any) agree; system-error runs listed separately
+  from policy failures (a failed run's finished tasks count, its unfinished task is re-run).
+- **Episode fields** (`episodes.csv` / `tasks_completed.jsonl`): `execution_horizon`, `n_policy_calls`,
+  `generated_actions` (= calls × 50), `executed_actions` (= env steps), `unused_actions`, `action_utilization`
+  (executed / generated), `inference_time_s` (sum of chunk latencies incl. a job's warm-up chunk, flagged by
+  `includes_warmup_chunk`), `termination_reason` (`success` | `timeout` = step cap | `terminated_without_success`),
+  `replan_steps_ok`, `rendered`, fingerprints.
+- **Aggregation.** Suite / overall success = mean over episodes; with 10 episodes in every task this equals the
+  unweighted mean of task success rates (checked). CIs: Wilson 95% (LeRobot's `wilson_interval`).
+- **Paired statistics.** Per episode: both succeed / both fail / only the smaller horizon succeeds (improved) /
+  only the larger succeeds (regressed). Exact two-sided McNemar on the discordant pairs (Holm-adjusted over the
+  three arm pairs); 95% CI of the success-rate change by bootstrap over tasks (10,000 resamples; tasks are the
+  clusters, so within-task correlation is kept). Single seed, 10 episodes per task: small differences are not
+  claimed as effects.
+- **Cost metrics.** Policy calls / episode, calls per 100 env steps, inference time per env step, mean inference
+  time over successful episodes, and total inference time / number of successes ("cost per success"). Latency
+  is measured with 4 jobs running concurrently (one per GPU) and is therefore comparable across arms, not to an
+  idle machine; synchronous wall time is not a robot execution time.
+- **Order is part of the initial state.** LIBERO re-samples fixed objects on every hard reset (D17); the scene of
+  episode k depends on it being the (k+1)-th reset of a fresh env. Keep fresh-env-per-task, episodes 0..9 in order,
+  `batch_size=1`, and resume by whole tasks; otherwise episodes are not paired with earlier runs.
+- **Pairing tolerance.** Proprioceptive state must be identical; rendered initial images may differ by < 1.0 in their
+  [0, 1]-scaled pixel sum (rare EGL pixel noise, D16). Report bitwise-identical counts and a sensitivity analysis on
+  the exactly identical pairs.

@@ -83,3 +83,91 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   `torch.cuda.synchronize()`. The first chunk of a run is reported separately as warm-up; model loading is timed
   separately. Pre/post-processors are outside the timed regions. This matches what matters for RTC: the delay
   between observation and the availability of the next chunk on the device.
+
+## D10 — Phase 0.5 experiment ID is EXP002 (2026-11-27)
+
+- `EXP001` was already registered (`main_comparison`, planned). Per AGENTS.md rule 5 it is not reused; the
+  baseline horizon sweep is `EXP002` in configs, outputs, reports and `experiments/registry.yaml`.
+
+## D11 — Execution horizon = `policy.n_action_steps`; prediction horizon untouched (2026-11-27)
+
+- Verified in LeRobot v0.7.0: `chunk_size` (50) is the prediction horizon H; `sample_actions` always integrates a
+  (B, 50, 32) noise tensor (`modeling_smolvla.py:789-793`) for `num_steps` (10) Euler steps; `select_action`
+  queues `chunk[:n_action_steps]` in a `deque(maxlen=n_action_steps)` and re-plans when it is empty
+  (`:256-288`); the rest of the chunk is discarded; `reset()` empties the queue every episode;
+  `SmolVLAConfig.__post_init__` rejects `n_action_steps > chunk_size`.
+- So `n_action_steps` is exactly the synchronous execution horizon *s* of the RTC paper (Sec. 2: "only the first
+  s ≤ H actions from each chunk are executed"). Arms: `configs/method/base_s{50,25,10}.yaml`, applied through the
+  official CLI override `--policy.n_action_steps=<s>`. No model code was copied or changed.
+- **Not** the same quantities: the RTC paper's *minimum* execution horizon `s_min` (real-world 25; the actual
+  per-chunk horizon is `max(d, s_min)` under asynchronous inference, Algorithm 1) and LeRobot's
+  `RTCConfig.execution_horizon` (default 10), which is the end of RTC's guided prefix
+  (`get_prefix_weights(inference_delay, execution_horizon, chunk_size)`: weight 1 on [0, d), linear decay up to
+  `execution_horizon`, 0 after) — i.e. the paper's soft-mask boundary H − s, not s. LeRobot's docs say the same
+  ("prefix capacity, not the amount of playback between requests").
+- The SmolVLA paper's Table 13 ("Action execution steps" 1/10/30/50) is the closest prior result, but it uses
+  ablation models (trained from scratch on LIBERO, VLM frozen, action expert only), and its main LIBERO numbers
+  (Table 2) were obtained "sampling new observations and predicting a new action after each executed action"
+  (Sec. 4.3), i.e. s = 1. Neither matches `lerobot/smolvla_libero` with s = 50.
+
+## D12 — Per-episode sampling RNG for EXP002 (2026-11-27)
+
+- LeRobot seeds torch once per process (`set_seed`), so an episode's flow-matching noise depends on every
+  chunk drawn before it in the same process: splitting the 400 episodes into jobs or reordering suites changes
+  results. EXP002 therefore reseeds torch (CPU + all CUDA generators) at the start of every rollout with
+  `crc32(f"{seed}:{suite}:{task}:{episode}")` (`instrumentation.episode_sampling_seed`, option `eval.rng: per_episode`).
+- Verified (Test A2): spatial task 0 episodes 0–1 are bitwise identical when run after LIBERO-Goal, alone, or as
+  part of a pilot run. Verified (Test D / integrity): every arm sees the same initial observation and the same
+  first chunk per episode (fingerprints in `episodes.csv`).
+- Consequences: (1) EXP002 S50 is a different noise sample from EXP000 (LeRobot global RNG); Test A reproduces
+  EXP000 bitwise only with `eval.rng=global`. (2) Within an episode the noise *sequence* necessarily differs
+  between horizons after the first re-plan, because S10 draws 5× more chunks than S50 from the same stream.
+
+## D13 — Render on the compute GPU (2026-11-27)
+
+- EGL device k is CUDA device 3−k on this DGX Station, and robosuite asserts at import that
+  `MUJOCO_EGL_DEVICE_ID` occurs in `CUDA_VISIBLE_DEVICES` (`robosuite/utils/binding_utils.py:31-35`).
+  Each job therefore runs with `CUDA_VISIBLE_DEVICES=i,e MUJOCO_EGL_DEVICE_ID=e` (e = EGL index of physical GPU i;
+  `qguided_rtc.utils.egl.colocated_env`). torch uses cuda:0 = GPU i; GPU e is visible but unused (nvidia-smi:
+  +4 MiB). Recorded per run in `metadata.json: system.devices`.
+- Rendering location does not change the rollout: Test A (rendering on the compute GPU, 1 video per task)
+  reproduced EXP000 (rendering on another GPU, all 10 videos) bitwise.
+
+## D14 — Videos: episode 0 of every task, fixed in advance (2026-11-27)
+
+- `output.videos_per_task: 1` makes the runner pass `max_episodes_rendered=1` to `eval_policy_all` (LeRobot
+  hard-codes 10). 40 raw + 40 annotated demo videos per arm. Rendered episodes are flagged (`rendered`), because
+  rendering adds wall time (not inference latency); `mean_episode_wall_s_unrendered` excludes them.
+
+## D15 — Scheduling and resume (2026-11-27)
+
+- 12 jobs = 3 arms × 4 suites, one process per GPU on all 4 V100s, longest job first (LPT on an upper-bound
+  estimate), `OMP_NUM_THREADS=MKL_NUM_THREADS=8` per job (40 hardware threads). GPUs with other users' compute
+  processes are skipped until free (none were seen).
+- Every finished task is appended (fsync) to the run's `tasks_completed.jsonl`; the scheduler re-plans from those
+  records and relaunches only missing tasks, and the analysis uses exactly one record per (arm, suite, task),
+  so an interrupted sweep cannot double-count episodes.
+
+## D16 — Integrity gate: proprioceptive state exact, rendered images within pixel noise (2026-11-27)
+
+- The first analysis run failed the pairing check because 6 / 400 episodes had initial-observation fingerprints
+  that differed between arms. Investigation: proprioceptive state, env seed, sampling seed and init-state index are
+  identical for all 400; in each of the 6 cases one camera image differs by 0.01–0.024 in its [0, 1]-scaled pixel sum
+  (≈ 3–6 uint8 levels in a 360×360×3 image), and which arm deviates is not tied to a GPU. A real scene difference
+  (see D17: a fixed object moved by ~1 mm) changes ~10⁴ pixel values, three orders of magnitude more.
+- The gate therefore requires exact equality of env seed, sampling seed, init-state index and proprioceptive state,
+  and allows rendered images to differ by < 1.0 in pixel sum (`IMAGE_SUM_TOL`); bitwise image identity (394 / 400) and
+  first-chunk identity (394 / 400) are still reported. A paired sensitivity analysis on the 394 exactly identical
+  pairs gives the same conclusions (EXP002 README). The criterion was changed after seeing the failure, which is why
+  the original failure, the evidence and the sensitivity analysis are all recorded.
+
+## D17 — Evaluation order is part of the initial state in LIBERO (2026-11-27)
+
+- Probe (`scratch/probe_render_state.py`): repeated hard resets of one env to the same init state give identical
+  `qpos` / `qvel` but fixed (joint-less) objects at different positions (libero_10 task 8: the stove moves by up to
+  6.7 mm), because LIBERO re-samples fixed objects on every hard reset and the saved init states only contain `qpos`.
+  The draw depends on how many resets that env instance has done, not on `env.seed`.
+- LeRobot builds a fresh env per task and runs episodes 0..9 in order with `batch_size=1`, so episode k always gets
+  the k-th draw: identical across arms, processes and job splits (394 / 400 bitwise identical first images, the rest
+  pixel noise). Any future evaluation that must be paired with EXP002 has to keep this order (fresh env per task,
+  episodes in order, batch size 1, whole tasks re-run on resume).

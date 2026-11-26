@@ -4,10 +4,17 @@ experiments:
   EXP000:
     name: baseline_reproduction
     description: "SmolVLA (lerobot/smolvla_libero) + official LeRobot LIBERO evaluation; Phase 0 baseline (E0)"
-    status: completed   # small-scale (3 tasks x 10 episodes); full four-suite run pending approval
+    status: completed   # small-scale (3 tasks x 10 episodes); the full four-suite baseline is EXP002
     runs: [run_20261126-173044_smoke_b6ae83, run_20261126-173148_baseline3x10_ad2263]
     configs: [configs/experiment/smoke_test.yaml, configs/experiment/exp000_baseline_reproduction.yaml]
     readme: experiments/EXP000_baseline_reproduction/README.md
+  EXP002:
+    name: baseline_horizon_sweep
+    description: "Phase 0.5: SmolVLA full LIBERO (40 tasks x 10 episodes) at execution horizon s = 50 / 25 / 10, base policy only"
+    status: completed   # 1,200 / 1,200 episodes, integrity passed (reports/tables/EXP002_integrity.json)
+    sweep: sweep_20261127-000544
+    configs: [configs/experiment/exp002_baseline_horizon_sweep.yaml, configs/method/base_s50.yaml, configs/method/base_s25.yaml, configs/method/base_s10.yaml]
+    readme: experiments/EXP002_baseline_horizon_sweep/README.md
   EXP001:
     name: main_comparison
     description: "E0-E5 (base, RTC, QGF, RTC+QGF, AGF, RTC+AGF) on LIBERO and LIBERO+"
