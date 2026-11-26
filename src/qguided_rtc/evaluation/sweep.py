@@ -84,7 +84,22 @@ def completed_task_records(cfg: dict[str, Any], method: str) -> dict[tuple[str, 
     return found
 
 
+# Pilot fit (EXP002, 4 concurrent jobs on V100): episode wall ~= 2.5 s + 36 ms * steps + 0.48 s * policy calls.
+SUITE_STEP_CAP = {"libero_spatial": 280, "libero_object": 280, "libero_goal": 300, "libero_10": 520, "libero_90": 400}
+
+
+def estimated_job_seconds(cfg: dict[str, Any], job: dict[str, Any]) -> float:
+    """Upper-bound runtime estimate (every episode runs to the step cap); used only to order the queue."""
+    from math import ceil
+
+    horizon = load_experiment_config(cfg["config_files"]["experiment"], groups={"method": job["method"]})["method"]["execution_horizon"]
+    steps = SUITE_STEP_CAP.get(job["suite"], 500)
+    n_tasks = len(job["task_ids"]) if job["task_ids"] is not None else 10
+    return n_tasks * cfg["eval"]["n_episodes"] * (2.5 + 0.036 * steps + 0.48 * ceil(steps / horizon))
+
+
 def plan_jobs(cfg: dict[str, Any], tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Jobs for every (method, suite) with missing tasks, longest first (LPT keeps the GPU pool's makespan short)."""
     jobs = []
     for method in cfg["sweep"]["methods"]:
         done = completed_task_records(cfg, method)
@@ -93,9 +108,11 @@ def plan_jobs(cfg: dict[str, Any], tasks: list[dict[str, Any]]) -> list[dict[str
             wanted = all_ids if cfg["eval"]["task_ids"] is None else [i for i in all_ids if i in cfg["eval"]["task_ids"]]
             missing = [i for i in wanted if (suite, i) not in done]
             if missing:
-                jobs.append({"job_id": f"{method}/{suite}", "method": method, "suite": suite,
-                             "task_ids": None if missing == all_ids else missing})  # fmt: skip
-    return jobs
+                job = {"job_id": f"{method}/{suite}", "method": method, "suite": suite,
+                       "task_ids": None if missing == all_ids else missing}  # fmt: skip
+                job["estimated_s_upper"] = estimated_job_seconds(cfg, job)
+                jobs.append(job)
+    return sorted(jobs, key=lambda j: -j["estimated_s_upper"])
 
 
 # ---------------------------------------------------------------------------------------------- gpus
@@ -234,7 +251,9 @@ def main(argv: list[str] | None = None) -> None:
     print(f"[sweep] foreign compute processes per GPU at start: {busy}", flush=True)
     jobs = plan_jobs(cfg, tasks)
     for job in jobs:
-        print(f"[sweep] plan {job['job_id']} tasks={job['task_ids'] or 'all'}")
+        print(f"[sweep] plan {job['job_id']} tasks={job['task_ids'] or 'all'} est<= {job['estimated_s_upper'] / 60:.0f} min")
+    total = sum(j["estimated_s_upper"] for j in jobs)
+    print(f"[sweep] upper-bound estimate: {total / 3600:.1f} GPU-h, >= {total / 3600 / len(gpus):.1f} h wall on {len(gpus)} GPUs")
     if args.dry_run or not jobs:
         return
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
