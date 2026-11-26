@@ -1,0 +1,5 @@
+run,suite,task_id,episodes,successes,success_rate,ci95_low_pct,ci95_high_pct,latency_mean_ms,latency_median_ms,latency_p95_ms,policy_forward_mean_ms,mean_steps,mean_episode_wall_s,gpu_peak_mem_allocated_gb
+EXP000/libero/base/seed_42/run_20261126-173148_baseline3x10_ad2263,libero_spatial,0,10,8,0.8,49.0,94.3,471.9,469.5,497.2,471.4,119.9,8.65,1.082
+EXP000/libero/base/seed_42/run_20261126-173148_baseline3x10_ad2263,libero_goal,0,10,10,1.0,72.2,100.0,472.6,463.6,501.3,472.1,126.8,7.21,1.082
+EXP000/libero/base/seed_42/run_20261126-173148_baseline3x10_ad2263,libero_10,0,10,1,0.1,1.8,40.4,472.3,466.5,510.6,471.8,494.8,25.07,1.082
+EXP000/libero/base/seed_42/run_20261126-173148_baseline3x10_ad2263,ALL,,30,19,0.6333,45.5,78.1,472.3,466.4,504.0,471.8,247.2,13.64,1.082

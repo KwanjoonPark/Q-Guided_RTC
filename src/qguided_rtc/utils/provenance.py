@@ -59,6 +59,7 @@ def system_info() -> dict[str, Any]:
         "cudnn": torch.backends.cudnn.version(),
         "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
         "mujoco_gl": os.environ.get("MUJOCO_GL"),
+        "mujoco_egl_device_id": os.environ.get("MUJOCO_EGL_DEVICE_ID"),  # None: robosuite uses CUDA_VISIBLE_DEVICES as EGL index
         "gpus": [],
     }
     if torch.cuda.is_available():

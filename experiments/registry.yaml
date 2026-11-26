@@ -4,7 +4,8 @@ experiments:
   EXP000:
     name: baseline_reproduction
     description: "SmolVLA (lerobot/smolvla_libero) + official LeRobot LIBERO evaluation; Phase 0 baseline (E0)"
-    status: running
+    status: completed   # small-scale (3 tasks x 10 episodes); full four-suite run pending approval
+    runs: [run_20261126-173044_smoke_b6ae83, run_20261126-173148_baseline3x10_ad2263]
     configs: [configs/experiment/smoke_test.yaml, configs/experiment/exp000_baseline_reproduction.yaml]
     readme: experiments/EXP000_baseline_reproduction/README.md
   EXP001:

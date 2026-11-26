@@ -1,3 +1,96 @@
 # Q-guided RTC
 
-Research code for combining Real-Time Chunking with critic guidance (QGF, AGF) on flow-matching VLAs. Full README written at the end of Phase 0.
+Research code for testing whether **Real-Time Chunking (RTC)** and **critic guidance (QGF, AGF)** can be combined
+in a flow-matching Vision-Language-Action policy. The base policy is **SmolVLA**. Evaluation is on **LIBERO** and
+later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
+
+| ID | Method | Status |
+|---|---|---|
+| E0 | SmolVLA (base policy) | baseline pipeline ready (Phase 0, EXP000) |
+| E1 | SmolVLA + RTC | planned |
+| E2 | SmolVLA + QGF | planned |
+| E3 | SmolVLA + RTC + QGF | planned |
+| E4 | SmolVLA + AGF | planned |
+| E5 | SmolVLA + RTC + AGF | planned |
+
+References and BibTeX: `references/README.md`.
+
+## Workspace layout
+
+```text
+Q-guided_RTC/                       workspace ($QRTC_WORKSPACE)
+├── q-guided_rtc/                   this git repository: code, configs, docs ($QRTC_REPO)
+│   ├── configs/{policy,benchmark,method,training,experiment}/
+│   ├── src/qguided_rtc/            our package (evaluation/, utils/; other subpackages reserved)
+│   ├── scripts/{setup,training,evaluation,analysis}/
+│   ├── experiments/                registry.yaml + one README per experiment ID
+│   ├── docs/                       architecture, protocol, environment, decisions, known issues, log
+│   ├── references/                 bibliography + local paper PDFs (PDFs git-ignored)
+│   ├── tests/{unit,smoke,integration}/
+│   └── reports/{tables,figures,weekly}/
+├── third_party/dependencies/lerobot/   huggingface/lerobot @ v0.7.0, unmodified
+├── data/  checkpoints/  outputs/  scratch/
+├── qgf/  real-time-chunking-kinetix-main/  paper/   pre-existing reference code and papers
+```
+
+Rules for changing this repository: `AGENTS.md` (also loaded by `CLAUDE.md`).
+
+## Installation
+
+Requirements: Linux x86_64, an NVIDIA GPU + driver with EGL (`libEGL_nvidia`), `git`, and
+[uv](https://docs.astral.sh/uv/). No `sudo` and no system CUDA toolkit are needed.
+
+```bash
+cd Q-guided_RTC/q-guided_rtc
+bash scripts/setup/setup_environment.sh     # re-runnable; pins in dependencies.lock.yaml
+bash scripts/setup/verify_environment.sh    # add --smoke for the GPU smoke tests
+```
+
+The setup clones LeRobot v0.7.0 into `../third_party/dependencies/lerobot` (or verifies an existing clone), creates
+`.venv` from `uv.lock` (torch 2.14.1+cu126 for the V100; see `docs/decisions.md`), writes the hf-libero config and
+caches the checkpoint and LIBERO assets. Details: `docs/environment.md`.
+
+## Activating the environment
+
+```bash
+source scripts/setup/env.sh                 # every new shell
+export CUDA_VISIBLE_DEVICES=1               # pick a free GPU (check nvidia-smi)
+```
+
+`env.sh` sets the `QRTC_*` paths, `LIBERO_CONFIG_PATH`, `MUJOCO_GL=egl` and activates `.venv`.
+
+## Running the SmolVLA LIBERO baseline
+
+```bash
+python -m pytest tests/unit -q                       # CPU checks (seconds)
+python -m pytest tests/smoke -s -q                   # GPU smoke tests 1-3 (~30 s)
+python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/smoke_test.yaml
+python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/exp000_baseline_reproduction.yaml
+```
+
+One-off changes use overrides, which are saved with the run, e.g.
+`--set eval.n_episodes=3 "eval.task_ids=[1,2]"`. The runner calls LeRobot's official `lerobot-eval`
+(`eval_main`) with the arguments listed in `config_resolved.yaml: lerobot_eval_command`, so every run can be
+repeated with plain `lerobot-eval` too.
+
+## Where results go
+
+`$QRTC_OUTPUT_ROOT/<EXP>/<benchmark>/<method>/seed_<seed>/run_<timestamp>[_tag]_<id>/` (default
+`Q-guided_RTC/outputs/...`), containing `config_resolved.yaml`, `metadata.json`, `summary.json`, `episodes.csv`,
+`latency.csv`, `stdout.log`, `stderr.log`, LeRobot's `eval_info.json` and `videos/`. Run directories are never
+reused. Field definitions: `docs/experiment_protocol.md`.
+
+## Current status (Phase 0)
+
+- Pinned environment (LeRobot v0.7.0, hf-libero 0.1.5, torch 2.14.1+cu126) installed and verified.
+- Checkpoint `lerobot/smolvla_libero` @ `a24f1f38`: LIBERO-finetuned, the revision LeRobot's own LIBERO CI uses.
+- Smoke tests 1–4 pass; a small baseline (3 tasks × 10 episodes) has been run: results and limits are in
+  `experiments/EXP000_baseline_reproduction/README.md`.
+- No RTC/QGF/AGF code yet. The integration points in LeRobot's SmolVLA are mapped in `docs/architecture.md`.
+
+## Next phases
+
+1. Full four-suite LIBERO E0 evaluation (400 episodes × 3 seeds; needs approval, see the EXP000 cost estimate).
+2. E1: LIBERO execution loop with simulated inference delay, using LeRobot's `RTCProcessor`.
+3. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; paper code not yet released).
+4. LIBERO-Plus (`lerobot/smolvla_libero_plus`), then SO-101 real-robot validation.
