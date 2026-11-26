@@ -60,10 +60,16 @@ def _set_dotted(cfg: dict, dotted_key: str, value: Any) -> None:
     node[leaf] = value
 
 
-def load_experiment_config(path: str | Path, overrides: Iterable[str] = ()) -> dict[str, Any]:
-    """Compose an experiment config with its policy/benchmark/method files and apply overrides."""
+def load_experiment_config(
+    path: str | Path, overrides: Iterable[str] = (), groups: dict[str, str] | None = None
+) -> dict[str, Any]:
+    """Compose an experiment config with its policy/benchmark/method files and apply overrides.
+
+    ``groups`` replaces entries of the experiment's ``defaults`` (e.g. ``{"method": "base_s25"}`` for one arm of a
+    sweep); the choice is recorded in ``config_files``.
+    """
     experiment = yaml.safe_load(Path(path).read_text())
-    defaults = experiment.pop("defaults")
+    defaults = {**experiment.pop("defaults"), **(groups or {})}
     cfg: dict[str, Any] = {}
     for group in GROUPS:
         group_cfg = yaml.safe_load((CONFIG_ROOT / group / f"{defaults[group]}.yaml").read_text())

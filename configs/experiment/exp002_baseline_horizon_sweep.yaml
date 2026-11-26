@@ -1,0 +1,28 @@
+# EXP002 (Phase 0.5): full LIBERO baseline + execution-horizon sweep, base policy only (no RTC / QGF / AGF).
+# EXP001 is already registered (main_comparison, planned), hence EXP002.
+# One arm per method file: base_s50 (checkpoint default), base_s25, base_s10 -- they differ ONLY in
+# policy.n_action_steps; chunk_size=50 (prediction horizon) and num_steps=10 are asserted unchanged.
+# Run all arms:  python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml
+experiment_id: EXP002
+run_tag: sweep
+defaults: {policy: smolvla, benchmark: libero, method: base_s50}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null           # all tasks of each suite (10 each, see reports/tables/EXP002_libero_tasks.csv)
+  n_episodes: 10           # per task; episode k uses fixed init state k and env seed 42+k in every arm
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode         # torch reseeded per episode from (seed, suite, task, episode): order/split independent
+latency:
+  warmup_chunks: 1
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: 1       # render episode 0 of every task (pre-specified, outcome-independent)
+sweep:
+  methods: [base_s50, base_s25, base_s10]
+  job_split: suite         # one job per (method, suite): 12 jobs x 100 episodes
+  gpus: [0, 1, 2, 3]       # candidate physical GPUs; GPUs running other users' processes are skipped
+  colocate_rendering: true # CUDA compute and EGL rendering on the same physical GPU (qguided_rtc.utils.egl)
+  cpu_threads_per_job: 8   # OMP/MKL threads per job (40 hardware threads, 4 concurrent jobs)

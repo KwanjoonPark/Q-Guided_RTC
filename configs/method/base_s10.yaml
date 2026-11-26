@@ -1,0 +1,13 @@
+# Base policy with execution horizon s=10 (EXP002 horizon sweep). Identical to `base` except n_action_steps.
+# LeRobot SmolVLA semantics (modeling_smolvla.py:256-285): every chunk still predicts chunk_size=50 actions;
+# select_action queues the first n_action_steps of them and re-plans from a new observation once the queue is
+# empty, discarding the rest. This is the synchronous "execution horizon" s of the RTC paper (Sec. 2), NOT
+# LeRobot's RTCConfig.execution_horizon (the length of RTC's guided prefix, i.e. the paper's H - s).
+name: base_s10
+execution_horizon: 10
+rtc:
+  enabled: false
+guidance:
+  type: none
+policy_overrides:
+  n_action_steps: 10

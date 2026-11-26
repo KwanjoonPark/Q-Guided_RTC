@@ -1,0 +1,246 @@
+"""Run a multi-arm LIBERO evaluation as independent jobs on a pool of GPUs (resumable, never overwrites).
+
+One job = one ``libero_eval`` process for (method, suite) [, subset of task ids]. Jobs are queued and handed to
+one worker per GPU (one process per GPU). A GPU that runs another user's compute process is not used until it is
+free again. Every finished task of a job is persisted by the runner in ``tasks_completed.jsonl``; on start (and
+after a failed job) the scheduler re-plans and launches only the tasks that have no complete record yet, so an
+interrupted sweep resumes without duplicating episodes.
+
+Usage:
+  python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml
+  python -m qguided_rtc.evaluation.sweep --config ... --dry-run          # print the plan only
+  python -m qguided_rtc.evaluation.sweep --config ... --list-tasks       # Test C: task table per suite
+  python -m qguided_rtc.evaluation.sweep --config ... --gpus 1,2         # restrict / reduce workers
+"""
+
+import argparse
+import csv
+import datetime as dt
+import json
+import os
+import queue
+import re
+import subprocess
+import sys
+import threading
+import time
+from pathlib import Path
+from typing import Any
+
+from qguided_rtc.utils.config import load_experiment_config
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+RUN_DIR_LINE = re.compile(r"\[qguided_rtc\] run_dir=(\S+)")
+
+
+# ---------------------------------------------------------------------------------------------- tasks
+def list_suite_tasks(suites: list[str]) -> list[dict[str, Any]]:
+    """Task id, name and language instruction of every task, read from the installed LIBERO benchmark."""
+    from libero.libero import benchmark
+
+    rows = []
+    bench = benchmark.get_benchmark_dict()
+    for suite_name in suites:
+        suite = bench[suite_name]()
+        for task_id in range(suite.n_tasks):
+            task = suite.get_task(task_id)
+            rows.append({"suite": suite_name, "task_id": task_id, "name": task.name, "instruction": task.language,
+                         "problem_folder": task.problem_folder, "init_states_file": task.init_states_file})  # fmt: skip
+    return rows
+
+
+def write_task_table(cfg: dict[str, Any], tasks: list[dict[str, Any]]) -> Path:
+    out = REPO_ROOT / "reports" / "tables" / f"{cfg['experiment_id']}_libero_tasks"
+    with open(out.with_suffix(".csv"), "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(tasks[0]))
+        writer.writeheader()
+        writer.writerows(tasks)
+    lines = ["| Suite | Task ID | Instruction |", "|---|---:|---|"]
+    lines += [f"| {t['suite']} | {t['task_id']} | {t['instruction']} |" for t in tasks]
+    out.with_suffix(".md").write_text("\n".join(lines) + "\n")
+    return out
+
+
+# ---------------------------------------------------------------------------------------------- resume
+def method_runs(cfg: dict[str, Any], method: str) -> list[Path]:
+    """Run directories of this experiment/method/seed that belong to the sweep (run_tag), oldest first."""
+    base = Path(cfg["output"]["root"]) / cfg["experiment_id"] / cfg["benchmark"]["name"] / method / f"seed_{cfg['seed']}"
+    return sorted(p for p in base.glob(f"run_*_{cfg['run_tag']}_*") if p.is_dir()) if base.exists() else []
+
+
+def completed_task_records(cfg: dict[str, Any], method: str) -> dict[tuple[str, int], list[tuple[Path, dict]]]:
+    """(suite, task_id) -> [(run_dir, record)] for every task recorded as complete by any sweep run."""
+    found: dict[tuple[str, int], list[tuple[Path, dict]]] = {}
+    for run_dir in method_runs(cfg, method):
+        path = run_dir / "tasks_completed.jsonl"
+        if not path.exists():
+            continue
+        for line in path.read_text().splitlines():
+            if not line.strip():
+                continue
+            record = json.loads(line)
+            if record["official"]["n_episodes"] == cfg["eval"]["n_episodes"] and len(record["episodes"]) == cfg["eval"]["n_episodes"]:
+                found.setdefault((record["suite"], record["task_id"]), []).append((run_dir, record))
+    return found
+
+
+def plan_jobs(cfg: dict[str, Any], tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    jobs = []
+    for method in cfg["sweep"]["methods"]:
+        done = completed_task_records(cfg, method)
+        for suite in cfg["eval"]["suites"]:
+            all_ids = [t["task_id"] for t in tasks if t["suite"] == suite]
+            wanted = all_ids if cfg["eval"]["task_ids"] is None else [i for i in all_ids if i in cfg["eval"]["task_ids"]]
+            missing = [i for i in wanted if (suite, i) not in done]
+            if missing:
+                jobs.append({"job_id": f"{method}/{suite}", "method": method, "suite": suite,
+                             "task_ids": None if missing == all_ids else missing})  # fmt: skip
+    return jobs
+
+
+# ---------------------------------------------------------------------------------------------- gpus
+def _gpu_bus_ids() -> dict[int, str]:
+    out = subprocess.run(["nvidia-smi", "--query-gpu=index,pci.bus_id", "--format=csv,noheader"],
+                         capture_output=True, text=True, check=True).stdout  # fmt: skip
+    return {int(i): bus.strip().lower() for i, bus in (line.split(",") for line in out.strip().splitlines())}
+
+
+def foreign_compute_pids(gpu: int, own_pids: set[int]) -> list[int]:
+    """Compute processes on physical GPU `gpu` that were not started by this sweep."""
+    bus = _gpu_bus_ids()[gpu]
+    out = subprocess.run(["nvidia-smi", "--query-compute-apps=gpu_bus_id,pid", "--format=csv,noheader"],
+                         capture_output=True, text=True, check=True).stdout  # fmt: skip
+    pids = []
+    for line in out.strip().splitlines():
+        if not line.strip():
+            continue
+        app_bus, pid = (x.strip() for x in line.split(","))
+        if app_bus.lower() == bus and int(pid) not in own_pids:
+            pids.append(int(pid))
+    return pids
+
+
+# ---------------------------------------------------------------------------------------------- scheduler
+class Sweep:
+    def __init__(self, config_path: Path, cfg: dict[str, Any], gpus: list[int], sweep_dir: Path):
+        self.config_path, self.cfg, self.gpus, self.dir = config_path, cfg, gpus, sweep_dir
+        self.lock = threading.Lock()
+        self.own_pids: set[int] = set()
+        self.manifest: dict[str, Any] = {
+            "experiment_id": cfg["experiment_id"], "config": str(config_path), "run_tag": cfg["run_tag"],
+            "methods": cfg["sweep"]["methods"], "suites": cfg["eval"]["suites"], "gpus": gpus,
+            "started": dt.datetime.now().astimezone().isoformat(), "finished": None, "status": "running", "jobs": [],
+        }  # fmt: skip
+        (self.dir / "jobs").mkdir(parents=True, exist_ok=False)
+        self._save()
+
+    def _save(self) -> None:
+        with self.lock:
+            (self.dir / "manifest.json").write_text(json.dumps(self.manifest, indent=2))
+
+    def _job_env(self, gpu: int) -> dict[str, str]:
+        env = dict(os.environ)
+        threads = str(self.cfg["sweep"].get("cpu_threads_per_job", 8))
+        env.update(OMP_NUM_THREADS=threads, MKL_NUM_THREADS=threads, PYTHONUNBUFFERED="1")
+        if self.cfg["sweep"].get("colocate_rendering", True):
+            from qguided_rtc.utils.egl import colocated_env
+
+            env.update(colocated_env(gpu))
+        else:
+            env.update(CUDA_VISIBLE_DEVICES=str(gpu))
+            env.pop("MUJOCO_EGL_DEVICE_ID", None)
+        return env
+
+    def _run_job(self, job: dict[str, Any], gpu: int, attempt: int) -> dict[str, Any]:
+        while pids := foreign_compute_pids(gpu, self.own_pids):
+            print(f"[sweep] GPU {gpu} busy with other users' processes {pids}; waiting 60 s", flush=True)
+            time.sleep(60)
+        cmd = [sys.executable, "-m", "qguided_rtc.evaluation.libero_eval", "--config", str(self.config_path),
+               "--method", job["method"], "--set", f"eval.suites=[{job['suite']}]"]  # fmt: skip
+        if job["task_ids"] is not None:
+            cmd.append(f"eval.task_ids={json.dumps(job['task_ids'])}")
+        env = self._job_env(gpu)
+        log = self.dir / "jobs" / f"{job['method']}_{job['suite']}_attempt{attempt}.log"
+        entry = {**job, "attempt": attempt, "gpu": gpu, "cuda_visible_devices": env["CUDA_VISIBLE_DEVICES"],
+                 "mujoco_egl_device_id": env.get("MUJOCO_EGL_DEVICE_ID"), "cmd": cmd, "log": str(log),
+                 "start": dt.datetime.now().astimezone().isoformat(), "end": None, "duration_s": None,
+                 "exit_code": None, "run_dir": None}  # fmt: skip
+        with self.lock:
+            self.manifest["jobs"].append(entry)
+        self._save()
+        print(f"[sweep] start {job['job_id']} tasks={job['task_ids'] or 'all'} on GPU {gpu} (attempt {attempt})", flush=True)
+        start = time.time()
+        with open(log, "w") as handle:
+            proc = subprocess.Popen(cmd, cwd=REPO_ROOT, env=env, stdout=handle, stderr=subprocess.STDOUT)
+            with self.lock:
+                self.own_pids.add(proc.pid)
+            code = proc.wait()
+        match = RUN_DIR_LINE.search(log.read_text(errors="replace"))
+        entry.update(end=dt.datetime.now().astimezone().isoformat(), duration_s=time.time() - start, exit_code=code,
+                     run_dir=match.group(1) if match else None)  # fmt: skip
+        self._save()
+        print(f"[sweep] end   {job['job_id']} on GPU {gpu}: exit {code}, {entry['duration_s'] / 60:.1f} min", flush=True)
+        return entry
+
+    def run(self, tasks: list[dict[str, Any]], max_attempts: int = 2) -> None:
+        for attempt in range(1, max_attempts + 1):
+            jobs = plan_jobs(self.cfg, tasks)
+            if not jobs:
+                break
+            print(f"[sweep] attempt {attempt}: {len(jobs)} jobs on GPUs {self.gpus}", flush=True)
+            pending: queue.Queue = queue.Queue()
+            for job in jobs:
+                pending.put(job)
+
+            def worker(gpu: int) -> None:
+                while True:
+                    try:
+                        job = pending.get_nowait()
+                    except queue.Empty:
+                        return
+                    self._run_job(job, gpu, attempt)
+
+            threads = [threading.Thread(target=worker, args=(g,), daemon=False) for g in self.gpus]
+            for thread in threads:
+                thread.start()
+            for thread in threads:
+                thread.join()
+        remaining = plan_jobs(self.cfg, tasks)
+        self.manifest.update(finished=dt.datetime.now().astimezone().isoformat(),
+                             status="completed" if not remaining else "incomplete",
+                             remaining_jobs=remaining)  # fmt: skip
+        self._save()
+        print(f"[sweep] {self.manifest['status']}; remaining jobs: {len(remaining)}", flush=True)
+
+
+def main(argv: list[str] | None = None) -> None:
+    cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    cli.add_argument("--config", required=True, type=Path)
+    cli.add_argument("--gpus", help="comma-separated physical GPU ids (default: sweep.gpus of the config)")
+    cli.add_argument("--dry-run", action="store_true")
+    cli.add_argument("--list-tasks", action="store_true", help="write reports/tables/<EXP>_libero_tasks.{csv,md}")
+    cli.add_argument("--max-attempts", type=int, default=2)
+    args = cli.parse_args(argv)
+
+    cfg = load_experiment_config(args.config)
+    tasks = list_suite_tasks(cfg["eval"]["suites"])
+    if args.list_tasks:
+        out = write_task_table(cfg, tasks)
+        counts = {s: sum(t["suite"] == s for t in tasks) for s in cfg["eval"]["suites"]}
+        print(f"tasks per suite: {counts} -> {out}.csv / .md")
+        return
+    gpus = [int(g) for g in args.gpus.split(",")] if args.gpus else list(cfg["sweep"]["gpus"])
+    busy = {g: foreign_compute_pids(g, set()) for g in gpus}
+    print(f"[sweep] foreign compute processes per GPU at start: {busy}", flush=True)
+    jobs = plan_jobs(cfg, tasks)
+    for job in jobs:
+        print(f"[sweep] plan {job['job_id']} tasks={job['task_ids'] or 'all'}")
+    if args.dry_run or not jobs:
+        return
+    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    sweep_dir = Path(cfg["output"]["root"]) / cfg["experiment_id"] / "sweeps" / f"sweep_{stamp}"
+    Sweep(args.config.resolve(), cfg, gpus, sweep_dir).run(tasks, max_attempts=args.max_attempts)
+
+
+if __name__ == "__main__":
+    main()

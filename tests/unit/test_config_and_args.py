@@ -23,14 +23,16 @@ def test_experiment_configs_compose(path, tmp_path):
     cfg = load_experiment_config(path)
     assert cfg["experiment_id"].startswith("EXP")
     assert cfg["output"]["root"] == str(tmp_path)  # ${QRTC_OUTPUT_ROOT} expanded
-    assert cfg["method"]["name"] == "base" and not cfg["method"]["rtc"]["enabled"]
+    assert cfg["method"]["name"].startswith("base") and not cfg["method"]["rtc"]["enabled"]
     args = build_lerobot_eval_args(cfg, tmp_path / "run")
     assert f"--policy.pretrained_revision={cfg['policy']['checkpoint']['revision']}" in args
     assert f"--seed={cfg['seed']}" in args
     rename = json.loads(next(a for a in args if a.startswith("--rename_map=")).split("=", 1)[1])
     assert rename == {"observation.images.image": "observation.images.camera1",
                       "observation.images.image2": "observation.images.camera2"}
-    assert not any(a.startswith("--policy.n_action_steps") for a in args)  # base method: no overrides
+    overrides = cfg["method"].get("policy_overrides") or {}
+    assert [a for a in args if a.startswith("--policy.") and "path" not in a and "revision" not in a
+            and "device" not in a] == [f"--policy.{k}={v}" for k, v in overrides.items()]
 
 
 def test_overrides_and_unknown_keys():
@@ -54,3 +56,24 @@ def test_stats():
     s = _stats([1.0, 2.0, 3.0, 4.0])
     assert s["n"] == 4 and s["mean"] == 2.5 and s["median"] == 2.5 and s["min"] == 1.0 and s["max"] == 4.0
     assert _stats([])["mean"] is None
+
+
+@pytest.mark.parametrize("horizon", [50, 25, 10])
+def test_horizon_sweep_arms_change_only_n_action_steps(horizon, tmp_path):
+    cfg = load_experiment_config(REPO / "configs/experiment/exp002_baseline_horizon_sweep.yaml",
+                                 groups={"method": f"base_s{horizon}"})
+    assert cfg["method"]["name"] == f"base_s{horizon}" and cfg["method"]["execution_horizon"] == horizon
+    assert cfg["method"]["policy_overrides"] == {"n_action_steps": horizon}
+    args = build_lerobot_eval_args(cfg, tmp_path)
+    assert f"--policy.n_action_steps={horizon}" in args
+    assert not any(a.startswith(("--policy.chunk_size", "--policy.num_steps")) for a in args)
+    assert cfg["policy"]["expected"]["chunk_size"] == 50 and cfg["policy"]["expected"]["num_steps"] == 10
+
+
+def test_episode_sampling_seed_is_stable_and_distinct():
+    from qguided_rtc.evaluation.instrumentation import episode_sampling_seed
+
+    assert episode_sampling_seed(42, "libero_10", 0, 3) == episode_sampling_seed(42, "libero_10", 0, 3)
+    seeds = {episode_sampling_seed(42, s, t, e) for s in ("libero_spatial", "libero_10") for t in range(10)
+             for e in range(10)}
+    assert len(seeds) == 200 and all(0 <= x < 2**31 for x in seeds)

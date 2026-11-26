@@ -169,47 +169,128 @@ def _latency_block(calls: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
-def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg) -> dict[str, Any]:
-    eval_info = json.loads((run_dir / "eval_info.json").read_text())
-    official = {(t["task_group"], t["task_id"]): t for t in eval_info["per_task"]}
+def termination_reason(success: bool, n_steps: int, max_steps: int) -> str:
+    if success:
+        return "success"  # LIBERO check_success() became true; LeRobot terminates the episode
+    if n_steps >= max_steps:
+        return "timeout"  # reached the suite's step cap
+    return "terminated_without_success"
 
-    # episodes.csv: official success per episode + our per-episode measurements.
-    chunks_per_rollout: dict[tuple, int] = {}
+
+def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any], key: tuple[str, int]) -> list[dict]:
+    """episodes.csv rows of one finished task: LeRobot's official success + our per-episode measurements."""
+    suite, task_id = key
+    official = recorder.official[key]
+    successes = official["successes"]
+    videos = official.get("video_paths") or []
+    description = next((t["task_description"] for t in recorder.tasks if (t["suite"], t["task_id"]) == key), None)
+    horizon = recorder.policy_config["n_action_steps"]
+    chunk_size = recorder.policy_config["chunk_size"]
+    rendered_limit = cfg["output"].get("videos_per_task")
+    rendered_limit = 10 if rendered_limit is None else rendered_limit  # LeRobot eval_main default
+    calls_by_rollout: dict[int, list[dict]] = {}
     for call in recorder.calls:
-        if call["chunk_generated"]:
-            key = (call["suite"], call["task_id"], call["rollout_index"])
-            chunks_per_rollout[key] = chunks_per_rollout.get(key, 0) + 1
-    # Written by eval_main as {"<suite>_<task_id>": instruction}.
-    descriptions_file = run_dir / "task_descriptions.json"
-    descriptions = json.loads(descriptions_file.read_text()) if descriptions_file.exists() else {}
-    task_desc = {(t["suite"], t["task_id"]): descriptions.get(f"{t['suite']}_{t['task_id']}") for t in recorder.tasks}
+        if (call["suite"], call["task_id"]) == key and call["chunk_generated"]:
+            calls_by_rollout.setdefault(call["rollout_index"], []).append(call)
     rows = []
     for ep in recorder.episodes:
-        task = official[(ep["suite"], ep["task_id"])]
+        if (ep["suite"], ep["task_id"]) != key or ep["episode_index"] >= len(successes):
+            continue  # other task, or padding env of a partially filled last batch (not counted by LeRobot)
         index = ep["episode_index"]
-        if index >= len(task["metrics"]["successes"]):
-            continue  # padding env of a partially filled last batch (not counted by LeRobot either)
-        videos = task["metrics"].get("video_paths") or []
+        chunk_calls = calls_by_rollout.get(ep["rollout_index"], [])
+        success = bool(successes[index])
+        generated = len(chunk_calls) * chunk_size
         rows.append(
             {
-                "suite": ep["suite"],
-                "task_id": ep["task_id"],
-                "task_description": task_desc.get((ep["suite"], ep["task_id"])),
+                "experiment_id": cfg["experiment_id"],
+                "method": cfg["method"]["name"],
+                "execution_horizon": horizon,
+                "chunk_size": chunk_size,
+                "suite": suite,
+                "task_id": task_id,
+                "task_description": description,
                 "episode_index": index,
+                "episode_id": f"{suite}/{task_id}/{index}",
                 "init_state_index": index,  # LiberoEnv: init_state_id = env_index + rollout * n_envs
                 "seed": ep["seed"],
-                "success": bool(task["metrics"]["successes"][index]),
+                "sampling_seed": ep["sampling_seed"],
+                "success": success,
                 "success_check": ep["success_check"],
+                "termination_reason": termination_reason(success, ep["n_steps"], ep["max_steps"]),
                 "n_steps": ep["n_steps"],
                 "max_steps": ep["max_steps"],
-                "n_chunks": chunks_per_rollout.get((ep["suite"], ep["task_id"], ep["rollout_index"]), 0),
+                "n_policy_calls": len(chunk_calls),
+                "generated_actions": generated,
+                "executed_actions": ep["n_steps"],
+                "unused_actions": generated - ep["n_steps"],
+                "action_utilization": ep["n_steps"] / generated if generated else None,
+                "inference_time_s": sum(c["chunk_ms"] for c in chunk_calls) / 1e3,
+                "includes_warmup_chunk": any(c["is_warmup"] for c in chunk_calls),
+                "replan_steps_ok": [c["step"] for c in chunk_calls] == list(range(0, ep["n_steps"], horizon)),
                 "episode_wall_s": ep["rollout_wall_s"],
+                "rendered": index < rendered_limit,
                 "action_min": ep["action_min"],
                 "action_max": ep["action_max"],
                 "action_nonfinite": ep["action_nonfinite"],
+                "init_obs_fingerprint": ep["init_obs_fingerprint"],
+                "first_chunk_fingerprint": ep["first_chunk_fingerprint"],
                 "video_path": os.path.relpath(videos[index], run_dir) if index < len(videos) else "",
             }
         )
+    return rows
+
+
+def make_task_logger(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]):
+    """Append each finished task to tasks_completed.jsonl (fsync'd), so an interrupted job can be resumed."""
+    path = run_dir / "tasks_completed.jsonl"
+
+    def on_task_done(suite: str, task_id: int) -> None:
+        key = (suite, task_id)
+        official = recorder.official[key]
+        calls = [c for c in recorder.calls if (c["suite"], c["task_id"]) == key and c["chunk_generated"]]
+        record = {
+            "suite": suite,
+            "task_id": task_id,
+            "method": cfg["method"]["name"],
+            "official": {"successes": official["successes"], "n_episodes": len(official["successes"]),
+                         "n_success": int(sum(official["successes"]))},  # fmt: skip
+            "task": next(t for t in reversed(recorder.tasks) if (t["suite"], t["task_id"]) == key),
+            "episodes": task_episode_rows(run_dir, recorder, cfg, key),
+            "chunk_ms_steady": [c["chunk_ms"] for c in calls if not c["is_warmup"]],
+            "sample_actions_ms_steady": [c["sample_actions_ms"] for c in calls if not c["is_warmup"]],
+            "chunk_ms_warmup": [c["chunk_ms"] for c in calls if c["is_warmup"]],
+        }
+        with open(path, "a") as handle:
+            handle.write(json.dumps(_to_plain(record)) + "\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+
+    return on_task_done
+
+
+def _horizon_block(rows: list[dict[str, Any]]) -> dict[str, Any]:
+    generated = sum(r["generated_actions"] for r in rows)
+    executed = sum(r["executed_actions"] for r in rows)
+    calls = sum(r["n_policy_calls"] for r in rows)
+    return {
+        "policy_calls_per_episode": _stats([r["n_policy_calls"] for r in rows]),
+        "inference_time_per_episode_s": _stats([r["inference_time_s"] for r in rows]),
+        "generated_actions": generated,
+        "executed_actions": executed,
+        "unused_actions": generated - executed,
+        "action_utilization": executed / generated if generated else None,
+        "policy_calls_per_100_env_steps": 100 * calls / executed if executed else None,
+        "replan_steps_ok_all": all(r["replan_steps_ok"] for r in rows),
+        "termination_reasons": {k: sum(r["termination_reason"] == k for r in rows)
+                                for k in sorted({r["termination_reason"] for r in rows})},  # fmt: skip
+    }
+
+
+def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg, cfg: dict[str, Any]) -> dict[str, Any]:
+    eval_info = json.loads((run_dir / "eval_info.json").read_text())
+    official = {(t["task_group"], t["task_id"]): t for t in eval_info["per_task"]}
+    keys = [(t["suite"], t["task_id"]) for t in recorder.tasks]
+    rows = [row for key in keys for row in task_episode_rows(run_dir, recorder, cfg, key)]
     _write_csv(run_dir / "episodes.csv", rows)
     _write_csv(run_dir / "latency.csv", recorder.calls)
 
@@ -221,7 +302,6 @@ def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg) -> dict[st
         per_task.append(
             {
                 **task,
-                "task_description": task_desc.get(key),
                 "n_episodes": official[key]["n_episodes"],
                 "n_success": official[key]["n_success"],
                 "success_rate": official[key]["n_success"] / official[key]["n_episodes"],
@@ -229,6 +309,7 @@ def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg) -> dict[st
                 "episode_wall_s": _stats([r["episode_wall_s"] for r in task_rows]),
                 "episode_steps": _stats([r["n_steps"] for r in task_rows]),
                 **_latency_block(task_calls),
+                **_horizon_block(task_rows),
             }
         )
     overall = eval_info["overall"]
@@ -245,6 +326,7 @@ def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg) -> dict[st
             "gpu_peak_mem_allocated_gb": max((t["gpu_peak_mem_allocated_gb"] or 0) for t in recorder.tasks),
             "gpu_peak_mem_reserved_gb": max((t["gpu_peak_mem_reserved_gb"] or 0) for t in recorder.tasks),
             **_latency_block(recorder.calls),
+            **_horizon_block(rows),
         },
         "per_task": per_task,
         "policy": {
@@ -255,6 +337,7 @@ def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg) -> dict[st
             "nonfinite_chunks": recorder.nonfinite_chunks,
             "warmup_chunks_excluded": recorder.warmup_chunks,
         },
+        "evaluation": {"rng_mode": recorder.rng_mode, "videos_per_task": cfg["output"].get("videos_per_task")},
         "model_load": recorder.model_load,
         "consistency": {
             "success_matches_rollout_check": all(r["success"] == r["success_check"] for r in rows),
@@ -293,6 +376,9 @@ def collect_metadata(cfg: dict[str, Any], run_id: str, start: str) -> dict[str, 
     lock = yaml.safe_load((REPO_ROOT / "dependencies.lock.yaml").read_text())
     libero_lock = next(r for r in lock["repositories"] if r["name"] == "hf-libero")
     system = system_info()
+    from qguided_rtc.utils.egl import describe_current_process
+
+    system["devices"] = describe_current_process()  # physical compute GPU vs physical EGL render GPU
     return {
         "experiment_id": cfg["experiment_id"],
         "run_id": run_id,
@@ -325,9 +411,10 @@ def main(argv: list[str] | None = None) -> Path:
     cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     cli.add_argument("--config", required=True, help="configs/experiment/<name>.yaml")
     cli.add_argument("--set", nargs="*", default=[], metavar="KEY=VALUE", help="override, e.g. eval.n_episodes=3")
+    cli.add_argument("--method", help="configs/method/<name>.yaml to use instead of the experiment's default")
     args = cli.parse_args(argv)
 
-    cfg = load_experiment_config(args.config, args.set)
+    cfg = load_experiment_config(args.config, args.set, groups={"method": args.method} if args.method else None)
     if cfg["method"]["rtc"]["enabled"] or cfg["method"]["guidance"]["type"] != "none":
         raise NotImplementedError("Phase 0 runner evaluates the base policy only (no RTC / guidance).")
     run_id, run_dir = make_run_dir(cfg)
@@ -335,7 +422,13 @@ def main(argv: list[str] | None = None) -> Path:
     metadata = collect_metadata(cfg, run_id, start)
     (run_dir / "metadata.json").write_text(json.dumps(_to_plain(metadata), indent=2))
 
-    recorder = EvalRecorder(warmup_chunks=cfg["latency"]["warmup_chunks"])
+    recorder = EvalRecorder(
+        warmup_chunks=cfg["latency"]["warmup_chunks"],
+        rng_mode=cfg["eval"].get("rng", "global"),
+        base_seed=cfg["seed"],
+        videos_per_task=cfg["output"].get("videos_per_task"),
+    )
+    recorder.on_task_done = make_task_logger(run_dir, recorder, cfg)
     try:
         with tee_std_streams(run_dir):
             print(f"[qguided_rtc] run_dir={run_dir}", flush=True)
@@ -365,7 +458,7 @@ def main(argv: list[str] | None = None) -> Path:
                 eval_main(lerobot_cfg)
             finally:
                 recorder.uninstall()
-            summary = write_results(run_dir, recorder, lerobot_cfg)
+            summary = write_results(run_dir, recorder, lerobot_cfg, cfg)
             if cfg["output"].get("demo_videos", True):
                 from qguided_rtc.evaluation.demo_video import make_demo_videos
 

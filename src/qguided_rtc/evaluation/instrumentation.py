@@ -1,27 +1,40 @@
 """Timing and bookkeeping hooks around the official LeRobot evaluation loop.
 
 The hooks wrap functions at runtime (class / module attributes) and restore them afterwards; LeRobot's
-source is not modified and the wrapped functions are called with unchanged arguments, so the rollouts are
-the official ones. Nothing here touches the RNG.
+source is not modified. Unless an option below is enabled, the wrapped functions are called with unchanged
+arguments and nothing touches the RNG, so the rollouts are exactly the official ones.
 
 Timing: every measured region is bracketed by ``torch.cuda.synchronize()`` + ``time.perf_counter()``, so a
 latency is the wall-clock time until the GPU results exist (CUDA kernels launch asynchronously; timing
 without a sync would only measure launch overhead). Measured regions, outermost first:
 
 * ``select_action_ms``     -- ``SmolVLAPolicy.select_action``: one call per env step; either pops the
-  action queue (sub-millisecond) or generates a new chunk.
+  action queue (milliseconds) or generates a new chunk.
 * ``chunk_ms``             -- ``SmolVLAPolicy._get_action_chunk``: image resize/pad + state padding +
   ``sample_actions``. This is the *inference latency* of one action chunk.
 * ``sample_actions_ms``    -- ``VLAFlowMatching.sample_actions``: VLM prefix pass (KV cache) + the Euler
   denoising loop. This is the *policy forward time*.
 
 The policy pre/post-processors (tokenisation, normalisation, device moves) run outside these regions.
+
+Options (all off by default):
+
+* ``rng_mode="per_episode"`` -- before each rollout, reseed torch (CPU + CUDA) with a seed derived from
+  (base seed, suite, task, episode index). Every episode then draws the same flow-matching noise no matter
+  which tasks ran before it in the process, so job splits / ordering cannot change results, and different
+  execution horizons start each episode with the same noise (their first chunks are identical). LeRobot's
+  default (``"global"``) seeds once per process and lets the stream run across tasks.
+* ``videos_per_task=k`` -- pass ``max_episodes_rendered=k`` to ``eval_policy_all`` (LeRobot hard-codes 10):
+  episodes 0..k-1 of every task are rendered, pre-specified and independent of the outcome.
+* ``on_task_done(suite, task_id)`` -- called after every task so results can be persisted incrementally.
 """
 
 from __future__ import annotations
 
 import functools
 import time
+import zlib
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -37,17 +50,41 @@ def _now_ms() -> float:
     return time.perf_counter() * 1e3
 
 
+def episode_sampling_seed(base_seed: int, suite: str, task_id: int, episode_index: int) -> int:
+    """Stable 31-bit seed for one episode, independent of process, job split and evaluation order."""
+    return zlib.crc32(f"{base_seed}:{suite}:{task_id}:{episode_index}".encode()) & 0x7FFFFFFF
+
+
+def _fingerprint(tensor: torch.Tensor) -> str:
+    """Compact, order-sensitive summary of a tensor for cross-run identity checks (not a cryptographic hash)."""
+    t = tensor.detach().double()
+    weights = torch.arange(1, t.numel() + 1, device=t.device, dtype=torch.float64).reshape(t.shape)
+    return f"{float(t.sum()):.9e}|{float(t.abs().sum()):.9e}|{float((t * weights).sum()):.9e}"
+
+
 @dataclass
 class EvalRecorder:
     warmup_chunks: int = 1
+    rng_mode: str = "global"  # "global" (LeRobot default) | "per_episode"
+    base_seed: int | None = None
+    videos_per_task: int | None = None
+    on_task_done: Callable[[str, int], None] | None = None
     calls: list[dict[str, Any]] = field(default_factory=list)  # one row per select_action call
     episodes: list[dict[str, Any]] = field(default_factory=list)  # one row per (rollout, sub-env)
     tasks: list[dict[str, Any]] = field(default_factory=list)  # one row per evaluated task
+    official: dict[tuple[str, int], dict[str, Any]] = field(default_factory=dict)  # LeRobot task metrics
     model_load: dict[str, Any] = field(default_factory=dict)
+    policy_config: dict[str, Any] = field(default_factory=dict)
     chunk_shapes: set[tuple[int, ...]] = field(default_factory=set)
     _ctx: dict[str, Any] = field(default_factory=dict)
     _patches: list[tuple[Any, str, Any]] = field(default_factory=list)
     _n_chunks: int = 0
+
+    def __post_init__(self) -> None:
+        if self.rng_mode not in ("global", "per_episode"):
+            raise ValueError(f"rng_mode must be 'global' or 'per_episode', got {self.rng_mode!r}")
+        if self.rng_mode == "per_episode" and self.base_seed is None:
+            raise ValueError("rng_mode='per_episode' needs base_seed")
 
     # ------------------------------------------------------------------ install / uninstall
     def _patch(self, owner: Any, name: str, make_wrapper) -> None:
@@ -60,6 +97,8 @@ class EvalRecorder:
         from lerobot.scripts import lerobot_eval
 
         self._patch(lerobot_eval, "make_policy", self._wrap_make_policy)
+        if self.videos_per_task is not None:
+            self._patch(lerobot_eval, "eval_policy_all", self._wrap_eval_policy_all)
         self._patch(lerobot_eval, "run_one", self._wrap_run_one)
         self._patch(lerobot_eval, "rollout", self._wrap_rollout)
         self._patch(SmolVLAPolicy, "select_action", self._wrap_select_action)
@@ -86,9 +125,22 @@ class EvalRecorder:
                 "n_parameters": sum(p.numel() for p in policy.parameters()),
                 "parameter_dtypes": {str(k): v for k, v in _dtype_counts(policy).items()},
             }
+            self.policy_config = {
+                "chunk_size": policy.config.chunk_size,
+                "n_action_steps": policy.config.n_action_steps,
+                "num_steps": policy.config.num_steps,
+            }
             return policy
 
         return make_policy
+
+    def _wrap_eval_policy_all(self, original):
+        def eval_policy_all(*args, **kwargs):
+            if kwargs.get("max_episodes_rendered", 0) > 0:  # 0 means LeRobot is recording datasets instead
+                kwargs["max_episodes_rendered"] = self.videos_per_task
+            return original(*args, **kwargs)
+
+        return eval_policy_all
 
     def _wrap_run_one(self, original):
         def run_one(task_group, task_id, env, **kwargs):
@@ -97,15 +149,23 @@ class EvalRecorder:
                 torch.cuda.reset_peak_memory_stats()
             start = _now_ms()
             result = original(task_group, task_id, env, **kwargs)
+            try:
+                description = list(env.call("task_description"))[0]  # env exists now (created on first reset)
+            except Exception:  # noqa: BLE001 - informational only
+                description = None
             self.tasks.append(
                 {
                     "suite": task_group,
                     "task_id": task_id,
+                    "task_description": description,
                     "task_wall_s": (_now_ms() - start) / 1e3,
                     "gpu_peak_mem_allocated_gb": torch.cuda.max_memory_allocated() / 1e9 if torch.cuda.is_available() else None,
                     "gpu_peak_mem_reserved_gb": torch.cuda.max_memory_reserved() / 1e9 if torch.cuda.is_available() else None,
                 }
             )
+            self.official[(task_group, task_id)] = result[2]
+            if self.on_task_done is not None:
+                self.on_task_done(task_group, task_id)
             return result
 
         return run_one
@@ -115,7 +175,15 @@ class EvalRecorder:
             env = kwargs.get("env", args[0] if args else None)
             seeds = kwargs.get("seeds")
             rollout_index = self._ctx.get("rollout_index", 0)
-            self._ctx["step"] = 0
+            n_envs = env.num_envs
+            self._ctx.update(step=0, init_obs_fp=None, first_chunk_fp=None)
+            sampling_seed = None
+            if self.rng_mode == "per_episode":
+                # One seed per rollout; with batch_size=1 that is one seed per episode.
+                sampling_seed = episode_sampling_seed(
+                    self.base_seed, self._ctx["suite"], self._ctx["task_id"], rollout_index * n_envs
+                )
+                torch.manual_seed(sampling_seed)  # seeds the CPU and every CUDA generator
             max_steps = env.call("_max_episode_steps")[0]
             if kwargs.get("max_episode_steps") is not None:
                 max_steps = min(max_steps, kwargs["max_episode_steps"])
@@ -124,7 +192,6 @@ class EvalRecorder:
             wall_s = (_now_ms() - start) / 1e3
             done = out["done"].to(torch.int64)
             done_index = torch.argmax(done, dim=1)  # first done step (forced at max_steps)
-            n_envs = done.shape[0]
             for env_index in range(n_envs):
                 n_steps = int(done_index[env_index]) + 1
                 actions = out["action"][env_index, :n_steps].float()
@@ -136,6 +203,7 @@ class EvalRecorder:
                         "env_index": env_index,
                         "episode_index": rollout_index * n_envs + env_index,
                         "seed": None if seeds is None else int(seeds[env_index]),
+                        "sampling_seed": sampling_seed,
                         "n_steps": n_steps,
                         "max_steps": int(max_steps),
                         "success_check": bool(out["success"][env_index, :n_steps].any()),
@@ -143,6 +211,9 @@ class EvalRecorder:
                         "action_min": float(actions.min()),
                         "action_max": float(actions.max()),
                         "action_nonfinite": int((~torch.isfinite(actions)).sum()),
+                        # Batch-level fingerprints (exact per episode when batch_size == 1).
+                        "init_obs_fingerprint": self._ctx.get("init_obs_fp"),
+                        "first_chunk_fingerprint": self._ctx.get("first_chunk_fp"),
                     }
                 )
             self._ctx["rollout_index"] = rollout_index + 1
@@ -152,6 +223,11 @@ class EvalRecorder:
 
     def _wrap_select_action(self, original):
         def select_action(policy, batch, *args, **kwargs):
+            step = self._ctx.get("step", 0)
+            if step == 0:
+                images = sorted(k for k in batch if k.startswith("observation.images."))
+                parts = [_fingerprint(batch["observation.state"])] + [_fingerprint(batch[k]) for k in images]
+                self._ctx["init_obs_fp"] = "/".join(parts)
             self._ctx["chunk_ms"] = None
             self._ctx["sample_actions_ms"] = None
             _sync()
@@ -165,7 +241,7 @@ class EvalRecorder:
                 "suite": self._ctx.get("suite"),
                 "task_id": self._ctx.get("task_id"),
                 "rollout_index": self._ctx.get("rollout_index"),
-                "step": self._ctx.get("step", 0),
+                "step": step,
                 "chunk_generated": generated,
                 "chunk_index": self._n_chunks if generated else None,
                 "is_warmup": generated and self._n_chunks < self.warmup_chunks,
@@ -176,7 +252,7 @@ class EvalRecorder:
             if generated:
                 self._n_chunks += 1
             self.calls.append(row)
-            self._ctx["step"] = self._ctx.get("step", 0) + 1
+            self._ctx["step"] = step + 1
             return action
 
         return select_action
@@ -189,6 +265,8 @@ class EvalRecorder:
             _sync()
             self._ctx["chunk_ms"] = _now_ms() - start
             self.chunk_shapes.add(tuple(actions.shape))
+            if self._ctx.get("step", 0) == 0:
+                self._ctx["first_chunk_fp"] = _fingerprint(actions)
             if not torch.isfinite(actions).all():
                 self._ctx.setdefault("nonfinite_chunks", 0)
                 self._ctx["nonfinite_chunks"] += 1
