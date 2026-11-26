@@ -13,3 +13,4 @@ latency:
   warmup_chunks: 1       # first chunk inference of the run (CUDA/cuDNN init) excluded from steady state
 output:
   root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true     # annotated copies in demo_videos/ (instruction, VLA info, task info, outcome)

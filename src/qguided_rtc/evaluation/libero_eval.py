@@ -366,6 +366,11 @@ def main(argv: list[str] | None = None) -> Path:
             finally:
                 recorder.uninstall()
             summary = write_results(run_dir, recorder, lerobot_cfg)
+            if cfg["output"].get("demo_videos", True):
+                from qguided_rtc.evaluation.demo_video import make_demo_videos
+
+                demos = make_demo_videos(run_dir)
+                print(f"[qguided_rtc] {len(demos)} annotated demo videos -> {run_dir / 'demo_videos'}", flush=True)
             metadata["status"] = "completed"
             o = summary["overall"]
             print(

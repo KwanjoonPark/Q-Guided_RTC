@@ -77,7 +77,8 @@ repeated with plain `lerobot-eval` too.
 
 `$QRTC_OUTPUT_ROOT/<EXP>/<benchmark>/<method>/seed_<seed>/run_<timestamp>[_tag]_<id>/` (default
 `Q-guided_RTC/outputs/...`), containing `config_resolved.yaml`, `metadata.json`, `summary.json`, `episodes.csv`,
-`latency.csv`, `stdout.log`, `stderr.log`, LeRobot's `eval_info.json` and `videos/`. Run directories are never
+`latency.csv`, `stdout.log`, `stderr.log`, LeRobot's `eval_info.json`, raw `videos/` and annotated
+`demo_videos/` (instruction on top, VLA info top-left, task info top-right, SUCCESS/FAILURE at the end). Run directories are never
 reused. Field definitions: `docs/experiment_protocol.md`.
 
 ## Current status (Phase 0)

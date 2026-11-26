@@ -1,0 +1,219 @@
+"""Annotated demo videos from a finished evaluation run.
+
+Layout of every frame (project convention for demo videos):
+  * very top, centred: the task's language instruction
+  * top-left: VLA information (policy, checkpoint, method, chunking/sampling, measured chunk latency)
+  * top-right: task information (suite, task, episode, seed, init state, live step counter, run)
+  * end of the episode: the last frame is held with a SUCCESS / FAILURE banner
+
+Input is what the run already stored: LeRobot's raw rollout videos (``videos/``), ``episodes.csv``,
+``summary.json``, ``metadata.json`` and ``config_resolved.yaml``. Output goes to a separate
+``demo_videos/<suite>_<task>/demo_episode_<k>.mp4``; the raw videos are never modified.
+
+Usage:  python -m qguided_rtc.evaluation.demo_video <run_dir> [<run_dir> ...] [--overwrite]
+"""
+
+import argparse
+import csv
+import json
+import textwrap
+from pathlib import Path
+
+import av
+import numpy as np
+import yaml
+from PIL import Image, ImageDraw, ImageFont
+
+FONT_DIR = Path("/usr/share/fonts/truetype/dejavu")
+SUITE_NAMES = {
+    "libero_spatial": "LIBERO-Spatial",
+    "libero_object": "LIBERO-Object",
+    "libero_goal": "LIBERO-Goal",
+    "libero_10": "LIBERO-Long (libero_10)",
+    "libero_90": "LIBERO-90",
+}
+WIDTH = 720  # LeRobot renders 360x360; upscaled 2x so the text stays readable
+BG, FG, DIM = (18, 18, 22), (240, 240, 240), (150, 155, 165)
+VLA_COLOR, TASK_COLOR = (120, 200, 255), (255, 200, 110)
+SUCCESS_COLOR, FAILURE_COLOR = (40, 190, 90), (220, 60, 60)
+
+
+def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
+    return ImageFont.truetype(str(FONT_DIR / ("DejaVuSans-Bold.ttf" if bold else "DejaVuSans.ttf")), size)
+
+
+def _fit(draw: ImageDraw.ImageDraw, text: str, max_width: int, size: int, bold: bool = False):
+    """Largest font <= size for which `text` fits into max_width."""
+    while size > 9 and draw.textlength(text, font=_font(size, bold)) > max_width:
+        size -= 1
+    return _font(size, bold)
+
+
+def _read_frames(path: Path) -> tuple[list[np.ndarray], int]:
+    with av.open(str(path)) as container:
+        stream = container.streams.video[0]
+        fps = int(round(float(stream.average_rate))) if stream.average_rate else 20
+        frames = [frame.to_ndarray(format="rgb24") for frame in container.decode(stream)]
+    return frames, fps
+
+
+def _write_video(path: Path, frames: list[np.ndarray], fps: int) -> None:
+    from lerobot.utils.io_utils import write_video  # same encoder settings as LeRobot's own videos
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_video(path, frames, fps)
+
+
+class EpisodeCard:
+    """Static header for one episode; only the step counter changes per frame."""
+
+    def __init__(self, instruction: str, vla_lines: list[str], task_lines: list[str]):
+        probe = ImageDraw.Draw(Image.new("RGB", (WIDTH, 10)))
+        wrapped = textwrap.wrap(f'"{instruction}"', width=56) or [""]
+        self.title = [(line, _fit(probe, line, WIDTH - 24, 24, bold=True)) for line in wrapped]
+        self.info_font = _font(16)
+        self.label_font = _font(15, bold=True)
+        self.title_h = 14 + 30 * len(wrapped)
+        self.line_h = 21
+        self.vla_lines, self.task_lines = vla_lines, task_lines
+        self.height = self.title_h + 10 + 24 + self.line_h * max(len(vla_lines), len(task_lines) + 1) + 10
+        self.height += self.height % 2  # yuv420p needs even dimensions
+
+    def render(self, step_text: str) -> Image.Image:
+        img = Image.new("RGB", (WIDTH, self.height), BG)
+        draw = ImageDraw.Draw(img)
+        y = 12
+        for line, font in self.title:  # very top: instruction, centred
+            draw.text(((WIDTH - draw.textlength(line, font=font)) / 2, y), line, fill=FG, font=font)
+            y += 30
+        y = self.title_h + 4
+        draw.line([(12, y), (WIDTH - 12, y)], fill=(60, 60, 70), width=1)
+        y += 8
+        half = WIDTH // 2 - 18
+        draw.text((14, y), "VLA", fill=VLA_COLOR, font=self.label_font)  # top-left: VLA info
+        label = "TASK"
+        draw.text((WIDTH - 14 - draw.textlength(label, font=self.label_font), y), label, fill=TASK_COLOR, font=self.label_font)
+        y += 24
+        for i, line in enumerate(self.vla_lines):
+            draw.text((14, y + i * self.line_h), line, fill=FG if i == 0 else DIM, font=_fit(draw, line, half, 16))
+        task_lines = [*self.task_lines, step_text]
+        for i, line in enumerate(task_lines):  # top-right: task info, right-aligned; last line = step counter
+            is_step = i == len(task_lines) - 1
+            font = _fit(draw, line, half, 16, bold=is_step)
+            x = WIDTH - 14 - draw.textlength(line, font=font)
+            draw.text((x, y + i * self.line_h), line, fill=FG if i == 0 or is_step else DIM, font=font)
+        return img
+
+
+def _outcome_overlay(frame: Image.Image, success: bool, detail: str) -> Image.Image:
+    color = SUCCESS_COLOR if success else FAILURE_COLOR
+    out = frame.convert("RGBA")
+    layer = Image.new("RGBA", out.size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(layer)
+    w, h = out.size
+    band_top, band_bottom = int(h * 0.38), int(h * 0.62)
+    draw.rectangle([0, band_top, w, band_bottom], fill=(*color, 185))
+    draw.rectangle([0, 0, w - 1, h - 1], outline=(*color, 255), width=8)
+    title = "SUCCESS" if success else "FAILURE"
+    tf, df = _font(64, bold=True), _font(22)
+    draw.text(((w - draw.textlength(title, font=tf)) / 2, band_top + 18), title, fill=(255, 255, 255, 255), font=tf)
+    draw.text(((w - draw.textlength(detail, font=df)) / 2, band_bottom - 40), detail, fill=(255, 255, 255, 255), font=df)
+    return Image.alpha_composite(out, layer).convert("RGB")
+
+
+def _run_context(run_dir: Path) -> dict:
+    resolved = yaml.safe_load((run_dir / "config_resolved.yaml").read_text())
+    metadata = json.loads((run_dir / "metadata.json").read_text())
+    summary = json.loads((run_dir / "summary.json").read_text())
+    exp = resolved["experiment"]
+    checked = resolved.get("checked_policy_fields", {})
+    method = exp["method"]
+    gpu = (metadata.get("gpu") or [{}])[0].get("name", "GPU")
+    return {
+        "exp": exp,
+        "metadata": metadata,
+        "summary": summary,
+        "policy_line": f"SmolVLA · {summary['model_load']['n_parameters'] / 1e6:.0f}M params",
+        "ckpt_line": f"{exp['policy']['checkpoint']['repo_id']} @ {exp['policy']['checkpoint']['revision'][:7]}",
+        "method_line": (
+            f"method: {method['name']} · RTC {'on' if method['rtc']['enabled'] else 'off'} · "
+            f"guidance {method['guidance']['type']}"
+        ),
+        "chunk_line": (
+            f"chunk {checked.get('chunk_size', '?')} · execute {checked.get('n_action_steps', '?')} · "
+            f"{checked.get('num_steps', '?')} flow steps"
+        ),
+        "gpu_short": gpu.replace("Tesla ", "").split("-")[0],
+    }
+
+
+def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float = 2.0) -> list[Path]:
+    """Write one annotated demo video per episode that has a raw LeRobot video. Returns written paths."""
+    run_dir = Path(run_dir)
+    ctx = _run_context(run_dir)
+    per_task = {(t["suite"], t["task_id"]): t for t in ctx["summary"]["per_task"]}
+    descriptions_file = run_dir / "task_descriptions.json"  # written by LeRobot's eval_main
+    descriptions = json.loads(descriptions_file.read_text()) if descriptions_file.exists() else {}
+    run_short = ctx["metadata"]["run_id"]
+    written = []
+    with open(run_dir / "episodes.csv") as handle:
+        episodes = list(csv.DictReader(handle))
+    for ep in episodes:
+        if not ep["video_path"]:
+            continue
+        suite, task_id, index = ep["suite"], int(ep["task_id"]), int(ep["episode_index"])
+        out = run_dir / "demo_videos" / f"{suite}_{task_id}" / f"demo_episode_{index}.mp4"
+        if out.exists() and not overwrite:
+            continue
+        task = per_task[(suite, task_id)]
+        latency = task["inference_latency_ms"]["mean"]
+        vla_lines = [
+            ctx["policy_line"],
+            ctx["ckpt_line"],
+            ctx["method_line"],
+            ctx["chunk_line"],
+            f"chunk inference {latency:.0f} ms ({ctx['gpu_short']})" if latency else "chunk inference n/a",
+        ]
+        task_lines = [
+            f"{SUITE_NAMES.get(suite, suite)} · task {task_id}",
+            f"episode {index + 1}/{task['n_episodes']} · seed {ep['seed']} · init state {ep['init_state_index']}",
+            f"{ctx['exp']['experiment_id']} · {run_short}",
+        ]
+        instruction = ep["task_description"] or descriptions.get(f"{suite}_{task_id}") or ""
+        card = EpisodeCard(instruction, vla_lines, task_lines)
+        frames, fps = _read_frames(run_dir / ep["video_path"])
+        max_steps, n_steps = int(ep["max_steps"]), int(ep["n_steps"])
+        composed = []
+        for k, frame in enumerate(frames):
+            video = Image.fromarray(frame).resize((WIDTH, WIDTH), Image.Resampling.BICUBIC)
+            canvas = Image.new("RGB", (WIDTH, card.height + WIDTH), BG)
+            canvas.paste(card.render(f"step {k} / {max_steps}"), (0, 0))
+            canvas.paste(video, (0, card.height))
+            composed.append(canvas)
+        success = ep["success"] == "True"
+        detail = (f"goal reached at step {n_steps}" if success
+                  else f"time limit reached ({n_steps}/{max_steps} steps)" if n_steps >= max_steps
+                  else f"episode ended at step {n_steps}")  # fmt: skip
+        final_video = Image.fromarray(frames[-1]).resize((WIDTH, WIDTH), Image.Resampling.BICUBIC)
+        final = Image.new("RGB", (WIDTH, card.height + WIDTH), BG)
+        final.paste(card.render(f"step {n_steps} / {max_steps}"), (0, 0))
+        final.paste(_outcome_overlay(final_video, success, detail), (0, card.height))
+        composed += [final] * max(1, int(round(hold_s * fps)))
+        _write_video(out, [np.asarray(img) for img in composed], fps)
+        written.append(out)
+    return written
+
+
+def main(argv: list[str] | None = None) -> None:
+    cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    cli.add_argument("run_dirs", nargs="+", type=Path)
+    cli.add_argument("--overwrite", action="store_true", help="regenerate existing demo videos (derived files only)")
+    cli.add_argument("--hold-s", type=float, default=2.0, help="seconds the final SUCCESS/FAILURE frame is held")
+    args = cli.parse_args(argv)
+    for run_dir in args.run_dirs:
+        paths = make_demo_videos(run_dir, overwrite=args.overwrite, hold_s=args.hold_s)
+        print(f"{run_dir}: wrote {len(paths)} demo videos -> {run_dir / 'demo_videos'}")
+
+
+if __name__ == "__main__":
+    main()

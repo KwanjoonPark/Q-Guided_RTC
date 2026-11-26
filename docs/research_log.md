@@ -49,3 +49,12 @@ LeRobot v0.7.0's lock, hf-libero 0.1.5. `verify_environment.sh`: 0 failures.
   added `scripts/setup/egl_devices.py` and `mujoco_egl_device_id` in `metadata.json`.
 - Latency profile: bf16 GEMMs use a MAGMA fallback kernel (≈76% of GPU time), ≈14k kernel launches per chunk, GPU
   busy ≈287 ms of ≈450 ms; a float32 cast gives ≈477 ms (K2).
+
+## 2026-11-26 — Demo video convention
+
+Project lead's format for demo videos: instruction at the very top, VLA information top-left, task information
+top-right, success/failure shown at the end. Implemented as `qguided_rtc.evaluation.demo_video` (post-processes
+LeRobot's raw renders using the run's own records; raw videos untouched) and called automatically by
+`libero_eval` (`output.demo_videos: true`). Generated for all completed EXP000 runs (40 videos; 30 for the
+baseline run). Runner integration checked with `run_20261126-181954_demo_check_7532bd` (1 episode, dirty tree,
+not for reporting).

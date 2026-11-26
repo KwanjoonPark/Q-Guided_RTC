@@ -57,6 +57,7 @@ Runs, all under `$QRTC_OUTPUT_ROOT/EXP000/libero/base/seed_42/`:
 | `run_20261126-172804_smoke_1cc9ff` | smoke test (Test 4) | none (pre-commit) | completed, superseded |
 | `run_20261126-173044_smoke_b6ae83` | smoke test (Test 4) | `93cd8d0` | completed |
 | `run_20261126-173148_baseline3x10_ad2263` | **small-scale baseline** | `93cd8d0` | completed |
+| `run_20261126-181954_demo_check_7532bd` | check that the runner writes demo videos (1 episode) | `3808c0e` + uncommitted demo-video code (`dirty: true`) | completed, not for reporting |
 
 ### Smoke test (Test 4): libero_spatial task 0, 5 episodes
 
@@ -86,7 +87,7 @@ Other required metrics (whole run):
 | GPU peak memory (PyTorch) | 1.08 GB allocated, 1.11 GB reserved (0.93 GB after load); EGL rendering ≈0.7 GB on another GPU, not included |
 | Wall time | 414 s for 30 episodes (incl. hard resets, rendering, video) |
 | NaN / Inf | none (0 non-finite chunks, 0 non-finite actions) |
-| Videos | 30 mp4 in `videos/<suite>_0/eval_episode_<k>.mp4` |
+| Videos | 30 raw mp4 in `videos/<suite>_0/eval_episode_<k>.mp4`; 30 annotated demo videos in `demo_videos/<suite>_0/demo_episode_<k>.mp4` (generated 2026-11-26 after the run, from the run's own files) |
 
 ## Observations
 

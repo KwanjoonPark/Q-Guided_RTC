@@ -51,6 +51,10 @@ EXP id + `registry.yaml`), `docs/`, `references/`, `tests/` (unit = CPU, smoke =
 - Select a GPU with `CUDA_VISIBLE_DEVICES`; check `nvidia-smi` first and never stop other users' processes.
 - Tests: `python -m pytest tests/unit` (CPU, fast) and `python -m pytest tests/smoke -s` (GPU, ~1 min).
 - Evaluation: `python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/<name>.yaml`.
+- Demo videos (every reported rollout, any benchmark): the instruction at the very top, VLA information top-left
+  (policy, checkpoint@revision, method incl. RTC/guidance, chunk/execute/flow steps, chunk latency), task information
+  top-right (suite/task, episode, seed, init state, run, live step counter), and a SUCCESS/FAILURE banner held on the
+  final frame. `qguided_rtc.evaluation.demo_video` does this for LIBERO runs (automatic in `libero_eval`).
 - The baseline (E0) is the official LeRobot pipeline. Do not change image preprocessing, normalisation, action
   chunking, sampling schedule or success detection for E0; new methods go in `configs/method/` + `src/`.
 - Full-benchmark evaluations, training runs, system-wide installs and anything needing `sudo` require the

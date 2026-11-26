@@ -72,9 +72,18 @@ $QRTC_OUTPUT_ROOT/<experiment_id>/<benchmark>/<method>/seed_<seed>/run_<YYYYmmdd
 ├── eval_info.json         LeRobot's own result file (unchanged)
 ├── task_descriptions.json LeRobot's task instructions
 ├── stdout.log, stderr.log fd-level copies of the process output
-└── videos/<suite>_<task>/eval_episode_<k>.mp4   (LeRobot renders up to 10 episodes per task)
+├── videos/<suite>_<task>/eval_episode_<k>.mp4      raw LeRobot renders (up to 10 episodes per task), untouched
+└── demo_videos/<suite>_<task>/demo_episode_<k>.mp4 annotated demo videos (derived, see below)
 ```
 
+- **Demo videos** (`qguided_rtc.evaluation.demo_video`, run automatically when `output.demo_videos: true`; for an
+  existing run: `python -m qguided_rtc.evaluation.demo_video <run_dir>`): 720×720 view (2× upscaled agent-view
+  render) under a header with the language instruction at the very top, VLA information at the top left (policy,
+  checkpoint@revision, method / RTC / guidance, chunk / execute / flow steps, measured mean chunk latency + GPU) and
+  task information at the top right (suite and task, episode / seed / init state, experiment and run ID, live step
+  counter). The last frame is held for 2 s with a green **SUCCESS** ("goal reached at step N") or red **FAILURE**
+  ("time limit reached (N/N steps)") banner. Frame *k* shows the scene after *k* env steps. Built only from files
+  already in the run directory; existing demo videos are skipped unless `--overwrite`.
 - Runs intended for reporting must start from a committed tree (`metadata.json: main_repo.dirty == false`).
 - Failed runs keep their directory; `metadata.json: status` is `failed` with the error.
 - Every reported number must point to a run directory. Summaries for docs/papers are copied into `reports/` with
