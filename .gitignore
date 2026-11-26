@@ -1,0 +1,31 @@
+# Python / tooling
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Large artifacts live outside this repository (see docs/experiment_protocol.md):
+#   $QRTC_WORKSPACE/{outputs,checkpoints,data,scratch}
+# Guard against accidental copies inside the repo.
+outputs/
+checkpoints/
+data/
+scratch/
+wandb/
+*.mp4
+*.safetensors
+*.pt
+*.ckpt
+*.npz
+*.hdf5
+
+# Paper PDFs are kept locally for reading only; arXiv licences do not all permit redistribution.
+references/papers/**/*.pdf
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store

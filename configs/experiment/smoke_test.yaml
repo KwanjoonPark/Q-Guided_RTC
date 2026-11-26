@@ -1,0 +1,15 @@
+# Phase-0 Test 4: end-to-end rollout on one task before any larger evaluation.
+experiment_id: EXP000
+run_tag: smoke
+defaults: {policy: smolvla, benchmark: libero, method: base}
+seed: 42
+eval:
+  suites: [libero_spatial]
+  task_ids: [0]
+  n_episodes: 5          # per task
+  batch_size: 1          # LeRobot LIBERO docs default for local evaluation
+  use_async_envs: false
+latency:
+  warmup_chunks: 1       # first chunk inference of the run (CUDA/cuDNN init) excluded from steady state
+output:
+  root: ${QRTC_OUTPUT_ROOT}

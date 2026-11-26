@@ -1,0 +1,35 @@
+# SmolVLA as released on the Hugging Face Hub, evaluated through LeRobot v0.7.0.
+# Nothing here overrides the checkpoint: `expected` lists values read from the checkpoint's config.json
+# and is asserted at load time (qguided_rtc.evaluation.libero_eval.check_policy_expectations), so a
+# silently changed checkpoint or LeRobot default fails loudly instead of changing the baseline.
+name: smolvla
+checkpoint:
+  repo_id: lerobot/smolvla_libero
+  revision: a24f1f380461b665158d52acd140152c79e8b36d   # == LeRobot v0.7.0 benchmarks/benchmarks.yaml
+  libero_finetuned: true
+  base_model: lerobot/smolvla_base
+  training_dataset: lerobot/libero                      # 4 suites (spatial/object/goal/10), 40 tasks
+device: cuda
+# LIBERO env emits observation.images.{image,image2}; this checkpoint was trained on camera1/camera2.
+# Same map as benchmarks/benchmarks.yaml and the checkpoint's train_config.json `rename_map`.
+rename_map:
+  observation.images.image: observation.images.camera1
+  observation.images.image2: observation.images.camera2
+expected:
+  chunk_size: 50            # actions predicted per chunk
+  n_action_steps: 50        # actions executed from each chunk before re-planning (execution horizon)
+  num_steps: 10             # Euler flow-matching integration steps
+  n_obs_steps: 1
+  vlm_model_name: HuggingFaceTB/SmolVLM2-500M-Video-Instruct
+  num_vlm_layers: 16
+  expert_width_multiplier: 0.75
+  attention_mode: cross_attn
+  self_attn_every_n_layers: 2
+  max_action_dim: 32
+  max_state_dim: 32
+  resize_imgs_with_padding: [512, 512]
+  tokenizer_max_length: 48
+  use_cache: true
+  use_amp: false
+  compile_model: false
+  rtc_config: null

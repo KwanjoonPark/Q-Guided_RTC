@@ -1,0 +1,15 @@
+# Experiment registry. One entry per Experiment ID; runs live in $QRTC_OUTPUT_ROOT/<id>/...
+# status: planned | running | completed | blocked
+experiments:
+  EXP000:
+    name: baseline_reproduction
+    description: "SmolVLA (lerobot/smolvla_libero) + official LeRobot LIBERO evaluation; Phase 0 baseline (E0)"
+    status: running
+    configs: [configs/experiment/smoke_test.yaml, configs/experiment/exp000_baseline_reproduction.yaml]
+    readme: experiments/EXP000_baseline_reproduction/README.md
+  EXP001:
+    name: main_comparison
+    description: "E0-E5 (base, RTC, QGF, RTC+QGF, AGF, RTC+AGF) on LIBERO and LIBERO+"
+    status: planned
+    configs: []
+    readme: experiments/EXP001_main_comparison/README.md

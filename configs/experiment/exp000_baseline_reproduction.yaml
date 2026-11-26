@@ -1,0 +1,19 @@
+# EXP000 small-scale baseline: SmolVLA (lerobot/smolvla_libero) on 3 LIBERO tasks x 10 episodes.
+# Task choice (fixed a priori, before any result was seen): task 0 of three of the four suites the
+# checkpoint was trained on -- spatial reasoning (libero_spatial), goal-conditioned (libero_goal) and
+# long-horizon (libero_10). LeRobot applies `task_ids` to every listed suite, so this is one
+# official lerobot-eval invocation. See experiments/EXP000_baseline_reproduction/README.md.
+experiment_id: EXP000
+run_tag: baseline3x10
+defaults: {policy: smolvla, benchmark: libero, method: base}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 10         # per task (LeRobot / published LIBERO protocol: 10 per task)
+  batch_size: 1
+  use_async_envs: false
+latency:
+  warmup_chunks: 1
+output:
+  root: ${QRTC_OUTPUT_ROOT}

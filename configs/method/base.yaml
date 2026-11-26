@@ -1,0 +1,9 @@
+# E0 -- base policy: official sampling and execution, no RTC, no critic guidance.
+name: base
+rtc:
+  enabled: false
+guidance:
+  type: none
+# Passed to lerobot-eval as --policy.<key>=<value>. Empty == checkpoint defaults (chunk 50, execute 50,
+# 10 Euler steps). Later methods (RTC/QGF/AGF) record their deviations here.
+policy_overrides: {}

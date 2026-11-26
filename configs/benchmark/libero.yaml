@@ -1,0 +1,20 @@
+# LIBERO through LeRobot's integration (lerobot/sim/integrations/libero.py + hf-libero 0.1.5).
+# `env` maps 1:1 onto lerobot.envs.configs.LiberoEnvConfig; values are the LeRobot v0.7.0 defaults,
+# which match docker/sim/configs/libero.yaml used by LeRobot's own LIBERO CI. Do not change for E0.
+name: libero
+env:
+  type: libero
+  obs_type: pixels_agent_pos   # 2 RGB cameras + 8-D state (eef pos 3, axis-angle 3, gripper qpos 2)
+  observation_height: 360
+  observation_width: 360
+  fps: 20                      # robosuite control_freq
+  init_states: true            # episode k uses the suite's fixed initial state k
+  hard_reset: true             # rebuild sim every reset (docs: use hard resets to reproduce results)
+  control_mode: relative       # 6-D end-effector delta + 1-D gripper, Box(-1, 1, (7,))
+  episode_length: null         # null -> LeRobot TASK_SUITE_MAX_STEPS (below)
+# Informational (from the source, not passed to LeRobot):
+reference:
+  max_steps: {libero_spatial: 280, libero_object: 280, libero_goal: 300, libero_10: 520, libero_90: 400}
+  settle_noop_steps_after_reset: 10
+  success: "LIBERO env.check_success() (BDDL goal predicates); episode terminates at first success"
+  suites_in_checkpoint_training_data: [libero_spatial, libero_object, libero_goal, libero_10]

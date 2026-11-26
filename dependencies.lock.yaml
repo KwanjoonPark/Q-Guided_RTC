@@ -1,0 +1,94 @@
+# Human-readable dependency record for Phase 0 (SmolVLA + LIBERO baseline).
+# The machine-resolved Python environment is uv.lock; this file records provenance and intent.
+# Paths are relative to $QRTC_WORKSPACE (the directory that contains this repository).
+# Last verified: 2026-11-26 (scripts/setup/verify_environment.sh checks installed versions against it).
+
+environment:
+  python: "3.12.16"            # uv-managed CPython; LeRobot v0.7.0 requires >=3.12
+  package_manager: "uv 0.13.7"
+  venv: "q-guided_rtc/.venv"
+  python_lockfile: "q-guided_rtc/uv.lock"
+  cuda_runtime: "12.6 (from torch wheel)"
+  nvidia_driver: "570.133.07"
+
+repositories:
+  - name: lerobot
+    official_url: https://github.com/huggingface/lerobot
+    git_tag: v0.7.0
+    git_commit: 410c095eacc0011d998a73383eb94abed2715af0
+    installed_version: "0.7.0"
+    local_path: third_party/dependencies/lerobot
+    installation_method: "uv editable path dependency ([tool.uv.sources]) with extras [libero,smolvla,evaluation]"
+    purpose: "SmolVLA implementation, LIBERO gym integration and the official lerobot-eval pipeline"
+    modified: false
+
+  - name: hf-libero
+    official_url: https://github.com/huggingface/LIBERO
+    upstream_url: https://github.com/Lifelong-Robot-Learning/LIBERO
+    git_tag: v0.1.5
+    git_commit: 6422ca924565cb5f16a7f4c850bf3aaac2a3954e
+    installed_version: "0.1.5"
+    local_path: "q-guided_rtc/.venv/lib/python3.12/site-packages/libero (no separate clone)"
+    installation_method: "PyPI wheel, pulled in by lerobot[libero] (hf-libero>=0.1.4,<0.2.0)"
+    purpose: "LIBERO task suites, BDDL task files, fixed initial states, robosuite/MuJoCo environments"
+    modified: false
+    notes: >-
+      LeRobot's official LIBERO path installs this Hugging Face packaging of LIBERO from PyPI, so no
+      separate clone is needed. 0.1.5 differs from 0.1.4 (LeRobot v0.7.0 uv.lock) only in packaging
+      (robomimic made optional; diff touches setup.py/pyproject.toml/requirements.txt/README only).
+
+python_packages:   # key packages; everything else is pinned in uv.lock
+  torch: "2.14.1+cu126"           # index https://download.pytorch.org/whl/cu126 (sm_70 kernels, driver <=12.8)
+  torchvision: "0.29.1+cu126"
+  torchcodec: "0.16.0+cpu"        # dataset video decoding only; unused by evaluation
+  triton: "3.8.0"
+  transformers: "5.22.1"
+  accelerate: "1.15.0"
+  huggingface-hub: "1.33.0"
+  safetensors: "0.8.0"
+  tokenizers: "0.23.3"
+  num2words: "0.5.14"
+  robosuite: "1.4.0"
+  mujoco: "3.8.1"
+  bddl: "1.0.1"
+  numpy: "2.2.6"
+  gymnasium: "1.4.0"
+  opencv-python: "4.14.0.94"
+  av: "15.1.0"                    # PyAV, used by lerobot.utils.io_utils.write_video
+  draccus: "0.11.6"
+  pyyaml: "6.0.3"
+
+checkpoints:
+  - id: lerobot/smolvla_libero
+    revision: a24f1f380461b665158d52acd140152c79e8b36d
+    source: https://huggingface.co/lerobot/smolvla_libero
+    local_path: "~/.cache/huggingface/hub/models--lerobot--smolvla_libero (HF cache)"
+    libero_finetuned: true
+    base_model: lerobot/smolvla_base
+    training_dataset: lerobot/libero
+    purpose: "LIBERO-finetuned SmolVLA evaluated as E0; same revision as LeRobot v0.7.0 benchmarks/benchmarks.yaml"
+  - id: HuggingFaceTB/SmolVLM2-500M-Video-Instruct
+    revision: 4cde9d208e19519c36917aa170fffc7e381aa0ad
+    source: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Video-Instruct
+    local_path: "~/.cache/huggingface/hub/models--HuggingFaceTB--SmolVLM2-500M-Video-Instruct (HF cache)"
+    purpose: "VLM backbone config, tokenizer and processor; its weights are overwritten by the policy checkpoint"
+    notes: "LeRobot loads it from the 'main' ref (no revision argument); the revision above is what was cached on 2026-11-26."
+
+assets:
+  - id: lerobot/libero-assets
+    type: dataset
+    revision: 0b3ea86be5fe169d0fd036ae63d1070ec09e90f6
+    local_path: "~/.cache/libero/assets (fixed by hf-libero download_utils.py)"
+    purpose: "LIBERO object/scene meshes and textures"
+
+reference_impl:    # already present in the workspace before Phase 0; not used by the SmolVLA baseline
+  - name: real-time-chunking-kinetix
+    official_url: https://github.com/Physical-Intelligence/real-time-chunking-kinetix
+    local_path: real-time-chunking-kinetix-main
+    git_commit: "unknown (extracted from a zip, not a git clone)"
+    purpose: "RTC reference implementation (JAX, Kinetix); earlier reproduction work"
+  - name: qgf
+    official_url: https://github.com/zhouzypaul/qgf
+    local_path: qgf
+    git_commit: 60ca92e70aa59c23cd016e5fd27f1c99ed00984f
+    purpose: "Q-Guided Flow reference implementation (JAX)"
