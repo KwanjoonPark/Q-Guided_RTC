@@ -234,10 +234,26 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
                 "action_nonfinite": ep["action_nonfinite"],
                 "init_obs_fingerprint": ep["init_obs_fingerprint"],
                 "first_chunk_fingerprint": ep["first_chunk_fingerprint"],
-                "video_path": os.path.relpath(videos[index], run_dir) if index < len(videos) else "",
+                **_video_columns(run_dir, cfg, videos[index] if index < len(videos) else None),
             }
         )
     return rows
+
+
+def _video_columns(run_dir: Path, cfg: dict[str, Any], lerobot_path: str | None) -> dict[str, str]:
+    """With demo videos on, the annotated demo lives at LeRobot's path (videos/...) and the raw render is moved to
+    videos_raw/... after the evaluation, so the file people open first is the annotated one."""
+    if lerobot_path is None:
+        return {"video_path": "", "raw_video_path": ""}
+    rel = os.path.relpath(lerobot_path, run_dir)
+    if not cfg["output"].get("demo_videos", True):
+        return {"video_path": rel, "raw_video_path": rel}
+    return {"video_path": rel, "raw_video_path": "videos_raw" + rel[len("videos"):] if rel.startswith("videos") else rel}
+
+
+def move_raw_videos(run_dir: Path, cfg: dict[str, Any]) -> None:
+    if cfg["output"].get("demo_videos", True) and (run_dir / "videos").is_dir():
+        (run_dir / "videos").rename(run_dir / "videos_raw")  # eval_info.json keeps LeRobot's original paths
 
 
 def make_task_logger(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]):
@@ -458,12 +474,15 @@ def main(argv: list[str] | None = None) -> Path:
                 eval_main(lerobot_cfg)
             finally:
                 recorder.uninstall()
+            move_raw_videos(run_dir, cfg)
             summary = write_results(run_dir, recorder, lerobot_cfg, cfg)
             if cfg["output"].get("demo_videos", True):
-                from qguided_rtc.evaluation.demo_video import make_demo_videos
+                from qguided_rtc.evaluation.demo_video import collect, make_demo_videos
 
                 demos = make_demo_videos(run_dir)
-                print(f"[qguided_rtc] {len(demos)} annotated demo videos -> {run_dir / 'demo_videos'}", flush=True)
+                collect(run_dir.parents[3])
+                print(f"[qguided_rtc] {len(demos)} annotated demo videos -> {run_dir / 'videos'} (raw renders: "
+                      f"{run_dir / 'videos_raw'}; collection: {run_dir.parents[3] / 'demo_videos'})", flush=True)
             metadata["status"] = "completed"
             o = summary["overall"]
             print(

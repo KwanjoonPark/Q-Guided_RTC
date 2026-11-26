@@ -17,3 +17,16 @@ def test_card_and_outcome_overlay():
     for success in (True, False):
         out = _outcome_overlay(frame, success, "detail")
         assert out.size == frame.size and out.getpixel((0, 0)) != (90, 90, 90)  # coloured border drawn
+
+
+def test_demo_paths_for_current_and_old_layouts(tmp_path):
+    from qguided_rtc.evaluation.demo_video import demo_paths
+
+    new = {"suite": "libero_goal", "task_id": "3", "episode_index": "0",
+           "video_path": "videos/libero_goal_3/eval_episode_0.mp4", "raw_video_path": "videos_raw/libero_goal_3/eval_episode_0.mp4"}
+    src, out = demo_paths(tmp_path, new)
+    assert src == tmp_path / "videos_raw/libero_goal_3/eval_episode_0.mp4" and out == tmp_path / "videos/libero_goal_3/eval_episode_0.mp4"
+    old = {"suite": "libero_goal", "task_id": "3", "episode_index": "0", "video_path": "videos/libero_goal_3/eval_episode_0.mp4"}
+    src, out = demo_paths(tmp_path, old)
+    assert src == tmp_path / "videos/libero_goal_3/eval_episode_0.mp4" and out == tmp_path / "demo_videos/libero_goal_3/demo_episode_0.mp4"
+    assert demo_paths(tmp_path, {**new, "video_path": "", "raw_video_path": ""})[0] is None  # not rendered

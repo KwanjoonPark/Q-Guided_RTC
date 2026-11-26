@@ -37,7 +37,7 @@ QGF, AGF, critic or adaptive sampling. (EXP001 is taken by the planned `main_com
 | Execution | synchronous (`batch_size=1`, the simulator waits during inference), LeRobot step caps (280 / 280 / 300 / 520) |
 | Seed | 42 (single seed) |
 | GPUs | 4 × V100-32GB; one job (arm × suite) per GPU; CUDA and EGL rendering on the same physical GPU; 8 CPU threads per job |
-| Videos | episode 0 of every task (pre-specified): 120 raw + 120 annotated demo videos |
+| Videos | episode 0 of every task (pre-specified): 120 raw + 120 annotated demo videos. **Watch:** `$QRTC_OUTPUT_ROOT/EXP002/demo_videos/base_s{50,25,10}/<run_id>/<suite>_task<t>_ep0_<SUCCESS\|FAILURE>.mp4` (index: `EXP002/demo_videos/index.csv`); inside a sweep run the annotated files are in `demo_videos/` and the raw LeRobot renders in `videos/` |
 | Config | `configs/experiment/exp002_baseline_horizon_sweep.yaml` |
 
 ## Correctness validation

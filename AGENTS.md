@@ -57,7 +57,9 @@ EXP id + `registry.yaml`), `docs/`, `references/`, `tests/` (unit = CPU, smoke =
 - Demo videos (every reported rollout, any benchmark): the instruction at the very top, VLA information top-left
   (policy, checkpoint@revision, method incl. RTC/guidance, chunk/execute/flow steps, chunk latency), task information
   top-right (suite/task, episode, seed, init state, run, live step counter), and a SUCCESS/FAILURE banner held on the
-  final frame. `qguided_rtc.evaluation.demo_video` does this for LIBERO runs (automatic in `libero_eval`).
+  final frame. `qguided_rtc.evaluation.demo_video` does this for LIBERO runs (automatic in `libero_eval`). The annotated
+  file must be the one people open first: `videos/` in each run (raw renders in `videos_raw/`) and the per-experiment
+  collection `$QRTC_OUTPUT_ROOT/<EXP>/demo_videos/` (+ `index.csv`). Always name that collection in reports.
 - The baseline (E0) is the official LeRobot pipeline. Do not change image preprocessing, normalisation, action
   chunking, sampling schedule or success detection for E0; new methods go in `configs/method/` + `src/`.
 - Full-benchmark evaluations, training runs, system-wide installs and anything needing `sudo` require the

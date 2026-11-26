@@ -48,3 +48,6 @@ Status legend: **open** (unresolved / limitation), **mitigated** (workaround in 
   D16, D17); the gate now checks state exactly and images within pixel noise, with a sensitivity analysis.
 - `qguided_rtc.utils.egl` first recorded logical instead of physical render GPUs (K20); fixed before the sweep, the
   pre-flight Test A metadata keeps the wrong value.
+- Annotated demo videos were stored in `demo_videos/` while `videos/` held LeRobot's raw renders, and the Phase 0.5
+  report did not say where to look. New runs put the annotated file in `videos/` (raw in `videos_raw/`); all demos are
+  collected per experiment in `outputs/<EXP>/demo_videos/` with `index.csv`.

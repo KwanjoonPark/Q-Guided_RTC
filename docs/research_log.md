@@ -96,3 +96,12 @@ All failures were timeouts.
 **Takeaways.** The checkpoint's default s = 50 underestimates the policy by ~20 pts on LIBERO; s = 25 or 10 must be
 the reference for later methods. On a V100 (d ≈ 10 at 20 Hz) synchronous s = 10 would idle the robot about half of
 the time — the case RTC is meant for. Recommendation for Phase 1 in the EXP002 README.
+
+## 2026-11-27 — Demo video location
+
+The project lead opened the run's `videos/` files, which were LeRobot's raw renders; the annotated demos were in a
+separate `demo_videos/` folder that the Phase 0.5 report did not point to. All 171 annotated demos were checked
+(header present, outcome banner matches `episodes.csv`, frame count = raw + 2 s hold): 0 problems — the issue was
+location and reporting. Fix: new runs write the annotated video to `videos/` and move raw renders to `videos_raw/`;
+every experiment has `outputs/<EXP>/demo_videos/<method>/<run_id>/…_<SUCCESS|FAILURE>.mp4` + `index.csv`
+(hard links; EXP000 41, EXP002 130 + 1 check run). Verified with `run_20261127-020514_video-layout-check_4170c8`.

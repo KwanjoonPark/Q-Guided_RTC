@@ -73,8 +73,11 @@ $QRTC_OUTPUT_ROOT/<experiment_id>/<benchmark>/<method>/seed_<seed>/run_<YYYYmmdd
 ├── eval_info.json         LeRobot's own result file (unchanged)
 ├── task_descriptions.json LeRobot's task instructions
 ├── stdout.log, stderr.log fd-level copies of the process output
-├── videos/<suite>_<task>/eval_episode_<k>.mp4      raw LeRobot renders (up to 10 episodes per task), untouched
-└── demo_videos/<suite>_<task>/demo_episode_<k>.mp4 annotated demo videos (derived, see below)
+├── videos/<suite>_<task>/eval_episode_<k>.mp4      annotated demo videos (see below) -- open these
+└── videos_raw/<suite>_<task>/eval_episode_<k>.mp4  LeRobot's raw renders, moved here unchanged after the run
+
+$QRTC_OUTPUT_ROOT/<EXP>/demo_videos/<method>/<run_id>/<suite>_task<t>_ep<k>_<SUCCESS|FAILURE>.mp4  + index.csv
+                                                     every demo video of the experiment in one place (hard links)
 ```
 
 - **Demo videos** (`qguided_rtc.evaluation.demo_video`, run automatically when `output.demo_videos: true`; for an
@@ -85,6 +88,12 @@ $QRTC_OUTPUT_ROOT/<experiment_id>/<benchmark>/<method>/seed_<seed>/run_<YYYYmmdd
   counter). The last frame is held for 2 s with a green **SUCCESS** ("goal reached at step N") or red **FAILURE**
   ("time limit reached (N/N steps)") banner. Frame *k* shows the scene after *k* env steps. Built only from files
   already in the run directory; existing demo videos are skipped unless `--overwrite`.
+- **Video locations.** Since 2026-11-27 (`run_20261127-020514_video-layout-check_4170c8` onwards) the annotated video is
+  written to LeRobot's default path `videos/…` and the raw render is moved to `videos_raw/…` (`episodes.csv`:
+  `video_path` = annotated, `raw_video_path` = raw; `eval_info.json` keeps LeRobot's paths, which now resolve to the
+  annotated files). Earlier runs keep raw renders in `videos/` and the annotated copy in `demo_videos/…/demo_episode_<k>.mp4`;
+  both kinds are linked into `<EXP>/demo_videos/` (`python -m qguided_rtc.evaluation.demo_video --collect <EXP dir>`).
+  Reason: the project lead opened the raw `videos/` files first, which have no annotations.
 - Runs intended for reporting must start from a committed tree (`metadata.json: main_repo.dirty == false`).
 - Failed runs keep their directory; `metadata.json: status` is `failed` with the error.
 - Every reported number must point to a run directory. Summaries for docs/papers are copied into `reports/` with
