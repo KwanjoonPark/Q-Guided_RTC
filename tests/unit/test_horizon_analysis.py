@@ -43,3 +43,19 @@ def test_holm_and_wilson():
     assert holm([0.01, 0.04, 0.03]) == [0.03, 0.06, 0.06]
     low, high = wilson(8, 10)
     assert round(100 * low, 1) == 49.0 and round(100 * high, 1) == 94.3  # LeRobot's interval for 8/10
+
+
+def test_pairing_tolerates_pixel_noise_but_not_scene_or_state_changes():
+    cfg = {"sweep": {"methods": ["a", "b"]}, "eval": {"n_episodes": 2}}
+    tasks = [{"suite": "libero_goal", "task_id": t} for t in range(3)]
+    sources = {"duplicates": [], "runs": {}, "used": []}
+
+    def with_fp(delta_img: float, state_b: str = "s") -> pd.DataFrame:
+        ep = _episodes({"a": [True] * 6, "b": [True] * 6}, {"a": 50, "b": 25})
+        ep["init_obs_fingerprint"] = [f"s|0|0/{1000.0:.9e}|0|0/{2000.0:.9e}|0|0" if m == "a" else
+                                      f"{state_b}|0|0/{1000.0 + delta_img:.9e}|0|0/{2000.0:.9e}|0|0" for m in ep["method"]]
+        return ep
+
+    assert check_integrity(cfg, with_fp(0.0117), sources, tasks)["pairing_passed"]  # EXP002-sized pixel noise
+    assert not check_integrity(cfg, with_fp(50.0), sources, tasks)["pairing_passed"]  # scene changed
+    assert not check_integrity(cfg, with_fp(0.0, state_b="t"), sources, tasks)["pairing_passed"]  # state changed

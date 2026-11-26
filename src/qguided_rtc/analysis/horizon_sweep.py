@@ -29,6 +29,7 @@ SUITE_LABELS = {"libero_spatial": "Spatial", "libero_object": "Object", "libero_
 # Categorical slots 1-3 of the dataviz reference palette (validated all-pairs, light mode); fixed per method.
 METHOD_COLORS = ["#257de0", "#f47230", "#00b894"]
 INK, INK_2, GRID = "#191919", "#666666", "#e6e6e6"
+IMAGE_SUM_TOL = 1.0  # max |delta| of a [0, 1]-scaled image's pixel sum still counted as the same rendered scene
 
 
 # ---------------------------------------------------------------------------------------------- loading
@@ -140,9 +141,28 @@ def check_integrity(cfg, ep: pd.DataFrame, sources: dict, expected_tasks: list[d
         if field in wide:
             same = wide[field].nunique(axis=1, dropna=False) == 1
             pairing[field] = {"identical_across_methods": int(same.sum()), "of": int(len(same))}
+    # The init-observation fingerprint is "state|...|.../image1/image2". Proprioceptive state must match exactly.
+    # Rendered images are allowed to differ by a few intensity levels: EGL rendering is not bitwise deterministic
+    # in rare cases (EXP002: 6/400 episodes, |delta sum| ~ 0.01 in [0, 1] units, i.e. ~3 uint8 levels in a whole
+    # 360x360x3 image), whereas any real scene difference (e.g. a fixed object moved by 1 mm) changes thousands of
+    # pixels. Tolerance on the per-image pixel sum: IMAGE_SUM_TOL (0.5 of one uint8 level per 255 pixels).
+    fps = ep.pivot_table(index="episode_id", columns="method", values="init_obs_fingerprint", aggfunc="first")
+    state_same, image_near, image_max_delta = [], [], []
+    for _, row in fps.iterrows():
+        parts = [str(v).split("/") for v in row.tolist()]
+        state_same.append(len({p[0] for p in parts}) == 1)
+        sums = np.array([[float(img.split("|")[0]) for img in p[1:]] for p in parts])  # methods x images
+        delta = float((sums.max(axis=0) - sums.min(axis=0)).max()) if sums.size else 0.0
+        image_max_delta.append(delta)
+        image_near.append(delta < IMAGE_SUM_TOL)
+    pairing["init_state_vector"] = {"identical_across_methods": int(sum(state_same)), "of": len(state_same)}
+    pairing["init_images_within_tolerance"] = {"identical_across_methods": int(sum(image_near)), "of": len(image_near),
+                                               "tolerance_sum_0_1_units": IMAGE_SUM_TOL,
+                                               "max_abs_delta_sum": max(image_max_delta) if image_max_delta else 0.0}  # fmt: skip
+    checks["image_mismatch_episodes"] = sorted(fps.index[[not b for b in (fps.nunique(axis=1) == 1)]].tolist())
     checks["pairing"] = pairing
-    pairing_ok = all(pairing[f]["identical_across_methods"] == pairing[f]["of"]
-                     for f in ("seed", "sampling_seed", "init_state_index", "init_obs_fingerprint") if f in pairing)  # fmt: skip
+    hard = ("seed", "sampling_seed", "init_state_index", "init_state_vector", "init_images_within_tolerance")
+    pairing_ok = all(pairing[f]["identical_across_methods"] == pairing[f]["of"] for f in hard if f in pairing)
     checks["pairing_passed"] = pairing_ok
     ok &= pairing_ok
     checks["duplicates"] = sources["duplicates"]
@@ -519,6 +539,9 @@ def main(argv: list[str] | None = None) -> None:
     task_sr = grouped_sr(ep, ["suite", "task_id"])
     paired = paired_comparisons(ep, methods)
     suite_paired = pd.concat([paired_comparisons(ep, methods, scope=s) for s in SUITE_LABELS], ignore_index=True)
+    exact = ep[~ep["episode_id"].isin(integrity["image_mismatch_episodes"])]
+    paired_exact = paired_comparisons(exact, methods)
+    paired_exact.to_csv(tables / f"{exp}_paired_sensitivity_exact_obs.csv", index=False)
     prefix = tables / exp
     write_tables(prefix, label, mm, suite_sr, task_sr, paired, suite_paired, task_info)
     write_figures(figures / exp, label, mm, suite_sr, task_sr, task_info)
@@ -531,6 +554,9 @@ def main(argv: list[str] | None = None) -> None:
         "suite": suite_sr.to_dict(orient="records"),
         "paired": paired.to_dict(orient="records"),
         "suite_paired": suite_paired.to_dict(orient="records"),
+        "paired_sensitivity_exact_initial_observation": {
+            "excluded_episode_ids": integrity["image_mismatch_episodes"], "pairs": int(paired_exact["pairs"].iloc[0]),
+            "rows": paired_exact.to_dict(orient="records")},
     }  # fmt: skip
     (tables / f"{exp}_analysis.json").write_text(json.dumps(analysis, indent=2, default=float))
     agg_ok = bool(np.allclose(mm["success_rate"], mm["success_rate_task_mean"]))
