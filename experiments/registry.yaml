@@ -24,6 +24,8 @@ experiments:
   EXP003:
     name: rtc_integration
     description: "Phase 1: RTC on SmolVLA in simulated asynchronous LIBERO execution (A correctness, B delay sweep, C main s=25 d=10, D s=10, E measured latency)"
-    status: running
+    status: completed   # 2,640 episodes (A 80, B 600, C 1,600, D 240, E 120) + latency benchmark; all integrity gates passed
+    sweeps: {A: sweep_20261127-181013, E: sweep_20261127-183235, B: sweep_20261127-185539, C: sweep_20261127-194939, D: sweep_20261127-220501}
+    latency_benchmark: run_20261127-182606_E_452221
     configs: [configs/experiment/exp003_a_correctness.yaml, configs/experiment/exp003_b_delay_sweep.yaml, configs/experiment/exp003_c_main.yaml, configs/experiment/exp003_d_short_horizon.yaml, configs/experiment/exp003_e_measured.yaml, configs/method/sync.yaml, configs/method/delayed_sync.yaml, configs/method/naive_async.yaml, configs/method/rtc.yaml, configs/method/rtc_identity.yaml]
     readme: experiments/EXP003_rtc_integration/README.md

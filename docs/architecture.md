@@ -1,6 +1,6 @@
 # Architecture
 
-Status: Phase 0 (2026-11-26). Line numbers refer to LeRobot **v0.7.0** (`410c095e`) under
+Status: Phase 1 (2026-11-27; §1–3 written in Phase 0, §4 added in Phase 1). Line numbers refer to LeRobot **v0.7.0** (`410c095e`) under
 `$QRTC_WORKSPACE/third_party/dependencies/lerobot/src/lerobot/` unless a path says otherwise. They were read
 from that checkout; re-check them after any LeRobot upgrade.
 
@@ -107,3 +107,26 @@ before `action_out_proj`; noise and `x_t` are float32. Evaluation runs under `to
 Phase 0 / 0.5 observations that matter for RTC: one 10-step chunk takes about 0.47 s on the V100 (p95 ≈ 0.52 s),
 i.e. d ≈ 10 steps at LIBERO's 20 Hz control; and the synchronous base policy is ~20 pts better at s = 10 than at
 s = 50 (EXP002), so RTC should be compared against s = 25 / 10 synchronous baselines, not only s = 50.
+
+## 4. Phase 1 implementation (EXP003) and where QGF / AGF plug in
+
+| Component | Code | Role |
+|---|---|---|
+| Chunk scheduler | `execution/chunk_scheduler.py: ChunkScheduler` | replaces `SmolVLAPolicy.select_action` inside the unchanged LeRobot rollout (patched by `evaluation/instrumentation.py`); modes sync / delayed_sync / naive_async / rtc, fixed or measured delay, per-step records and real-time metrics |
+| Guided sampling | `guidance/rtc.py: GuidedRTCProcessor`, `install_rtc` | subclass of LeRobot's `RTCProcessor`, installed as `policy.model.rtc_processor`; called by `euler_integrate` at every flow step |
+| Latency | `evaluation/latency_benchmark.py` | same-input timing of base / RTC variants |
+| Analysis | `analysis/rtc_evaluation.py`, `analysis/metrics.py: realtime_metrics` | gates, tables, figures |
+
+QGF / AGF integration points (nothing implemented yet):
+- **Velocity guidance term:** `GuidedRTCProcessor.extra_guidance(x_t=…, v_t=…, time=…)` is added to the RTC-corrected
+  velocity in `denoise_step`, inside the same Euler step, after RTC. A critic gradient ∇ₐQ(s, x̂₁(x_t)) needs the same
+  `enable_grad` + `autograd.grad` pattern as the full-VJP branch (backward through the action expert, KV cache
+  detached). Today the branch without a prefix (`prev_chunk_left_over is None`: first chunk, or no RTC) returns the
+  plain velocity and skips `extra_guidance`; guidance without RTC (E2 / E4) has to apply the extra term there too.
+- **Observation for the critic:** the scheduler calls `predict_action_chunk(batch, …)` with the preprocessed batch;
+  pass critic inputs from there (same point where RTC receives the prefix).
+- **Counting cost:** the processor's `denoiser_calls` / `vjp_calls` counters are logged per episode
+  (`denoiser_calls_rtc`, `vjp_calls`); a critic would add its own counter the same way.
+- **Execution:** E3 / E5 (RTC + guidance) reuse `mode: rtc`; E2 / E4 (guidance without RTC) can use `sync` or
+  `naive_async` with the processor installed. Fixed vs measured delay as in protocol §8.
+

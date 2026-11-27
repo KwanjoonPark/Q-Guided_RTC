@@ -1,0 +1,1355 @@
+{
+  "A": {
+    "expected_episodes_per_method": 10,
+    "per_method": {
+      "base_s25": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 8,
+          "timeout": 2
+        },
+        "passed": true
+      },
+      "sync_s25": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 8,
+          "timeout": 2
+        },
+        "passed": true
+      },
+      "naive_s25_d0": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 8,
+          "timeout": 2
+        },
+        "passed": true
+      },
+      "naive_s25_d5": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 9,
+          "timeout": 1
+        },
+        "passed": true
+      },
+      "rtcoff_s25_d5": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 9,
+          "timeout": 1
+        },
+        "passed": true
+      },
+      "delayedsync_s25_d10": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 9,
+          "timeout": 1
+        },
+        "passed": true
+      },
+      "naive_s25_d10": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 7,
+          "timeout": 3
+        },
+        "passed": true
+      },
+      "rtc_s25_d10": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 8,
+          "timeout": 2
+        },
+        "passed": true
+      },
+      "rtcid_s25_d10": {
+        "episodes": 10,
+        "unique_episode_ids": 10,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 9,
+          "timeout": 1
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 10,
+        "of": 10
+      },
+      "sampling_seed": {
+        "identical_across_methods": 10,
+        "of": 10
+      },
+      "init_state_index": {
+        "identical_across_methods": 10,
+        "of": 10
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 10,
+        "of": 10
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 10,
+        "of": 10
+      },
+      "init_state_vector": {
+        "identical_across_methods": 10,
+        "of": 10
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 10,
+        "of": 10,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005727_sweep_76e2ad",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/delayedsync_s25_d10/seed_42/run_20261127-181340_A_b3d71f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d0/seed_42/run_20261127-181242_A_4b1b82",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-181528_A_ea7565",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d5/seed_42/run_20261127-181301_A_4826d7",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-181015_A_06e6e4",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-181529_A_08df4b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcoff_s25_d5/seed_42/run_20261127-181015_A_850b5d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/sync_s25/seed_42/run_20261127-181015_A_f1fdbc"
+    ],
+    "dirty_runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d0/seed_42/run_20261127-181242_A_4b1b82",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d5/seed_42/run_20261127-181301_A_4826d7"
+    ],
+    "commits_used": [
+      "3ebda81e40c6a4496fad7abaac3ae93887531c98",
+      "ccb6cbdf991a4938ebf04fd687ba274815686cf7"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "B": {
+    "expected_episodes_per_method": 40,
+    "per_method": {
+      "base_s25": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 30,
+          "timeout": 10
+        },
+        "passed": true
+      },
+      "naive_s25_d0": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 30,
+          "timeout": 10
+        },
+        "passed": true
+      },
+      "rtc_s25_d0": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 28,
+          "timeout": 12
+        },
+        "passed": true
+      },
+      "rtcid_s25_d0": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 28,
+          "timeout": 12
+        },
+        "passed": true
+      },
+      "naive_s25_d5": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 30,
+          "timeout": 10
+        },
+        "passed": true
+      },
+      "rtc_s25_d5": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 27,
+          "timeout": 13
+        },
+        "passed": true
+      },
+      "rtcid_s25_d5": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 24,
+          "timeout": 16
+        },
+        "passed": true
+      },
+      "naive_s25_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 24,
+          "timeout": 16
+        },
+        "passed": true
+      },
+      "rtc_s25_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 25,
+          "timeout": 15
+        },
+        "passed": true
+      },
+      "rtcid_s25_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 25,
+          "timeout": 15
+        },
+        "passed": true
+      },
+      "naive_s25_d15": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 20,
+          "success": 20
+        },
+        "passed": true
+      },
+      "rtc_s25_d15": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 22,
+          "timeout": 18
+        },
+        "passed": true
+      },
+      "rtcid_s25_d15": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 23,
+          "timeout": 17
+        },
+        "passed": true
+      },
+      "naive_s25_d20": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 23,
+          "success": 17
+        },
+        "passed": true
+      },
+      "rtc_s25_d20": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 20,
+          "success": 20
+        },
+        "passed": true
+      },
+      "rtcid_s25_d20": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 21,
+          "timeout": 19
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [
+      "libero_goal/0/1"
+    ],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "sampling_seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_state_index": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 39,
+        "of": 40
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 39,
+        "of": 40
+      },
+      "init_state_vector": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 40,
+        "of": 40,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.011800000007497147
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-000547_sweep_c568a6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-004134_sweep_35dc7e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005727_sweep_76e2ad",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005812_sweep_7da897",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d0/seed_42/run_20261127-185542_B_47ccec",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d0/seed_42/run_20261127-192856_B_0076a6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d0/seed_42/run_20261127-193420_B_62a8b5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d0/seed_42/run_20261127-193433_B_bf189a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-190708_B_333595",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-193133_B_bddd41",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-193809_B_435fde",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-194000_B_c6bdcd",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d15/seed_42/run_20261127-190751_B_671de7",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d15/seed_42/run_20261127-193221_B_11c6b8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d15/seed_42/run_20261127-194105_B_ed2849",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d15/seed_42/run_20261127-194136_B_5f6565",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d20/seed_42/run_20261127-191502_B_640d30",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d20/seed_42/run_20261127-193324_B_a2c406",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d20/seed_42/run_20261127-194356_B_9b293a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d20/seed_42/run_20261127-194447_B_7c602d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d5/seed_42/run_20261127-190631_B_054a7b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d5/seed_42/run_20261127-193003_B_6d1d89",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d5/seed_42/run_20261127-193722_B_584824",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d5/seed_42/run_20261127-193722_B_f4e939",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d0/seed_42/run_20261127-185542_B_d5ccfc",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d0/seed_42/run_20261127-191619_B_a1bf2d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d0/seed_42/run_20261127-192050_B_caef40",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d0/seed_42/run_20261127-192128_B_a7cebf",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-185542_B_91f4a0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-191729_B_218730",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-192432_B_e45a2d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-192450_B_f7816a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d15/seed_42/run_20261127-185542_B_ac8de0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d15/seed_42/run_20261127-192004_B_a471d8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d15/seed_42/run_20261127-192528_B_753ac5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d15/seed_42/run_20261127-192557_B_8d750f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d20/seed_42/run_20261127-185542_B_efe173",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d20/seed_42/run_20261127-192016_B_e4d4fa",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d20/seed_42/run_20261127-192724_B_b2dbe3",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d20/seed_42/run_20261127-192805_B_19357d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d5/seed_42/run_20261127-185542_B_b8684e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d5/seed_42/run_20261127-191657_B_cfd5f0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d5/seed_42/run_20261127-192348_B_92fab8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d5/seed_42/run_20261127-192355_B_1b40ad",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d0/seed_42/run_20261127-190339_B_18fa88",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d0/seed_42/run_20261127-192931_B_732a53",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d0/seed_42/run_20261127-193525_B_ca4b48",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d0/seed_42/run_20261127-193613_B_294eac",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-190734_B_9c0677",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-193142_B_2d28cd",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-194000_B_905454",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-194033_B_b66dd1",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d15/seed_42/run_20261127-191241_B_170f97",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d15/seed_42/run_20261127-193248_B_2fd9cb",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d15/seed_42/run_20261127-194221_B_2157d0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d15/seed_42/run_20261127-194245_B_5011dc",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d20/seed_42/run_20261127-191617_B_171dfa",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d20/seed_42/run_20261127-193400_B_696727",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d20/seed_42/run_20261127-194452_B_b6f538",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d20/seed_42/run_20261127-194530_B_0b1756",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d5/seed_42/run_20261127-190647_B_308a79",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d5/seed_42/run_20261127-193109_B_6b66e9",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d5/seed_42/run_20261127-193727_B_a12a89",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d5/seed_42/run_20261127-193807_B_9a8a0e"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "3ebda81e40c6a4496fad7abaac3ae93887531c98",
+      "b618012ae99ecaae2617a37560c65a7efced298c"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "C": {
+    "expected_episodes_per_method": 400,
+    "per_method": {
+      "base_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 303,
+          "timeout": 97
+        },
+        "passed": true
+      },
+      "delayedsync_s25_d10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 285,
+          "timeout": 115
+        },
+        "passed": true
+      },
+      "naive_s25_d10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 239,
+          "timeout": 161
+        },
+        "passed": true
+      },
+      "rtc_s25_d10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 242,
+          "timeout": 158
+        },
+        "passed": true
+      },
+      "rtcid_s25_d10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 237,
+          "timeout": 163
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [
+      "libero_10/8/3",
+      "libero_10/9/0",
+      "libero_10/9/2",
+      "libero_goal/1/6",
+      "libero_goal/3/6",
+      "libero_goal/7/8",
+      "libero_goal/9/0",
+      "libero_goal/9/3",
+      "libero_spatial/2/8"
+    ],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "sampling_seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_state_index": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 391,
+        "of": 400
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 391,
+        "of": 400
+      },
+      "init_state_vector": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 400,
+        "of": 400,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.02749999999650754
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-000547_sweep_c568a6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-004134_sweep_35dc7e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005727_sweep_76e2ad",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005812_sweep_7da897",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/delayedsync_s25_d10/seed_42/run_20261127-194942_C_321e65",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/delayedsync_s25_d10/seed_42/run_20261127-203422_C_c198d5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/delayedsync_s25_d10/seed_42/run_20261127-210029_C_88c114",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/delayedsync_s25_d10/seed_42/run_20261127-210713_C_11ddea",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-194942_C_a9de38",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-205559_C_e364fa",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-211055_C_6a8c3f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_d10/seed_42/run_20261127-212107_C_e8115a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-194942_C_1f3761",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-194942_C_81eb04",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-194942_C_e14064",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_d10/seed_42/run_20261127-202658_C_3922ba",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-194942_C_a80194",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-210001_C_267904",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-212538_C_561102",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_d10/seed_42/run_20261127-213056_C_1774ed"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "3ebda81e40c6a4496fad7abaac3ae93887531c98",
+      "b618012ae99ecaae2617a37560c65a7efced298c"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "D": {
+    "expected_episodes_per_method": 40,
+    "per_method": {
+      "base_s10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 33,
+          "timeout": 7
+        },
+        "passed": true
+      },
+      "naive_s10_d5": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 31,
+          "timeout": 9
+        },
+        "passed": true
+      },
+      "rtc_s10_d5": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 32,
+          "timeout": 8
+        },
+        "passed": true
+      },
+      "rtcid_s10_d5": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 28,
+          "timeout": 12
+        },
+        "passed": true
+      },
+      "naive_s10_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 31,
+          "timeout": 9
+        },
+        "passed": true
+      },
+      "rtc_s10_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 29,
+          "timeout": 11
+        },
+        "passed": true
+      },
+      "rtcid_s10_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 25,
+          "timeout": 15
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [
+      "libero_goal/0/1"
+    ],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "sampling_seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_state_index": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 39,
+        "of": 40
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 39,
+        "of": 40
+      },
+      "init_state_vector": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 40,
+        "of": 40,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.03140000000712462
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-000547_sweep_3c1642",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-000547_sweep_a9ff1d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-002926_sweep_22ee5d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-003949_sweep_33a452",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d10/seed_42/run_20261127-220504_D_0cf04b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d10/seed_42/run_20261127-222237_D_af2e5d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d10/seed_42/run_20261127-222726_D_e3c649",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d10/seed_42/run_20261127-222757_D_bcfe74",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d5/seed_42/run_20261127-220504_D_d0e9a2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d5/seed_42/run_20261127-222148_D_2f18d3",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d5/seed_42/run_20261127-222506_D_ab66e3",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s10_d5/seed_42/run_20261127-222533_D_1de485",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d10/seed_42/run_20261127-220504_D_a43b3c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d10/seed_42/run_20261127-221635_D_837826",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d10/seed_42/run_20261127-222107_D_b23d4a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d10/seed_42/run_20261127-222114_D_9d302c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d5/seed_42/run_20261127-220504_D_09719c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d5/seed_42/run_20261127-221559_D_c545d7",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d5/seed_42/run_20261127-221727_D_a7919b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s10_d5/seed_42/run_20261127-221732_D_23e983",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d10/seed_42/run_20261127-220504_D_c3b2df",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d10/seed_42/run_20261127-222351_D_149f4a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d10/seed_42/run_20261127-222818_D_dcc85f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d10/seed_42/run_20261127-222921_D_9692f6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d5/seed_42/run_20261127-220504_D_1e5fba",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d5/seed_42/run_20261127-222200_D_9c3c53",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d5/seed_42/run_20261127-222606_D_c5f255",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s10_d5/seed_42/run_20261127-222618_D_72539f"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "3ebda81e40c6a4496fad7abaac3ae93887531c98",
+      "b618012ae99ecaae2617a37560c65a7efced298c"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "E": {
+    "expected_episodes_per_method": 40,
+    "per_method": {
+      "base_s25": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 30,
+          "timeout": 10
+        },
+        "passed": true
+      },
+      "naive_s25_measured": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 23,
+          "timeout": 17
+        },
+        "passed": true
+      },
+      "rtc_s25_measured": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 20,
+          "success": 20
+        },
+        "passed": true
+      },
+      "rtcid_s25_measured": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 24,
+          "timeout": 16
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "sampling_seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_state_index": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_state_vector": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 40,
+        "of": 40,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-000547_sweep_c568a6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-004134_sweep_35dc7e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005727_sweep_76e2ad",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005812_sweep_7da897",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_measured/seed_42/run_20261127-183237_E_a9c114",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_measured/seed_42/run_20261127-184538_E_e223b1",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_measured/seed_42/run_20261127-184818_E_40fbac",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/naive_s25_measured/seed_42/run_20261127-184834_E_7a7618",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_measured/seed_42/run_20261127-183237_E_3c51f5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_measured/seed_42/run_20261127-184116_E_e1b804",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_measured/seed_42/run_20261127-184130_E_365020",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtc_s25_measured/seed_42/run_20261127-184409_E_dd4c9e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_measured/seed_42/run_20261127-183237_E_e820ec",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_measured/seed_42/run_20261127-184550_E_9d1cdb",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_measured/seed_42/run_20261127-184903_E_68e607",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP003/libero/rtcid_s25_measured/seed_42/run_20261127-185136_E_866cbb"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "3ebda81e40c6a4496fad7abaac3ae93887531c98",
+      "7c3ae6c1496f5984ccd3bcc32c90a53c7e8453c5",
+      "b618012ae99ecaae2617a37560c65a7efced298c"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  }
+}

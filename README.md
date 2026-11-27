@@ -7,7 +7,7 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 | ID | Method | Status |
 |---|---|---|
 | E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002) |
-| E1 | SmolVLA + RTC | planned |
+| E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003) |
 | E2 | SmolVLA + QGF | planned |
 | E3 | SmolVLA + RTC + QGF | planned |
 | E4 | SmolVLA + AGF | planned |
@@ -84,7 +84,7 @@ top, VLA info top-left, task info top-right, SUCCESS/FAILURE at the end) and the
 rendered by default. Runs before 2026-11-27 02:05 keep raw `videos/` + annotated `demo_videos/`. Run directories are never
 reused. Field definitions: `docs/experiment_protocol.md`.
 
-## Current status (Phase 0.5)
+## Current status (Phase 1)
 
 - Pinned environment (LeRobot v0.7.0, hf-libero 0.1.5, torch 2.14.1+cu126) installed and verified; checkpoint
   `lerobot/smolvla_libero` @ `a24f1f38` (LIBERO-finetuned, the revision LeRobot's own LIBERO CI uses).
@@ -98,7 +98,21 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   | Base-S25 | 73.0 | 80.0 | 81.0 | 69.0 | 75.8 (71–80) | 8.5 |
   | Base-S10 | 76.0 | 91.0 | 86.0 | 71.0 | 81.0 (77–85) | 19.7 |
 
-- No RTC/QGF/AGF code yet. Integration points in LeRobot's SmolVLA: `docs/architecture.md`.
+- **EXP003 (Phase 1): RTC in a simulated asynchronous LIBERO loop** (chunk scheduler, fixed / measured delay,
+  paper-faithful RTC with full VJP and LeRobot's `RTCProcessor` as shipped), 2,640 episodes —
+  `experiments/EXP003_rtc_integration/README.md`. Main benchmark (s = 25, d = 10, 40 tasks × 10 episodes):
+
+  | Method | Spatial | Object | Goal | Long | Average (95% CI) | Boundary jump |
+  |---|---:|---:|---:|---:|---:|---:|
+  | Sync s = 25, no delay (EXP002) | 73.0 | 80.0 | 81.0 | 69.0 | 75.8 (71–80) | – |
+  | Delayed sync (holds d steps) | 71.0 | 75.0 | 73.0 | 66.0 | 71.2 (67–75) | 0.80 |
+  | Naive async | 61.0 | 66.0 | 73.0 | 39.0 | 59.8 (55–64) | 1.17 |
+  | RTC (full VJP) | 61.0 | 64.0 | 73.0 | 44.0 | 60.5 (56–65) | 0.87 |
+  | RTC (LeRobot `RTCProcessor`) | 61.0 | 60.0 | 73.0 | 43.0 | 59.2 (54–64) | 0.35 |
+
+  RTC makes chunk switches smoother but does not change success at d = 10 (paired Δ vs naive +0.7 pts, 95% CI
+  −1.7 to +3.3); full-VJP RTC takes 1.15 s per chunk on the V100 (2.4× base), too slow for its own delay budget.
+- No QGF/AGF code yet. Integration points: `docs/architecture.md` §4.
 
 ### Multi-arm evaluation (EXP002)
 
@@ -109,11 +123,20 @@ python -m qguided_rtc.analysis.horizon_sweep --config configs/experiment/exp002_
 
 Tables: `reports/tables/EXP002_*.{md,csv}`; figures: `reports/figures/EXP002_*.{png,pdf}`.
 
+### RTC evaluation (EXP003)
+
+```bash
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp003_c_main.yaml --gpus 1,2,3   # also exp003_{a,b,d,e}
+python -m qguided_rtc.evaluation.latency_benchmark --config configs/experiment/exp003_e_measured.yaml  # one idle GPU
+python -m qguided_rtc.analysis.rtc_evaluation                                                          # A–E tables + figures
+```
+
+Tables: `reports/tables/EXP003_*`; figures: `reports/figures/EXP003_fig1–7`; demo videos:
+`outputs/EXP003/demo_videos/<A–E>/<arm>/<suite>/`.
+
 ## Next phases
 
-1. E1: LIBERO execution loop with simulated inference delay (d ≈ 10 on the V100), LeRobot's `RTCProcessor`,
-   H = 50, s = 25 (and 10); controls: synchronous S50 / S25 / S10, naive asynchronous (see EXP002 README).
-2. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; paper code not yet released); report gains
+1. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; paper code not yet released); report gains
    against s = 25 / 10, not only the checkpoint default.
-3. Additional seeds for E0 if per-suite differences of a few points matter; LIBERO-Plus
+2. Additional seeds for E0 if per-suite differences of a few points matter; LIBERO-Plus
    (`lerobot/smolvla_libero_plus`); then SO-101 real-robot validation.

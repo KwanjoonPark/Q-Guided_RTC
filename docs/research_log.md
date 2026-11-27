@@ -135,3 +135,17 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   (`naive_s25_d0`, `naive_s25_d5`) started while `analysis/metrics.py` had an uncommitted edit (analysis only, not
   imported by the rollout), hence `dirty: true` in their metadata.
 - Definitions, metrics and the pairing / equivalence criteria were written down before Experiments B–E (protocol §8).
+
+## 2026-11-27 — Phase 1: EXP003 Experiments B–E and analysis
+
+- Latency benchmark alone on GPU 1, then E (1 job / GPU), then B, C, D (2 jobs / GPU) on GPUs 1–3 (D22); 2,640
+  episodes in total, no failed job, every integrity gate passed (pairing with EXP002 included).
+- Demo overlay bug: EXP003 videos showed `execute 50` (policy `n_action_steps`, unused by the scheduler) and no delay /
+  RTC variant. Fixed in `b618012` before B started; the annotated videos of the 11 runs started earlier (A, first
+  three E jobs) were regenerated in place from their raw renders with the committed code (`demo_video --overwrite`;
+  raw videos and all numbers untouched). E jobs started after the fix recorded `b618012`; rollout code is identical.
+- Results (README): RTC smooths chunk switches (boundary jump −25 % full VJP, −70 % LeRobot) but leaves success at
+  d = 10 unchanged (60.5 / 59.2 vs 59.8 % naive); delayed sync 71.2 %, undelayed sync 75.8 %. Full-VJP RTC needs
+  1.15 s per chunk (2.4× base) and under measured delay misses 86 % of its deadlines.
+- Analysis module `qguided_rtc.analysis.rtc_evaluation` (reuses the EXP002 integrity gate and `metrics`).
+

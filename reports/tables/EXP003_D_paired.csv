@@ -1,0 +1,5 @@
+scope,comparison,from,to,pairs,both_success,both_failure,improved,regressed,unchanged,sr_from,sr_to,sr_change,bootstrap_ci95_low,bootstrap_ci95_high,mcnemar_p,tasks_improved,tasks_regressed,tasks_tied,mcnemar_p_holm,delay
+all,naive_s10_d5 -> rtc_s10_d5,naive_s10_d5,rtc_s10_d5,40,30,7,2,1,37,0.775,0.8,0.025000000000000022,-0.07499999999999998,0.15000000000000002,1.0,1,1,2,1.0,5
+all,naive_s10_d5 -> rtcid_s10_d5,naive_s10_d5,rtcid_s10_d5,40,27,8,1,4,35,0.775,0.7,-0.07500000000000007,-0.22500000000000003,0.0,0.375,0,1,3,1.0,5
+all,naive_s10_d10 -> rtc_s10_d10,naive_s10_d10,rtc_s10_d10,40,27,7,2,4,34,0.775,0.725,-0.050000000000000044,-0.14999999999999997,0.0,0.6875,0,1,3,1.0,10
+all,naive_s10_d10 -> rtcid_s10_d10,naive_s10_d10,rtcid_s10_d10,40,24,8,1,7,32,0.775,0.625,-0.15000000000000002,-0.30000000000000004,0.0,0.0703125,0,2,2,0.28125,10
