@@ -27,3 +27,11 @@ sweep:
     - {name: naive_s25_measured, method: naive_async, set: {method.execution.delay_source: measured, method.execution.delay: 0, method.execution.initial_delay: 10}}
     - {name: rtc_s25_measured, method: rtc, set: {method.execution.delay_source: measured, method.execution.delay: 0, method.execution.initial_delay: 10}}
     - {name: rtcid_s25_measured, method: rtc_identity, set: {method.execution.delay_source: measured, method.execution.delay: 0, method.execution.initial_delay: 10}}
+# Controlled latency benchmark (same GPU / inputs / precision / warm-up for every variant; no rollouts):
+#   python -m qguided_rtc.evaluation.latency_benchmark --config <this file>   (one GPU, nothing else running on it)
+# Inputs = first observation of every task in eval (task 0 of each suite); s, d, beta, schedule from method rtc.
+latency_benchmark:
+  variants: [base_inference_mode, base_no_grad, rtc_identity, rtc_full]
+  n_warmup: 5               # untimed calls per (variant, input)
+  n_timed: 25               # timed calls per (variant, input) -> 100 per variant
+  delay: 10                 # d used for the guided calls (the measured arms set method.execution.delay = 0)

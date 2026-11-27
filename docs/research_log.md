@@ -124,3 +124,14 @@ Control frequency 20 Hz confirmed in configs and robosuite (`control_timestep` 0
 common successes unchanged across s (Δ −0.7 / +1.3 / −0.2 steps, CIs include 0) — the benefit of small s is fewer
 timeouts, not faster success; NFE / episode 50 → 85 → 197; inference per 100 steps 1.02 → 4.91 s; simulated success
 time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Metric definitions: protocol §7.
+
+## 2026-11-27 — Phase 1: RTC integration (EXP003), Experiment A
+
+- Chunk scheduler (simulated async execution), guided RTC processor (full VJP vs LeRobot identity), method / experiment
+  configs, unit + smoke tests (commit `ccb6cbd`). Found that LeRobot's `RTCProcessor` drops the network Jacobian (K25);
+  both variants are evaluated (D18).
+- Experiment A passed: `sync_s25` = EXP002 `base_s25`; d = 0 async = sync and RTC-off = naive, bitwise except one
+  episode each, traced by a replay probe to mid-episode pixel-level rendering noise (D21, K24). Two A runs
+  (`naive_s25_d0`, `naive_s25_d5`) started while `analysis/metrics.py` had an uncommitted edit (analysis only, not
+  imported by the rollout), hence `dirty: true` in their metadata.
+- Definitions, metrics and the pairing / equivalence criteria were written down before Experiments B–E (protocol §8).

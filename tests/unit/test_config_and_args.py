@@ -23,7 +23,12 @@ def test_experiment_configs_compose(path, tmp_path):
     cfg = load_experiment_config(path)
     assert cfg["experiment_id"].startswith("EXP")
     assert cfg["output"]["root"] == str(tmp_path)  # ${QRTC_OUTPUT_ROOT} expanded
-    assert cfg["method"]["name"].startswith("base") and not cfg["method"]["rtc"]["enabled"]
+    execution = cfg["method"].get("execution")
+    assert cfg["method"]["rtc"]["enabled"] == bool(execution and execution["mode"] == "rtc")  # RTC only with its scheduler
+    if execution:  # EXP003+: chunk scheduler; checked against H like the runner does
+        from qguided_rtc.execution.chunk_scheduler import ExecutionConfig
+
+        ExecutionConfig(**execution).validate(cfg["policy"]["expected"]["chunk_size"])
     args = build_lerobot_eval_args(cfg, tmp_path / "run")
     assert f"--policy.pretrained_revision={cfg['policy']['checkpoint']['revision']}" in args
     assert f"--seed={cfg['seed']}" in args

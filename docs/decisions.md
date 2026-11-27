@@ -171,3 +171,69 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   the k-th draw: identical across arms, processes and job splits (394 / 400 bitwise identical first images, the rest
   pixel noise). Any future evaluation that must be paired with EXP002 has to keep this order (fresh env per task,
   episodes in order, batch size 1, whole tasks re-run on resume).
+
+## D18 — Phase 1 is EXP003; RTC evaluated in two variants (2026-11-27)
+
+- EXP001 stays reserved for the planned E0–E5 comparison, EXP002 is the horizon sweep, so RTC integration is EXP003
+  (Experiments A–E = run tags A–E, one config each: `configs/experiment/exp003_*.yaml`).
+- LeRobot v0.7.0's `RTCProcessor.denoise_step` computes the velocity before `x_t.requires_grad_()`, so its "VJP" drops
+  the network Jacobian: correction = weighted error (K25). The paper (Eq. 2) and the official Kinetix code
+  (`jax.vjp(denoiser, x_t)`) pull the error back through the denoiser. `qguided_rtc.guidance.rtc.GuidedRTCProcessor`
+  subclasses LeRobot's processor and only swaps how the correction is computed (`jacobian: full | identity`); mask,
+  schedule, weight clip and padding are LeRobot's. Unit tests: mask = official `get_prefix_weights`, full correction =
+  analytic VJP of a linear denoiser, identity = LeRobot bitwise; fp32 finite differences on SmolVLA agree with autograd
+  (rel. error ≤ 0.34 %, `scratch/probe_rtc_jacobian_fd.py`).
+- `rtc` (full) is the primary RTC arm (faithful to the paper); `rtc_identity` is evaluated alongside in B–E because
+  it is what LeRobot users get and it behaves very differently (smoke test on SmolVLA, s = 25, d = 10: frozen-prefix
+  error 4.2 → 0.39 identity vs 2.1 full; chunk time ≈ 0.55 s vs ≈ 1.1–1.3 s). This adds one arm (~1/3 more episodes
+  than the 2–3 arms per experiment in the Phase 1 brief).
+
+## D19 — Simulated asynchronous execution (2026-11-27)
+
+- Requests happen when s actions of the current chunk have been executed; the first chunk of an episode is ready at
+  t = 0 in every mode (paper's A_init). Async (naive / RTC): the controller keeps executing A_cur[s .. s+d−1] while
+  the new chunk is computed, the new chunk is released at t_request + d and executed from index d (paper Algorithm 1
+  with s_min = s). Requires d ≤ s and s + d ≤ H (validated).
+- Delayed sync: after s actions the robot holds for d steps, then executes the new chunk from index 0 (its plan starts
+  at the observation it was computed from, and the robot did not move). Hold action = zero end-effector delta + the
+  last executed gripper command (−1 = open before the first command), in env space. Holds are env steps under the same
+  step cap (time budget = LIBERO's per-suite cap, unchanged), so waiting costs task time like on a robot.
+- Async with d = 0 reproduces sync exactly, and RTC with `rtc.enabled: false` reproduces naive async exactly (unit tests
+  with a fake policy whose actions encode their planned time step; rollouts in Experiment A).
+- Measured delay (Experiment E only): d_actual = ceil(CUDA-synchronised chunk latency × 20 Hz); RTC is told
+  d_est = max of the last 10 actual delays (initially 10); deadline miss = d_actual > d_est; if A_cur runs out first,
+  the controller holds (underflow).
+
+## D20 — RTC hyperparameters and horizons (2026-11-27)
+
+- β (`max_guidance_weight`) = 5 and the exponential soft mask, as in the paper (Table 4) and the official code (LeRobot
+  defaults: 10, linear). Prefix = A_cur[s:] (length H − s = 25 for s = 25), `inference_delay` = d, and LeRobot's
+  `RTCConfig.execution_horizon` = H − s, which is the *end of the guided region*, not the paper's execution horizon s.
+  Flow time: LeRobot integrates time 1 → 0 (noise at 1), the paper's τ = 1 − time; the guidance weight formula is
+  LeRobot's, written in τ (checked against the paper in unit tests).
+- Guided sampling runs outside `inference_mode` (`no_grad` + local `enable_grad`), like LeRobot's own RTC path; the
+  base arms keep LeRobot's `inference_mode`.
+
+## D21 — Experiment A equivalence verdict and the rendering noise floor (2026-11-27)
+
+- Experiment A (libero_spatial task 0, 10 episodes per arm, commit `ccb6cbd`): `sync_s25` reproduces EXP002 `base_s25`
+  (success, steps, init-observation and first-chunk fingerprints 10 / 10; action max 9 / 10). `naive_s25_d0` vs
+  `sync_s25` and `rtcoff_s25_d5` vs `naive_s25_d5`: 9 / 10 episodes bitwise identical in every chunk and action; the
+  tenth diverges at one re-plan (chunk 2 at step 50, resp. chunk 1 at step 25) with identical executed actions before.
+- Replay probe (`scratch/probe_replay_render_divergence.py`, the recorded actions of `sync_s25` episode 0 replayed in
+  fresh envs, 3× on GPU 1 and 3× on GPU 3): `qpos` identical at every step, yet 3.3 % of (replay pair, frame)
+  comparisons differ in the agent-view image by 1 uint8 level in 3–18 pixel channels, at random steps (one replay
+  differs exactly at step 50), not tied to a GPU. With ~4 re-plans per episode this predicts that roughly one in ten
+  paired episodes diverges somewhere, as observed. The divergences are therefore rendering noise (K24), not a
+  scheduler difference; the equivalence criterion of protocol §8 is met.
+- Consequence for all paired comparisons (also EXP002): "paired" episodes share initial state and seeds, but a
+  trajectory can still split from pixel noise; the McNemar / paired-step statistics are conservative in the usual
+  sense, and the A pairs give the noise floor of discordant outcomes (0 / 10 success flips, 1 / 10 step-count changes).
+
+## D22 — Scheduling of Experiments B–E (2026-11-27)
+
+- GPUs 1–3 only (GPU 0 belongs to another user). B, C and D are fixed-delay runs whose outcome does not depend on
+  wall-clock latency, so they run two jobs per GPU (`--gpus 1,1,2,2,3,3`, 8 CPU threads each); their rollout latencies
+  are recorded but not used as latency results.
+- The latency benchmark runs alone on one GPU, and Experiment E (measured delay) runs with one job per GPU and
+  nothing else of ours on the machine, before B–D start.

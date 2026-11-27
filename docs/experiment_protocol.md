@@ -167,3 +167,44 @@ anything not recorded is `N/A`, never imputed. Levels: **overall** (all episodes
 | Inference time per 100 env steps | 100 × Σ inference time / Σ env steps |
 | Successful-episode wall-clock duration | mean `episode_wall_s` of successful episodes (synchronous simulation: reset + physics + inference + rendering); also without rendered episodes |
 | Simulated success completion time | success step / control frequency. Control frequency = `env.fps` in `config_resolved.yaml` (20 Hz; robosuite `control_timestep` 0.05 s = 25 × 2 ms MuJoCo substeps, verified 2026-11-27): robot time if actions run at 20 Hz without pauses. **Synchronous variant** (hypothetical): + the episode's inference time, i.e. a robot that stops during every chunk inference |
+
+## 8. Real-time chunking evaluation (EXP003, Phase 1) — fixed before Experiments B–E were launched
+
+- **Execution loop.** `qguided_rtc.execution.chunk_scheduler.ChunkScheduler` replaces SmolVLA's action queue inside
+  the unchanged LeRobot rollout (same env, initial states, reset order, per-episode seeds, preprocessing,
+  normalisation, step cap and success detection as EXP002). Delays are counted in 20 Hz controller steps and are
+  simulated by *when* a computed chunk is released, never by sleeping. Mode definitions: module docstring (D19).
+- **Arms.** `sync` (= EXP002 `base_s25`), `delayed_sync` (holds d steps per re-plan), `naive_async`, `rtc`
+  (paper / official guidance, full VJP) and `rtc_identity` (LeRobot v0.7.0 `RTCProcessor` as shipped). s = 25 unless
+  stated; arms and overrides are listed in `configs/experiment/exp003_*.yaml`.
+- **Fixed vs measured delay.** Experiments A–D use a fixed d: deadline misses and buffer underflow are impossible by
+  construction, so these runs say nothing about real-time feasibility; they isolate the effect of a known delay.
+  Experiment E uses the measured chunk latency (d = ceil(latency × 20 Hz), RTC guided with max of the last 10 delays)
+  and is never pooled with fixed-delay results. Latency itself is reported from the controlled benchmark
+  (`qguided_rtc.evaluation.latency_benchmark`), not from rollouts run concurrently (K22).
+- **Initial-state identity (pairing) criterion**, applied to every EXP003 arm and to EXP002 `base_s25` as reference:
+  identical episode id, env seed, per-episode sampling seed, init-state index and proprioceptive state; rendered
+  initial images within `IMAGE_SUM_TOL` (D16). Bitwise image / first-chunk identity is reported, not required.
+- **Equivalence criterion (Experiment A).** Two configurations are "equivalent" if every chunk and every executed
+  action is bitwise identical, *except* that a trajectory may diverge after a step whose rendered observation differs
+  by pixel noise (K24): identical executed actions up to the divergent chunk, the divergent chunk's inputs differing
+  only through the image. Replay probes quantify that noise floor (D21).
+- **Real-time metrics** (per episode in `episodes.csv`, aggregated by `metrics.realtime_metrics`; action norms are L2
+  in the policy's normalised action space, 7-D; `_arm` = the 6 end-effector dims):
+
+| Metric | Definition |
+|---|---|
+| Chunk boundary discontinuity | ‖a_first(new chunk) − a_last executed(previous chunk)‖ at every switch, mean / max per episode; holds are skipped (for delayed sync: last action before the hold vs first after) |
+| Within-chunk step change | mean ‖a_t+1 − a_t‖ over consecutive steps from the same chunk (reference scale for the boundary jump; `boundary_to_within_ratio`) |
+| Frozen-prefix error | mean over i < d of ‖A_new[i] − A_cur[s + i]‖: how far the new chunk is from the actions that were executed while it was computed (RTC's hard-masked region); N/A when d = 0 |
+| Overlap error | mean over d ≤ i < H − s of ‖A_new[i] − A_cur[s + i]‖ (the soft-masked overlap) |
+| Obs-to-action latency | release step − request step of every re-planned chunk (steps; ÷ 20 Hz in seconds) |
+| Deadline miss rate | guided chunks with d_actual > d_estimate / guided chunks (measured delay only; 0 by construction for fixed d) |
+| Buffer underflow | steps the controller had no planned action (current chunk exhausted before release) and held |
+| Waiting time ratio | hold steps (delayed-sync holds + underflow) / env steps |
+| NFE / VJP | NFE = chunks × 10 velocity evaluations (also counted by the guided processor); VJP = backward passes through the action expert (10 per guided chunk for `rtc`, 0 for `rtc_identity`) |
+| Executed actions | chunk actions executed (holds excluded); action utilization = executed / generated |
+
+- **Per-step records.** Every episode stores `trajectories/<suite>_<task>/episode_<k>.npz`: executed actions
+  (normalised and env space), the source chunk and index of every step, every generated chunk, request / release
+  steps, d estimate / actual and latency per chunk.

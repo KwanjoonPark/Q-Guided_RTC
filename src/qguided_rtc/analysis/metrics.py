@@ -117,8 +117,41 @@ def summarize(episodes: pd.DataFrame, tasks: pd.DataFrame, level: str, *, contro
             "sim_success_time_s_p95": _q(steps_s, 95) / control_hz if k_succ else np.nan,
             "sim_success_time_sync_s_mean": float((steps_s / control_hz + succ["inference_time_s"].to_numpy(float)).mean()) if k_succ else np.nan,
             "control_hz": control_hz, "num_flow_steps": num_steps,
+            **realtime_metrics(e, control_hz),
         })  # fmt: skip
     return pd.DataFrame(rows)
+
+
+def _mean(e: pd.DataFrame, col: str) -> float:
+    if col not in e:
+        return np.nan
+    v = pd.to_numeric(e[col], errors="coerce")
+    return float(v.mean()) if v.notna().any() else np.nan
+
+
+def realtime_metrics(e: pd.DataFrame, control_hz: float) -> dict[str, float]:
+    """Chunk-scheduler metrics (EXP003+); N/A for runs without a scheduler (e.g. EXP002). See protocol §7."""
+    if "execution_mode" not in e:
+        return {}
+    n_steps = e["n_steps"].sum()
+    guided = pd.to_numeric(e["guided_chunks"], errors="coerce").sum()
+    jump, within = _mean(e, "boundary_jump_mean"), _mean(e, "within_chunk_jump_mean")
+    return {
+        "boundary_jump_mean": jump, "boundary_jump_arm_mean": _mean(e, "boundary_jump_arm_mean"),
+        "boundary_jump_max_mean": _mean(e, "boundary_jump_max"), "within_chunk_jump_mean": within,
+        "boundary_to_within_ratio": jump / within if within and not np.isnan(within) else np.nan,
+        "overlap_error_mean": _mean(e, "overlap_error_mean"), "frozen_prefix_error_mean": _mean(e, "frozen_prefix_error_mean"),
+        "obs_to_action_latency_steps": _mean(e, "obs_to_action_latency_steps"),
+        "obs_to_action_latency_s": _mean(e, "obs_to_action_latency_steps") / control_hz,
+        "delay_actual_mean": _mean(e, "delay_actual_mean"),
+        "delay_actual_max": float(pd.to_numeric(e["delay_actual_max"], errors="coerce").max()),
+        "deadline_miss_rate": float(pd.to_numeric(e["deadline_misses"], errors="coerce").sum() / guided) if guided else np.nan,
+        "underflow_steps_per_episode": _mean(e, "underflow_steps"),
+        "hold_steps_per_episode": _mean(e, "hold_steps"),
+        "waiting_time_ratio": float(pd.to_numeric(e["hold_steps"], errors="coerce").sum() / n_steps) if n_steps else np.nan,
+        "vjp_per_episode": _mean(e, "vjp_calls"),
+        "request_schedule_ok": bool(e["request_steps_ok"].map(lambda v: v is not False and str(v) != "False").all()),
+    }  # fmt: skip
 
 
 def paired_success_steps(episodes: pd.DataFrame, methods: list[str]) -> pd.DataFrame:

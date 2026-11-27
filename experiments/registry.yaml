@@ -21,3 +21,9 @@ experiments:
     status: planned
     configs: []
     readme: experiments/EXP001_main_comparison/README.md
+  EXP003:
+    name: rtc_integration
+    description: "Phase 1: RTC on SmolVLA in simulated asynchronous LIBERO execution (A correctness, B delay sweep, C main s=25 d=10, D s=10, E measured latency)"
+    status: running
+    configs: [configs/experiment/exp003_a_correctness.yaml, configs/experiment/exp003_b_delay_sweep.yaml, configs/experiment/exp003_c_main.yaml, configs/experiment/exp003_d_short_horizon.yaml, configs/experiment/exp003_e_measured.yaml, configs/method/sync.yaml, configs/method/delayed_sync.yaml, configs/method/naive_async.yaml, configs/method/rtc.yaml, configs/method/rtc_identity.yaml]
+    readme: experiments/EXP003_rtc_integration/README.md

@@ -36,6 +36,11 @@ import torch
 MODES = ("sync", "delayed_sync", "naive_async", "rtc")
 
 
+def delay_steps(latency_ms: float, control_hz: float) -> int:
+    """Controller steps that elapse while a chunk of this latency is computed (d = ceil(latency x control_hz))."""
+    return math.ceil(latency_ms * control_hz / 1e3 - 1e-9)  # guard float noise at exact multiples
+
+
 @dataclass
 class ExecutionConfig:
     mode: str
@@ -143,7 +148,7 @@ class ChunkScheduler:
         elif cfg.delay_source == "fixed":
             d_actual = cfg.delay
         else:
-            d_actual = math.ceil(latency_ms * cfg.control_hz / 1e3 - 1e-9)  # guard float noise at exact multiples
+            d_actual = delay_steps(latency_ms, cfg.control_hz)
         if not first:
             ep["delays"].append(d_actual)
         start_index = 0 if cfg.mode in ("sync", "delayed_sync") else d_actual
