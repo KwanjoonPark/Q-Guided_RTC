@@ -88,27 +88,50 @@ def completed_task_records(cfg: dict[str, Any], method: str) -> dict[tuple[str, 
 SUITE_STEP_CAP = {"libero_spatial": 280, "libero_object": 280, "libero_goal": 300, "libero_10": 520, "libero_90": 400}
 
 
+def sweep_arms(cfg: dict[str, Any]) -> list[dict[str, Any]]:
+    """Arms of a sweep: `sweep.arms` ([{name, method, set: {dotted.key: value}}]) or one arm per `sweep.methods` entry.
+
+    An arm's name is also its output directory (`method.name`), e.g. outputs/EXP003/libero/rtc_s25_d10/seed_42/.
+    """
+    if "arms" in cfg["sweep"]:
+        return [{"name": a["name"], "method": a["method"], "set": dict(a.get("set") or {})} for a in cfg["sweep"]["arms"]]
+    return [{"name": m, "method": m, "set": {}} for m in cfg["sweep"]["methods"]]
+
+
+def arm_names(cfg: dict[str, Any]) -> list[str]:
+    return [a["name"] for a in sweep_arms(cfg)]
+
+
+def arm_overrides(arm: dict[str, Any]) -> list[str]:
+    values = {"method.name": arm["name"], **arm["set"]}
+    return [f"{k}={json.dumps(v) if isinstance(v, (list, dict)) else v}" for k, v in values.items()]
+
+
 def estimated_job_seconds(cfg: dict[str, Any], job: dict[str, Any]) -> float:
     """Upper-bound runtime estimate (every episode runs to the step cap); used only to order the queue."""
     from math import ceil
 
-    horizon = load_experiment_config(cfg["config_files"]["experiment"], groups={"method": job["method"]})["method"]["execution_horizon"]
+    arm = job["arm_spec"]
+    method = load_experiment_config(cfg["config_files"]["experiment"], arm_overrides(arm), groups={"method": arm["method"]})["method"]
+    execution = method.get("execution") or {}
+    horizon = execution.get("horizon") or method["execution_horizon"]
+    latency = 1.2 if (execution.get("mode") == "rtc" and method["rtc"].get("jacobian") == "full") else 0.5
     steps = SUITE_STEP_CAP.get(job["suite"], 500)
     n_tasks = len(job["task_ids"]) if job["task_ids"] is not None else 10
-    return n_tasks * cfg["eval"]["n_episodes"] * (2.5 + 0.036 * steps + 0.48 * ceil(steps / horizon))
+    return n_tasks * cfg["eval"]["n_episodes"] * (2.5 + 0.06 * steps + latency * ceil(steps / horizon))
 
 
 def plan_jobs(cfg: dict[str, Any], tasks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Jobs for every (method, suite) with missing tasks, longest first (LPT keeps the GPU pool's makespan short)."""
     jobs = []
-    for method in cfg["sweep"]["methods"]:
-        done = completed_task_records(cfg, method)
+    for arm in sweep_arms(cfg):
+        done = completed_task_records(cfg, arm["name"])
         for suite in cfg["eval"]["suites"]:
             all_ids = [t["task_id"] for t in tasks if t["suite"] == suite]
             wanted = all_ids if cfg["eval"]["task_ids"] is None else [i for i in all_ids if i in cfg["eval"]["task_ids"]]
             missing = [i for i in wanted if (suite, i) not in done]
             if missing:
-                job = {"job_id": f"{method}/{suite}", "method": method, "suite": suite,
+                job = {"job_id": f"{arm['name']}/{suite}", "method": arm["name"], "arm_spec": arm, "suite": suite,
                        "task_ids": None if missing == all_ids else missing}  # fmt: skip
                 job["estimated_s_upper"] = estimated_job_seconds(cfg, job)
                 jobs.append(job)
@@ -145,7 +168,7 @@ class Sweep:
         self.own_pids: set[int] = set()
         self.manifest: dict[str, Any] = {
             "experiment_id": cfg["experiment_id"], "config": str(config_path), "run_tag": cfg["run_tag"],
-            "methods": cfg["sweep"]["methods"], "suites": cfg["eval"]["suites"], "gpus": gpus,
+            "methods": arm_names(cfg), "suites": cfg["eval"]["suites"], "gpus": gpus,
             "started": dt.datetime.now().astimezone().isoformat(), "finished": None, "status": "running", "jobs": [],
         }  # fmt: skip
         (self.dir / "jobs").mkdir(parents=True, exist_ok=False)
@@ -173,7 +196,8 @@ class Sweep:
             print(f"[sweep] GPU {gpu} busy with other users' processes {pids}; waiting 60 s", flush=True)
             time.sleep(60)
         cmd = [sys.executable, "-m", "qguided_rtc.evaluation.libero_eval", "--config", str(self.config_path),
-               "--method", job["method"], "--set", f"eval.suites=[{job['suite']}]"]  # fmt: skip
+               "--method", job["arm_spec"]["method"], "--set", f"eval.suites=[{job['suite']}]",
+               *arm_overrides(job["arm_spec"])]  # fmt: skip
         if job["task_ids"] is not None:
             cmd.append(f"eval.task_ids={json.dumps(job['task_ids'])}")
         env = self._job_env(gpu)

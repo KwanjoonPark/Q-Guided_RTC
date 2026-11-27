@@ -1,0 +1,20 @@
+# Real-Time Chunking: naive_async + guided inpainting towards the unexecuted rest of the current chunk.
+# Hyperparameters = paper Table 4 / official implementation defaults (beta = 5, exponential soft mask,
+# guided region end H - s); full VJP through the denoiser (paper Eq. 2; qguided_rtc.guidance.rtc).
+name: rtc
+execution:                 # qguided_rtc.execution.chunk_scheduler (definitions in its docstring)
+  mode: rtc
+  horizon: 25              # s: actions executed per chunk (RTC paper's execution horizon; NOT RTCConfig.execution_horizon)
+  delay: 10                # d: fixed inference delay in 20 Hz controller steps
+  delay_source: fixed      # fixed | measured (d = ceil(chunk latency x control_hz), Experiment E only)
+  control_hz: 20           # LIBERO env.fps (robosuite control_timestep 0.05 s)
+  delay_buffer: 10         # measured mode: RTC guides with d_est = max of the last 10 delays (paper Alg. 1, b = 10)
+  initial_delay: null      # measured mode: first estimate (null -> delay)
+rtc:
+  enabled: true
+  jacobian: full           # full (paper / official) | identity (LeRobot v0.7.0 RTCProcessor as shipped)
+  max_guidance_weight: 5.0 # beta (paper Table 4; LeRobot default 10)
+  schedule: exp            # paper soft mask (LeRobot default linear)
+guidance:
+  type: none
+policy_overrides: {}       # n_action_steps is not used: the chunk scheduler decides what is executed

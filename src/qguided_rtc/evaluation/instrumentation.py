@@ -34,6 +34,7 @@ from __future__ import annotations
 import functools
 import time
 import zlib
+from pathlib import Path
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
@@ -69,6 +70,9 @@ class EvalRecorder:
     base_seed: int | None = None
     videos_per_task: int | None = None
     on_task_done: Callable[[str, int], None] | None = None
+    scheduler: Any = None  # qguided_rtc.execution.chunk_scheduler.ChunkScheduler: replaces select_action's queue
+    rtc_settings: dict[str, Any] | None = None  # install RTC guidance on the policy (method.rtc block)
+    trajectory_dir: Any = None  # Path: per-episode executed actions and every chunk (.npz)
     calls: list[dict[str, Any]] = field(default_factory=list)  # one row per select_action call
     episodes: list[dict[str, Any]] = field(default_factory=list)  # one row per (rollout, sub-env)
     tasks: list[dict[str, Any]] = field(default_factory=list)  # one row per evaluated task
@@ -97,11 +101,23 @@ class EvalRecorder:
         from lerobot.scripts import lerobot_eval
 
         self._patch(lerobot_eval, "make_policy", self._wrap_make_policy)
+        if self.scheduler is not None:
+            self._patch(lerobot_eval, "make_pre_post_processors", self._wrap_make_pre_post_processors)
         if self.videos_per_task is not None:
             self._patch(lerobot_eval, "eval_policy_all", self._wrap_eval_policy_all)
         self._patch(lerobot_eval, "run_one", self._wrap_run_one)
         self._patch(lerobot_eval, "rollout", self._wrap_rollout)
-        self._patch(SmolVLAPolicy, "select_action", self._wrap_select_action)
+        if self.scheduler is not None:  # timing wrapper around the scheduler instead of LeRobot's queue
+            scheduler = self.scheduler
+            original = SmolVLAPolicy.select_action
+
+            def scheduled_select_action(policy, batch, *args, **kwargs):
+                return scheduler.select_action(policy, batch)
+
+            SmolVLAPolicy.select_action = functools.wraps(original)(self._wrap_select_action(scheduled_select_action))
+            self._patches.append((SmolVLAPolicy, "select_action", original))
+        else:
+            self._patch(SmolVLAPolicy, "select_action", self._wrap_select_action)
         self._patch(SmolVLAPolicy, "_get_action_chunk", self._wrap_get_action_chunk)
         self._patch(VLAFlowMatching, "sample_actions", self._wrap_sample_actions)
 
@@ -130,9 +146,28 @@ class EvalRecorder:
                 "n_action_steps": policy.config.n_action_steps,
                 "num_steps": policy.config.num_steps,
             }
+            if self.rtc_settings is not None:
+                from qguided_rtc.guidance.rtc import install_rtc
+
+                policy.requires_grad_(False)  # eval only: autograd w.r.t. x_t needs no parameter graph
+                processor = install_rtc(policy, **self.rtc_settings)
+                if self.scheduler is not None:
+                    self.scheduler.rtc_processor = processor
             return policy
 
         return make_policy
+
+    def _wrap_make_pre_post_processors(self, original):
+        def make_pre_post_processors(*args, **kwargs):
+            pre, post = original(*args, **kwargs)
+            from lerobot.processor.normalize_processor import UnnormalizerProcessorStep
+
+            step = next(s for s in post.steps if isinstance(s, UnnormalizerProcessorStep))
+            stats = step._tensor_stats["action"]
+            self.scheduler.set_action_stats(stats["mean"], stats["std"])
+            return pre, post
+
+        return make_pre_post_processors
 
     def _wrap_eval_policy_all(self, original):
         def eval_policy_all(*args, **kwargs):
@@ -187,6 +222,10 @@ class EvalRecorder:
             max_steps = env.call("_max_episode_steps")[0]
             if kwargs.get("max_episode_steps") is not None:
                 max_steps = min(max_steps, kwargs["max_episode_steps"])
+            if self.scheduler is not None:
+                if n_envs != 1:
+                    raise ValueError("chunk scheduling needs eval.batch_size=1")
+                self.scheduler.start_episode()
             start = _now_ms()
             out = original(*args, **kwargs)
             wall_s = (_now_ms() - start) / 1e3
@@ -195,6 +234,12 @@ class EvalRecorder:
             for env_index in range(n_envs):
                 n_steps = int(done_index[env_index]) + 1
                 actions = out["action"][env_index, :n_steps].float()
+                schedule = {}
+                if self.scheduler is not None:
+                    path = None
+                    if self.trajectory_dir is not None:
+                        path = Path(self.trajectory_dir) / f"{self._ctx['suite']}_{self._ctx['task_id']}" / f"episode_{rollout_index}.npz"
+                    schedule = self.scheduler.end_episode(n_steps, actions.numpy(), path)
                 self.episodes.append(
                     {
                         "suite": self._ctx.get("suite"),
@@ -214,6 +259,7 @@ class EvalRecorder:
                         # Batch-level fingerprints (exact per episode when batch_size == 1).
                         "init_obs_fingerprint": self._ctx.get("init_obs_fp"),
                         "first_chunk_fingerprint": self._ctx.get("first_chunk_fp"),
+                        **schedule,
                     }
                 )
             self._ctx["rollout_index"] = rollout_index + 1

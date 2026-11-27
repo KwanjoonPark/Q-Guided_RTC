@@ -26,7 +26,7 @@ from qguided_rtc.analysis.plotting import GRID, INK, INK_2, METHOD_COLORS, SEQ_B
 from qguided_rtc.analysis.plotting import errbar as _errbar
 from qguided_rtc.analysis.plotting import save as _save
 from qguided_rtc.analysis.plotting import style as _style
-from qguided_rtc.evaluation.sweep import completed_task_records, list_suite_tasks, method_runs
+from qguided_rtc.evaluation.sweep import arm_names, completed_task_records, list_suite_tasks, method_runs
 from qguided_rtc.utils.config import load_experiment_config
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -38,7 +38,7 @@ IMAGE_SUM_TOL = 1.0  # max |delta| of a [0, 1]-scaled image's pixel sum still co
 def load_sweep(cfg: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame, dict[str, Any]]:
     """Episode table, per-task table (incl. chunk latencies) and source bookkeeping for every method."""
     episodes, tasks, sources = [], [], {"used": [], "duplicates": [], "runs": {}}
-    for method in cfg["sweep"]["methods"]:
+    for method in arm_names(cfg):
         for run_dir in method_runs(cfg, method):
             meta_path = run_dir / "metadata.json"
             meta = json.loads(meta_path.read_text()) if meta_path.exists() else {}
@@ -120,7 +120,7 @@ def _pct(x: float | None, digits: int = 1) -> str:
 
 # ---------------------------------------------------------------------------------------------- integrity
 def check_integrity(cfg, ep: pd.DataFrame, sources: dict, expected_tasks: list[dict]) -> dict[str, Any]:
-    methods, n_eps = cfg["sweep"]["methods"], cfg["eval"]["n_episodes"]
+    methods, n_eps = arm_names(cfg), cfg["eval"]["n_episodes"]
     expected_ids = {f"{t['suite']}/{t['task_id']}/{k}" for t in expected_tasks for k in range(n_eps)}
     checks: dict[str, Any] = {"expected_episodes_per_method": len(expected_ids), "per_method": {}}
     ok = True
@@ -503,7 +503,7 @@ def main(argv: list[str] | None = None) -> None:
     args = cli.parse_args(argv)
     cfg = load_experiment_config(args.config)
     exp = cfg["experiment_id"]
-    methods = cfg["sweep"]["methods"]
+    methods = arm_names(cfg)
     expected_tasks = list_suite_tasks(cfg["eval"]["suites"])
     task_info = {(t["suite"], t["task_id"]): t["instruction"] for t in expected_tasks}
     ep, tk, sources = load_sweep(cfg)

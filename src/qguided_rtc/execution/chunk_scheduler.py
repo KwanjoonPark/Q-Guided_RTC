@@ -1,0 +1,254 @@
+"""Chunk execution with a simulated inference delay, as a drop-in for `SmolVLAPolicy.select_action`.
+
+The simulator stays synchronous (LeRobot's official rollout loop, unchanged); there is no sleeping. A chunk requested
+with the observation of env step t is computed at once but only *released* to the controller at step t + d, and the
+controller keeps executing whatever it would execute on a real robot in between. Steps are 20 Hz controller steps.
+
+Modes (s = execution horizon, d = delay, H = chunk size; the first chunk of an episode is ready at t = 0 for every
+mode, like the paper's A_init):
+  sync          request when s actions of the current chunk were executed, use the new chunk at once from index 0
+                (d must be 0) — identical to LeRobot select_action with n_action_steps = s (EXP002).
+  delayed_sync  request after s actions, the robot *holds* (zero end-effector delta, last gripper command) for d steps,
+                then executes the new chunk from index 0. Holds are env steps and count against the same step cap
+                (the time budget); a hold is the cost of synchronous inference.
+  naive_async   request at index s of the current chunk (RTC paper Algorithm 1 with s_min = s); for d steps the
+                controller keeps executing the current chunk (indices s .. s+d-1); the new chunk is released at
+                t_request + d and executed from its index d (time-aligned); no guidance. Needs d <= s and d <= H - s.
+  rtc           as naive_async, and the new chunk is sampled with RTC guidance towards the unexecuted rest of the
+                current chunk A_cur[s:] (prefix, length H - s; LeRobot RTCConfig.execution_horizon = H - s is the end
+                of the guided region, i.e. the paper's H - s, NOT the paper's execution horizon s).
+Delay source:
+  fixed         d is a constant number of steps (structurally no deadline miss / underflow).
+  measured      d = ceil(measured chunk latency x control_hz) for every chunk; RTC guides with the estimate
+                max(last b delays) (paper Algorithm 1); a deadline miss is d_actual > d_estimate; if the current chunk
+                runs out before the new one is released the controller holds (buffer underflow).
+"""
+
+import math
+import time
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import torch
+
+MODES = ("sync", "delayed_sync", "naive_async", "rtc")
+
+
+@dataclass
+class ExecutionConfig:
+    mode: str
+    horizon: int  # s
+    delay: int = 0  # fixed d (controller steps)
+    delay_source: str = "fixed"  # fixed | measured
+    control_hz: float = 20.0
+    delay_buffer: int = 10  # b in RTC Algorithm 1
+    initial_delay: int | None = None  # measured mode: initial delay estimate (default: `delay`)
+
+    def validate(self, chunk_size: int) -> None:
+        if self.mode not in MODES:
+            raise ValueError(f"execution.mode must be one of {MODES}, got {self.mode!r}")
+        if self.delay_source not in ("fixed", "measured"):
+            raise ValueError(f"execution.delay_source must be fixed or measured, got {self.delay_source!r}")
+        if not 1 <= self.horizon <= chunk_size:
+            raise ValueError(f"execution horizon s={self.horizon} must be in [1, H={chunk_size}]")
+        if self.mode == "sync" and (self.delay != 0 or self.delay_source != "fixed"):
+            raise ValueError("sync mode has no inference delay (use delayed_sync)")
+        if self.mode in ("naive_async", "rtc") and self.delay_source == "fixed":
+            if not 0 <= self.delay <= self.horizon:
+                raise ValueError(f"asynchronous execution needs d <= s (got d={self.delay}, s={self.horizon})")
+            if self.horizon + self.delay > chunk_size:
+                raise ValueError(f"asynchronous execution needs d <= H - s (got d={self.delay}, H-s={chunk_size - self.horizon})")
+
+
+def expected_request_steps(cfg: ExecutionConfig, n_steps: int) -> list[int] | None:
+    """Analytic chunk-request schedule for fixed delays (None for measured delays)."""
+    if cfg.delay_source != "fixed":
+        return None
+    if cfg.mode == "delayed_sync":
+        steps, t = [0], cfg.horizon
+        while t < n_steps:
+            steps.append(t)
+            t += cfg.horizon + cfg.delay
+        return steps
+    return list(range(0, n_steps, cfg.horizon))
+
+
+class ChunkScheduler:
+    def __init__(self, cfg: ExecutionConfig, chunk_size: int):
+        cfg.validate(chunk_size)
+        self.cfg, self.H = cfg, chunk_size
+        self.rtc_processor = None  # set when RTC is installed on the policy
+        self.action_mean = self.action_std = None  # set from the policy postprocessor (for hold actions)
+        self.episode: dict[str, Any] | None = None
+
+    # ------------------------------------------------------------------ setup
+    def set_action_stats(self, mean: torch.Tensor, std: torch.Tensor) -> None:
+        self.action_mean, self.action_std = mean.detach().float().cpu(), std.detach().float().cpu()
+
+    def _hold(self) -> np.ndarray:
+        """Normalized action whose unnormalized value is a zero end-effector delta with the last gripper command."""
+        env = np.zeros(7, dtype=np.float32)
+        env[6] = self.episode["last_gripper_env"]
+        return ((torch.from_numpy(env) - self.action_mean) / self.action_std).numpy()
+
+    # ------------------------------------------------------------------ episode lifecycle
+    def start_episode(self) -> None:
+        if self.action_mean is None:
+            raise RuntimeError("action statistics not set (needed for hold actions)")
+        self.episode = {"t": 0, "chunks": [], "current": None, "cur_index": 0, "pending": None,
+                        "executed": [], "source": [], "index": [], "last_gripper_env": -1.0,  # LIBERO no-op: open
+                        "delays": [], "underflow_steps": 0,
+                        "proc0": (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0)}  # fmt: skip
+
+    def _generate(self, policy, batch, prefix: np.ndarray | None, d_est: int) -> tuple[np.ndarray, float]:
+        device = next(policy.parameters()).device
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        start = time.perf_counter()
+        if self.cfg.mode == "rtc":
+            # Guided sampling needs autograd: leave the rollout's inference_mode (LeRobot's own RTC path does the same,
+            # inference/prediction.py:chunk_inference_context); RTCProcessor enables grad locally.
+            with torch.inference_mode(False), torch.no_grad():
+                kwargs = {}
+                if prefix is not None:
+                    kwargs = {"inference_delay": d_est, "execution_horizon": len(prefix),
+                              "prev_chunk_left_over": torch.from_numpy(prefix).to(device)[None]}  # fmt: skip
+                actions = policy.predict_action_chunk(batch, **kwargs)
+        else:
+            actions = policy.predict_action_chunk(batch)
+        if torch.cuda.is_available():
+            torch.cuda.synchronize()
+        latency_ms = (time.perf_counter() - start) * 1e3
+        if actions.shape[0] != 1:
+            raise ValueError("ChunkScheduler supports batch_size=1 only")
+        return actions[0].detach().float().cpu().numpy(), latency_ms
+
+    def _request(self, policy, batch) -> None:
+        ep, cfg = self.episode, self.cfg
+        cur = ep["chunks"][ep["current"]] if ep["current"] is not None else None
+        prefix = cur["actions"][ep["cur_index"]:].copy() if (cur is not None and cfg.mode == "rtc") else None
+        if cfg.delay_source == "fixed":
+            d_est = cfg.delay
+        else:
+            init = cfg.delay if cfg.initial_delay is None else cfg.initial_delay
+            d_est = max(ep["delays"][-cfg.delay_buffer:] or [init])
+        if prefix is not None:
+            d_est = min(d_est, len(prefix))
+        actions, latency_ms = self._generate(policy, batch, prefix, d_est)
+        first = cur is None
+        if cfg.mode == "sync" or first:
+            d_actual = 0
+        elif cfg.delay_source == "fixed":
+            d_actual = cfg.delay
+        else:
+            d_actual = math.ceil(latency_ms * cfg.control_hz / 1e3 - 1e-9)  # guard float noise at exact multiples
+        if not first:
+            ep["delays"].append(d_actual)
+        start_index = 0 if cfg.mode in ("sync", "delayed_sync") else d_actual
+        chunk = {"id": len(ep["chunks"]), "actions": actions, "request_step": ep["t"], "release_step": ep["t"] + d_actual,
+                 "request_index": None if first else ep["cur_index"], "start_index": start_index if not first else 0,
+                 "d_est": None if first else d_est, "d_actual": d_actual, "latency_ms": latency_ms,
+                 "guided": prefix is not None}  # fmt: skip
+        ep["chunks"].append(chunk)
+        if d_actual == 0:
+            ep["current"], ep["cur_index"] = chunk["id"], chunk["start_index"]
+        else:
+            ep["pending"] = chunk["id"]
+
+    def select_action(self, policy, batch) -> torch.Tensor:
+        ep, cfg = self.episode, self.cfg
+        t = ep["t"]
+        if ep["pending"] is not None and t >= ep["chunks"][ep["pending"]]["release_step"]:
+            new = ep["chunks"][ep["pending"]]
+            ep["current"], ep["cur_index"], ep["pending"] = new["id"], new["start_index"], None
+        if ep["pending"] is None and (ep["current"] is None or ep["cur_index"] >= cfg.horizon):
+            self._request(policy, batch)
+        hold = False
+        if ep["pending"] is not None and cfg.mode == "delayed_sync":
+            action, source, index, hold = self._hold(), -1, -1, True
+        else:
+            cur = ep["chunks"][ep["current"]]
+            if ep["cur_index"] < self.H:
+                action, source, index = cur["actions"][ep["cur_index"]], cur["id"], ep["cur_index"]
+                ep["cur_index"] += 1
+            else:  # buffer underflow: the current chunk is exhausted before the next one arrived
+                action, source, index, hold = self._hold(), -1, -1, True
+                ep["underflow_steps"] += 1
+        if not hold and self.action_std is not None:
+            ep["last_gripper_env"] = float(action[6] * self.action_std[6] + self.action_mean[6])
+        ep["executed"].append(np.asarray(action, dtype=np.float32))
+        ep["source"].append(source)
+        ep["index"].append(index)
+        ep["t"] = t + 1
+        device = next(policy.parameters()).device
+        return torch.from_numpy(np.asarray(action, dtype=np.float32)).to(device)[None]
+
+    # ------------------------------------------------------------------ records and metrics
+    def end_episode(self, n_steps: int, env_actions: np.ndarray | None, save_path: Path | None) -> dict[str, Any]:
+        ep, cfg, H = self.episode, self.cfg, self.H
+        executed = np.stack(ep["executed"][:n_steps]) if ep["executed"] else np.zeros((0, 7), np.float32)
+        source = np.asarray(ep["source"][:n_steps])
+        index = np.asarray(ep["index"][:n_steps])
+        chunks = ep["chunks"]
+        boundary7, boundary6, overlap, frozen = [], [], [], []
+        for k in range(1, len(chunks)):
+            c, p = chunks[k], chunks[k - 1]
+            r = c["request_index"]
+            if r is not None:
+                end = H - r
+                diff = np.linalg.norm(c["actions"][:end] - p["actions"][r:r + end], axis=1) if end > 0 else np.array([])
+                s0 = min(c["start_index"], end)
+                if s0 > 0:
+                    frozen.append(float(diff[:s0].mean()))
+                if end > s0:
+                    overlap.append(float(diff[s0:end].mean()))
+            pos = np.flatnonzero(source == c["id"])
+            if pos.size:
+                prev = np.flatnonzero((source != c["id"]) & (source >= 0) & (np.arange(len(source)) < pos[0]))
+                if prev.size:
+                    jump = executed[pos[0]] - executed[prev[-1]]
+                    boundary7.append(float(np.linalg.norm(jump)))
+                    boundary6.append(float(np.linalg.norm(jump[:6])))
+        same = (source[1:] == source[:-1]) & (source[1:] >= 0)
+        within = np.linalg.norm(np.diff(executed, axis=0), axis=1)[same] if len(executed) > 1 else np.array([])
+        later = chunks[1:]
+        expected = expected_request_steps(cfg, n_steps)
+        holds = int((source < 0).sum())
+        proc_now = (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0)
+        guided = [c for c in later if c["guided"]]
+        summary = {
+            "execution_mode": cfg.mode, "delay_source": cfg.delay_source, "fixed_delay": cfg.delay if cfg.delay_source == "fixed" else None,
+            "n_chunks": len(chunks), "hold_steps": holds, "underflow_steps": int(ep["underflow_steps"]),
+            "waiting_time_ratio": holds / n_steps if n_steps else np.nan,
+            "executed_chunk_actions": int((source >= 0).sum()),
+            "boundary_jump_mean": float(np.mean(boundary7)) if boundary7 else np.nan,
+            "boundary_jump_max": float(np.max(boundary7)) if boundary7 else np.nan,
+            "boundary_jump_arm_mean": float(np.mean(boundary6)) if boundary6 else np.nan,
+            "within_chunk_jump_mean": float(within.mean()) if within.size else np.nan,
+            "overlap_error_mean": float(np.mean(overlap)) if overlap else np.nan,
+            "frozen_prefix_error_mean": float(np.mean(frozen)) if frozen else np.nan,
+            "obs_to_action_latency_steps": float(np.mean([c["release_step"] - c["request_step"] for c in later])) if later else np.nan,
+            "delay_actual_mean": float(np.mean([c["d_actual"] for c in later])) if later else np.nan,
+            "delay_actual_max": int(max(c["d_actual"] for c in later)) if later else None,
+            "deadline_misses": int(sum(c["d_actual"] > c["d_est"] for c in guided)) if cfg.delay_source == "measured" else 0,
+            "guided_chunks": len(guided),
+            "denoiser_calls_rtc": proc_now[0] - ep["proc0"][0], "vjp_calls": proc_now[1] - ep["proc0"][1],
+            "request_steps_ok": None if expected is None else [c["request_step"] for c in chunks] == expected,
+        }  # fmt: skip
+        if save_path is not None:
+            save_path.parent.mkdir(parents=True, exist_ok=True)
+            pad = lambda key: np.array([np.nan if c[key] is None else c[key] for c in chunks], dtype=float)  # noqa: E731
+            np.savez_compressed(
+                save_path, executed_actions_norm=executed, executed_source_chunk=source, executed_chunk_index=index,
+                executed_actions_env=np.zeros((0, 7)) if env_actions is None else env_actions,
+                chunks_norm=np.stack([c["actions"] for c in chunks]) if chunks else np.zeros((0, H, 7)),
+                chunk_request_step=pad("request_step"), chunk_release_step=pad("release_step"),
+                chunk_request_index=pad("request_index"), chunk_start_index=pad("start_index"),
+                chunk_d_est=pad("d_est"), chunk_d_actual=pad("d_actual"), chunk_latency_ms=pad("latency_ms"),
+                chunk_guided=np.array([c["guided"] for c in chunks]),
+                action_mean=self.action_mean.numpy(), action_std=self.action_std.numpy(),
+                config=np.array([cfg.mode, cfg.horizon, cfg.delay, cfg.delay_source, cfg.control_hz], dtype=object),
+            )  # fmt: skip
+        return summary

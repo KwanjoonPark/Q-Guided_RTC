@@ -1,0 +1,16 @@
+# Asynchronous execution without inpainting: the next chunk is computed while the current one keeps executing
+# and is switched in d steps later at its index d (RTC paper Algorithm 1 without guidance).
+name: naive_async
+execution:                 # qguided_rtc.execution.chunk_scheduler (definitions in its docstring)
+  mode: naive_async
+  horizon: 25              # s: actions executed per chunk (RTC paper's execution horizon; NOT RTCConfig.execution_horizon)
+  delay: 10                # d: fixed inference delay in 20 Hz controller steps
+  delay_source: fixed      # fixed | measured (d = ceil(chunk latency x control_hz), Experiment E only)
+  control_hz: 20           # LIBERO env.fps (robosuite control_timestep 0.05 s)
+  delay_buffer: 10         # measured mode: RTC guides with d_est = max of the last 10 delays (paper Alg. 1, b = 10)
+  initial_delay: null      # measured mode: first estimate (null -> delay)
+rtc:
+  enabled: false
+guidance:
+  type: none
+policy_overrides: {}       # n_action_steps is not used: the chunk scheduler decides what is executed

@@ -1,0 +1,41 @@
+# EXP003 (Experiment B: delay sweep d = 0..20, s = 25, task 0 of each suite). EXP001 = planned main_comparison, EXP002 = horizon sweep -> RTC integration is EXP003.
+# Same checkpoint, env, initial states, reset order, per-episode seeds and termination as EXP002; the chunk
+# scheduler replaces LeRobot's action queue (qguided_rtc.execution.chunk_scheduler). Arms = method file + overrides;
+# an arm's name is its output directory. Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 1,2,3
+experiment_id: EXP003
+run_tag: B
+defaults: {policy: smolvla, benchmark: libero, method: rtc}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 1
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: naive_s25_d0, method: naive_async, set: {method.execution.delay: 0}}
+    - {name: rtc_s25_d0, method: rtc, set: {method.execution.delay: 0}}
+    - {name: rtcid_s25_d0, method: rtc_identity, set: {method.execution.delay: 0}}
+    - {name: naive_s25_d5, method: naive_async, set: {method.execution.delay: 5}}
+    - {name: rtc_s25_d5, method: rtc, set: {method.execution.delay: 5}}
+    - {name: rtcid_s25_d5, method: rtc_identity, set: {method.execution.delay: 5}}
+    - {name: naive_s25_d10, method: naive_async, set: {method.execution.delay: 10}}
+    - {name: rtc_s25_d10, method: rtc, set: {method.execution.delay: 10}}
+    - {name: rtcid_s25_d10, method: rtc_identity, set: {method.execution.delay: 10}}
+    - {name: naive_s25_d15, method: naive_async, set: {method.execution.delay: 15}}
+    - {name: rtc_s25_d15, method: rtc, set: {method.execution.delay: 15}}
+    - {name: rtcid_s25_d15, method: rtc_identity, set: {method.execution.delay: 15}}
+    - {name: naive_s25_d20, method: naive_async, set: {method.execution.delay: 20}}
+    - {name: rtc_s25_d20, method: rtc, set: {method.execution.delay: 20}}
+    - {name: rtcid_s25_d20, method: rtc_identity, set: {method.execution.delay: 20}}

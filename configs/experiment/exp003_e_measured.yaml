@@ -1,0 +1,29 @@
+# EXP003 (Experiment E: measured-latency delays (V100), s = 25, task 0 of each suite; NOT mixed with fixed-delay results). EXP001 = planned main_comparison, EXP002 = horizon sweep -> RTC integration is EXP003.
+# Same checkpoint, env, initial states, reset order, per-episode seeds and termination as EXP002; the chunk
+# scheduler replaces LeRobot's action queue (qguided_rtc.execution.chunk_scheduler). Arms = method file + overrides;
+# an arm's name is its output directory. Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 1,2,3
+experiment_id: EXP003
+run_tag: E
+defaults: {policy: smolvla, benchmark: libero, method: rtc}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 1
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: naive_s25_measured, method: naive_async, set: {method.execution.delay_source: measured, method.execution.delay: 0, method.execution.initial_delay: 10}}
+    - {name: rtc_s25_measured, method: rtc, set: {method.execution.delay_source: measured, method.execution.delay: 0, method.execution.initial_delay: 10}}
+    - {name: rtcid_s25_measured, method: rtc_identity, set: {method.execution.delay_source: measured, method.execution.delay: 0, method.execution.initial_delay: 10}}

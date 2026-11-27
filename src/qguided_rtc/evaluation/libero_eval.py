@@ -190,7 +190,8 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
     successes = official["successes"]
     videos = official.get("video_paths") or []
     description = next((t["task_description"] for t in recorder.tasks if (t["suite"], t["task_id"]) == key), None)
-    horizon = recorder.policy_config["n_action_steps"]
+    execution = cfg["method"].get("execution")
+    horizon = execution["horizon"] if execution else recorder.policy_config["n_action_steps"]
     chunk_size = recorder.policy_config["chunk_size"]
     rendered_limit = videos_per_task(cfg)
     calls_by_rollout: dict[int, list[dict]] = {}
@@ -205,6 +206,11 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
         chunk_calls = calls_by_rollout.get(ep["rollout_index"], [])
         success = bool(successes[index])
         generated = len(chunk_calls) * chunk_size
+        executed = ep.get("executed_chunk_actions", ep["n_steps"])  # scheduler: hold steps are not policy actions
+        if "request_steps_ok" in ep:  # chunk scheduler: analytic request schedule (None for measured delays)
+            replan_ok = ep["request_steps_ok"]
+        else:
+            replan_ok = [c["step"] for c in chunk_calls] == list(range(0, ep["n_steps"], horizon))
         rows.append(
             {
                 "experiment_id": cfg["experiment_id"],
@@ -226,12 +232,12 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
                 "max_steps": ep["max_steps"],
                 "n_policy_calls": len(chunk_calls),
                 "generated_actions": generated,
-                "executed_actions": ep["n_steps"],
-                "unused_actions": generated - ep["n_steps"],
-                "action_utilization": ep["n_steps"] / generated if generated else None,
+                "executed_actions": executed,
+                "unused_actions": generated - executed,
+                "action_utilization": executed / generated if generated else None,
                 "inference_time_s": sum(c["chunk_ms"] for c in chunk_calls) / 1e3,
                 "includes_warmup_chunk": any(c["is_warmup"] for c in chunk_calls),
-                "replan_steps_ok": [c["step"] for c in chunk_calls] == list(range(0, ep["n_steps"], horizon)),
+                "replan_steps_ok": replan_ok,
                 "episode_wall_s": ep["rollout_wall_s"],
                 "rendered": index < rendered_limit,
                 "action_min": ep["action_min"],
@@ -240,9 +246,19 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
                 "init_obs_fingerprint": ep["init_obs_fingerprint"],
                 "first_chunk_fingerprint": ep["first_chunk_fingerprint"],
                 **_video_columns(run_dir, cfg, videos[index] if index < len(videos) else None),
+                **{k: ep[k] for k in SCHEDULER_FIELDS if k in ep},
+                "trajectory_path": f"trajectories/{suite}_{task_id}/episode_{ep['rollout_index']}.npz" if execution else "",
             }
         )
     return rows
+
+
+SCHEDULER_FIELDS = (
+    "execution_mode", "delay_source", "fixed_delay", "n_chunks", "hold_steps", "underflow_steps", "waiting_time_ratio",
+    "boundary_jump_mean", "boundary_jump_max", "boundary_jump_arm_mean", "within_chunk_jump_mean", "overlap_error_mean",
+    "frozen_prefix_error_mean", "obs_to_action_latency_steps", "delay_actual_mean", "delay_actual_max",
+    "deadline_misses", "guided_chunks", "denoiser_calls_rtc", "vjp_calls", "request_steps_ok",
+)  # fmt: skip
 
 
 def _video_columns(run_dir: Path, cfg: dict[str, Any], lerobot_path: str | None) -> dict[str, str]:
@@ -301,7 +317,7 @@ def _horizon_block(rows: list[dict[str, Any]]) -> dict[str, Any]:
         "unused_actions": generated - executed,
         "action_utilization": executed / generated if generated else None,
         "policy_calls_per_100_env_steps": 100 * calls / executed if executed else None,
-        "replan_steps_ok_all": all(r["replan_steps_ok"] for r in rows),
+        "replan_steps_ok_all": all(r["replan_steps_ok"] is not False for r in rows),
         "termination_reasons": {k: sum(r["termination_reason"] == k for r in rows)
                                 for k in sorted({r["termination_reason"] for r in rows})},  # fmt: skip
     }
@@ -358,7 +374,8 @@ def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg, cfg: dict[
             "nonfinite_chunks": recorder.nonfinite_chunks,
             "warmup_chunks_excluded": recorder.warmup_chunks,
         },
-        "evaluation": {"rng_mode": recorder.rng_mode, "videos_per_task": videos_per_task(cfg)},
+        "evaluation": {"rng_mode": recorder.rng_mode, "videos_per_task": videos_per_task(cfg),
+                       "execution": cfg["method"].get("execution"), "rtc": recorder.rtc_settings},
         "model_load": recorder.model_load,
         "consistency": {
             "success_matches_rollout_check": all(r["success"] == r["success_check"] for r in rows),
@@ -436,8 +453,11 @@ def main(argv: list[str] | None = None) -> Path:
     args = cli.parse_args(argv)
 
     cfg = load_experiment_config(args.config, args.set, groups={"method": args.method} if args.method else None)
-    if cfg["method"]["rtc"]["enabled"] or cfg["method"]["guidance"]["type"] != "none":
-        raise NotImplementedError("Phase 0 runner evaluates the base policy only (no RTC / guidance).")
+    if cfg["method"]["guidance"]["type"] != "none":
+        raise NotImplementedError("critic guidance (QGF / AGF) is not implemented yet")
+    execution = cfg["method"].get("execution")
+    if cfg["method"]["rtc"]["enabled"] and (not execution or execution["mode"] != "rtc"):
+        raise ValueError("method.rtc.enabled needs method.execution.mode == 'rtc'")
     run_id, run_dir = make_run_dir(cfg)
     start = dt.datetime.now().astimezone().isoformat()
     metadata = collect_metadata(cfg, run_id, start)
@@ -450,6 +470,18 @@ def main(argv: list[str] | None = None) -> Path:
         videos_per_task=videos_per_task(cfg),
     )
     recorder.on_task_done = make_task_logger(run_dir, recorder, cfg)
+    if execution:
+        from qguided_rtc.execution.chunk_scheduler import ChunkScheduler, ExecutionConfig
+
+        exec_cfg = ExecutionConfig(**{k: v for k, v in execution.items()})
+        recorder.scheduler = ChunkScheduler(exec_cfg, chunk_size=cfg["policy"]["expected"]["chunk_size"])
+        recorder.trajectory_dir = run_dir / "trajectories"
+        if execution["mode"] == "rtc":
+            rtc = cfg["method"]["rtc"]
+            recorder.rtc_settings = {
+                "enabled": bool(rtc["enabled"]), "jacobian": rtc["jacobian"], "max_guidance_weight": float(rtc["max_guidance_weight"]),
+                "schedule": rtc["schedule"], "execution_horizon": cfg["policy"]["expected"]["chunk_size"] - execution["horizon"],
+            }  # fmt: skip
     try:
         with tee_std_streams(run_dir):
             print(f"[qguided_rtc] run_dir={run_dir}", flush=True)
