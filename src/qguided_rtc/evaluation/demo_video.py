@@ -130,6 +130,25 @@ def _outcome_overlay(frame: Image.Image, success: bool, detail: str) -> Image.Im
     return Image.alpha_composite(out, layer).convert("RGB")
 
 
+RTC_VARIANT = {"full": "RTC on (full VJP)", "identity": "RTC on (LeRobot, no Jacobian)"}
+
+
+def _method_lines(method: dict, checked: dict) -> dict[str, str]:
+    """Method and horizon lines; with a chunk scheduler (EXP003+) s / d come from method.execution, not n_action_steps."""
+    execution = method.get("execution")
+    rtc = method["rtc"]
+    rtc_text = RTC_VARIANT.get(rtc.get("jacobian"), "RTC on") if rtc["enabled"] else "RTC off"
+    if not execution:
+        return {"method_line": f"method: {method['name']} · {rtc_text} · guidance {method['guidance']['type']}",
+                "chunk_line": f"chunk {checked.get('chunk_size', '?')} · execute {checked.get('n_action_steps', '?')} · "
+                              f"{checked.get('num_steps', '?')} flow steps"}  # fmt: skip
+    delay = ("delay measured" if execution["delay_source"] == "measured" else f"delay {execution['delay']}") \
+        if execution["mode"] != "sync" else "no delay"  # fmt: skip
+    return {"method_line": f"{method['name']} · {execution['mode']} · {rtc_text} · guidance {method['guidance']['type']}",
+            "chunk_line": f"chunk {checked.get('chunk_size', '?')} · execute {execution['horizon']} · {delay} · "
+                          f"{checked.get('num_steps', '?')} flow steps"}  # fmt: skip
+
+
 def _run_context(run_dir: Path) -> dict:
     resolved = yaml.safe_load((run_dir / "config_resolved.yaml").read_text())
     metadata = json.loads((run_dir / "metadata.json").read_text())
@@ -144,14 +163,7 @@ def _run_context(run_dir: Path) -> dict:
         "summary": summary,
         "policy_line": f"SmolVLA · {summary['model_load']['n_parameters'] / 1e6:.0f}M params",
         "ckpt_line": f"{exp['policy']['checkpoint']['repo_id']} @ {exp['policy']['checkpoint']['revision'][:7]}",
-        "method_line": (
-            f"method: {method['name']} · RTC {'on' if method['rtc']['enabled'] else 'off'} · "
-            f"guidance {method['guidance']['type']}"
-        ),
-        "chunk_line": (
-            f"chunk {checked.get('chunk_size', '?')} · execute {checked.get('n_action_steps', '?')} · "
-            f"{checked.get('num_steps', '?')} flow steps"
-        ),
+        **_method_lines(method, checked),
         "gpu_short": gpu.replace("Tesla ", "").split("-")[0],
     }
 
