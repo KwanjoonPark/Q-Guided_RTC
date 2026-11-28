@@ -101,3 +101,44 @@ def test_invalid_horizon_delay_combinations_are_rejected():
         cs.ExecutionConfig(mode="naive_async", horizon=40, delay=15).validate(H)  # d > H - s
     with pytest.raises(ValueError):
         cs.ExecutionConfig(mode="sync", horizon=25, delay=5).validate(H)
+
+
+class FakeGuidance:
+    weight, nonfinite_grads, h = 1.0, 0, 25
+
+    def __init__(self):
+        self.modes = []
+
+    def begin_chunk(self, batch):
+        self.modes.append(torch.is_inference_mode_enabled())
+
+    def end_chunk(self):
+        return {"guided_steps": 10, "critic_ms": 1.0, "q_grad_norm": 1.0, "base_velocity_norm": 2.0,
+                "guidance_norm": 2.0, "q_tweedie_first": 0.1, "q_tweedie_last": 0.3, "committed_grad_fraction": 0.0}
+
+    def score(self, batch, actions, starts=(0,)):
+        return {f"q{s}": float(actions[s, 0]) for s in starts} | {f"q{s}_std": 0.0 for s in starts}
+
+
+def test_first_chunk_noise_seed_recording_and_guidance_context(tmp_path):
+    cfg = cs.ExecutionConfig(mode="sync", horizon=25, first_chunk_noise_seed=7)
+    sched = cs.ChunkScheduler(cfg, chunk_size=H)
+    sched.set_action_stats(torch.zeros(7), torch.ones(7))
+    sched.record_observations = True
+    sched.guidance = sched.scorer = FakeGuidance()
+    policy = FakePolicy()
+    policy.config = type("C", (), {"max_action_dim": 32})()
+    sched.start_episode()
+    with torch.inference_mode():  # like LeRobot's rollout: guidance must leave inference mode
+        for t in range(60):
+            batch = {"t": t, "observation.images.camera1": torch.full((1, 3, 4, 4), 0.5),
+                     "observation.images.camera2": torch.zeros(1, 3, 4, 4), "observation.state": torch.ones(1, 8)}
+            sched.select_action(policy, batch)
+    summary = sched.end_episode(60, None, tmp_path / "ep.npz")
+    assert "noise" in policy.calls[0] and all("noise" not in c for c in policy.calls[1:])
+    assert sched.guidance.modes == [False, False, False]
+    z = np.load(tmp_path / "ep.npz")
+    assert z["obs_images"].shape == (3, 2, 4, 4, 3) and z["obs_images"].dtype == np.uint8
+    assert int(z["obs_images"][0, 0, 0, 0, 0]) == 128 and float(z["obs_state"][0, 0]) == 1.0
+    assert summary["critic_calls"] == 30 and summary["q_first_chunk"] == 0.0 and summary["q_tweedie_gain_mean"] > 0
+    assert z["chunk_q"].tolist() == [0.0, 25.0, 50.0]

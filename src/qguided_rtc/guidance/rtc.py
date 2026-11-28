@@ -11,7 +11,8 @@ padding of the previous chunk, debug tracking) and only selects how the correcti
   jacobian="full"      paper / official: correction = (∂x̂₁/∂x_t)ᵀ err  (one backward pass through the expert per step)
   jacobian="identity"  LeRobot as shipped: correction = err
 Flow-time convention: LeRobot uses NOISE_AT_ONE (time 1 → 0); the paper's τ = 1 − time (handled by the parent formula).
-Later guidance terms (QGF / AGF) are added in `extra_guidance` at this same point of the Euler loop.
+Critic guidance (QGF, `guidance/qgf.py`; later AGF) is added through `extra_guidance` at this same point of the
+Euler loop, also when no RTC prefix is given.
 """
 
 from collections.abc import Callable
@@ -30,11 +31,21 @@ class GuidedRTCProcessor(RTCProcessor):
         self.jacobian = jacobian
         self.denoiser_calls = 0  # velocity evaluations made through this processor
         self.vjp_calls = 0  # backward passes through the denoiser (0 for the identity variant)
-        self.extra_guidance: Callable[..., Tensor] | None = None  # hook for QGF / AGF (unused in Phase 1)
+        # Additive velocity term (QGF / AGF): extra_guidance(x_t=, v_t=, time=) with v_t the *base* velocity; it is
+        # applied with and without an RTC prefix (first chunk, or RTC not used: sync / naive async + guidance).
+        self.extra_guidance: Callable[..., Tensor] | None = None
 
     def denoise_step(self, x_t, prev_chunk_left_over, inference_delay, time, original_denoise_step_partial,
                      execution_horizon=None) -> Tensor:  # fmt: skip
-        if self.jacobian == "identity" or prev_chunk_left_over is None:
+        if prev_chunk_left_over is None:
+            self.denoiser_calls += 1
+            v_t = original_denoise_step_partial(x_t)  # what RTCProcessor returns without a prefix
+            if self.extra_guidance is not None:
+                v_t = v_t + self.extra_guidance(x_t=x_t, v_t=v_t, time=time)
+            return v_t
+        if self.jacobian == "identity":
+            if self.extra_guidance is not None:  # LeRobot's processor does not expose the base velocity
+                raise NotImplementedError("extra guidance with the identity RTC variant and a prefix (RTC+QGF: next phase)")
             self.denoiser_calls += 1
             return super().denoise_step(x_t, prev_chunk_left_over, inference_delay, time,
                                         original_denoise_step_partial, execution_horizon)  # fmt: skip

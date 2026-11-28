@@ -87,3 +87,15 @@ def load_experiment_config(
         _set_dotted(cfg, key, yaml.safe_load(raw))
     cfg["overrides"] = list(overrides)
     return _expand_env(cfg)
+
+
+def load_config(path: str | Path, overrides: Iterable[str] = ()) -> dict[str, Any]:
+    """A self-contained YAML config (e.g. configs/training/*.yaml): ${VAR} expansion and key.sub=value overrides."""
+    cfg = yaml.safe_load(Path(path).read_text())
+    for item in overrides:
+        key, sep, raw = item.partition("=")
+        if not sep:
+            raise ValueError(f"Override must look like key.sub=value, got '{item}'")
+        _set_dotted(cfg, key, yaml.safe_load(raw))
+    cfg["config_file"], cfg["overrides"] = str(Path(path).resolve()), list(overrides)
+    return _expand_env(cfg)

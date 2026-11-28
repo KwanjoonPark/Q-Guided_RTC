@@ -1,0 +1,21 @@
+# QGF (Q-guided flow) on the synchronous s = 25 baseline (guidance/qgf.py; EXP004). Same execution as configs/method/sync.yaml.
+name: qgf
+execution:                 # qguided_rtc.execution.chunk_scheduler (definitions in its docstring)
+  mode: sync
+  horizon: 25              # s; the critic scores the executed prefix chunk[:25]
+  delay: 0
+  delay_source: fixed
+  control_hz: 20
+  delay_buffer: 10
+  initial_delay: null
+rtc:
+  enabled: false
+critic:                    # task-specific critic: <checkpoint_dir>/<suite>_<task>/critic.pt (critics/train.py)
+  checkpoint_dir: null     # set by the experiment config
+  which: target            # EMA weights (QGF / QPILOTS guide with the target critic)
+guidance:
+  type: qgf
+  weight: 1.0              # w in v' = v - w * g_hat; g_hat = grad_x0 Q * |v| / |grad| (norm matching, AGF C.5 / QPILOTS Eq. 17)
+  normalize: true
+  skip_first_step: false   # QPILOTS skips the noise-end step; QGF / AGF guide every step
+policy_overrides: {}

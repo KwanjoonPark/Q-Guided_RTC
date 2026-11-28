@@ -50,6 +50,7 @@ class ExecutionConfig:
     control_hz: float = 20.0
     delay_buffer: int = 10  # b in RTC Algorithm 1
     initial_delay: int | None = None  # measured mode: initial delay estimate (default: `delay`)
+    first_chunk_noise_seed: int | None = None  # critic validation: the episode's first chunk from this noise seed
 
     def validate(self, chunk_size: int) -> None:
         if self.mode not in MODES:
@@ -85,6 +86,9 @@ class ChunkScheduler:
         cfg.validate(chunk_size)
         self.cfg, self.H = cfg, chunk_size
         self.rtc_processor = None  # set when RTC is installed on the policy
+        self.guidance = None  # guidance.qgf.QGFGuidance: critic guidance inside the Euler loop
+        self.scorer = None  # guidance.qgf.CriticScorer: Q̄ of every generated chunk (logging only)
+        self.record_observations = False  # keep the policy's image / state input of every chunk (critic data)
         self.action_mean = self.action_std = None  # set from the policy postprocessor (for hold actions)
         self.episode: dict[str, Any] | None = None
 
@@ -105,24 +109,30 @@ class ChunkScheduler:
         self.episode = {"t": 0, "chunks": [], "current": None, "cur_index": 0, "pending": None,
                         "executed": [], "source": [], "index": [], "last_gripper_env": -1.0,  # LIBERO no-op: open
                         "delays": [], "underflow_steps": 0,
-                        "proc0": (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0)}  # fmt: skip
+                        "proc0": (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0),
+                        "nonfinite0": self.guidance.nonfinite_grads if self.guidance is not None else 0}  # fmt: skip
 
     def _generate(self, policy, batch, prefix: np.ndarray | None, d_est: int) -> tuple[np.ndarray, float]:
         device = next(policy.parameters()).device
         if torch.cuda.is_available():
             torch.cuda.synchronize()
+        kwargs = {}
+        if self.cfg.first_chunk_noise_seed is not None and self.episode["current"] is None:
+            g = torch.Generator().manual_seed(int(self.cfg.first_chunk_noise_seed))
+            kwargs["noise"] = torch.randn(1, self.H, policy.config.max_action_dim, generator=g)  # global RNG untouched
         start = time.perf_counter()
-        if self.cfg.mode == "rtc":
+        if self.cfg.mode == "rtc" or self.guidance is not None:
             # Guided sampling needs autograd: leave the rollout's inference_mode (LeRobot's own RTC path does the same,
-            # inference/prediction.py:chunk_inference_context); RTCProcessor enables grad locally.
+            # inference/prediction.py:chunk_inference_context); the guidance enables grad locally.
             with torch.inference_mode(False), torch.no_grad():
-                kwargs = {}
                 if prefix is not None:
-                    kwargs = {"inference_delay": d_est, "execution_horizon": len(prefix),
-                              "prev_chunk_left_over": torch.from_numpy(prefix).to(device)[None]}  # fmt: skip
+                    kwargs.update({"inference_delay": d_est, "execution_horizon": len(prefix),
+                                   "prev_chunk_left_over": torch.from_numpy(prefix).to(device)[None]})  # fmt: skip
+                if self.guidance is not None:
+                    self.guidance.begin_chunk(batch)  # critic image encoding counts as guidance cost
                 actions = policy.predict_action_chunk(batch, **kwargs)
         else:
-            actions = policy.predict_action_chunk(batch)
+            actions = policy.predict_action_chunk(batch, **kwargs)
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         latency_ms = (time.perf_counter() - start) * 1e3
@@ -156,6 +166,18 @@ class ChunkScheduler:
                  "request_index": None if first else ep["cur_index"], "start_index": start_index if not first else 0,
                  "d_est": None if first else d_est, "d_actual": d_actual, "latency_ms": latency_ms,
                  "guided": prefix is not None}  # fmt: skip
+        if self.guidance is not None:
+            chunk["qgf"] = self.guidance.end_chunk()
+        if self.scorer is not None:  # after timing: scoring is logging, not part of the policy's latency
+            h = self.scorer.h
+            starts = (0,) if (chunk["start_index"] == 0 or chunk["start_index"] + h > self.H) else (0, chunk["start_index"])
+            chunk["q"] = self.scorer.score(batch, actions, starts)
+        if self.record_observations:
+            from qguided_rtc.guidance.qgf import IMAGE_KEYS, STATE_KEY
+
+            chunk["obs_images"] = np.stack([(batch[k][0].permute(1, 2, 0).float().cpu().numpy() * 255.0).round().astype(np.uint8)
+                                            for k in IMAGE_KEYS])  # (V, H, W, 3), exactly the policy input x 255  # fmt: skip
+            chunk["obs_state"] = batch[STATE_KEY][0].float().cpu().numpy()
         ep["chunks"].append(chunk)
         if d_actual == 0:
             ep["current"], ep["cur_index"] = chunk["id"], chunk["start_index"]
@@ -241,6 +263,7 @@ class ChunkScheduler:
             "guided_chunks": len(guided),
             "denoiser_calls_rtc": proc_now[0] - ep["proc0"][0], "vjp_calls": proc_now[1] - ep["proc0"][1],
             "request_steps_ok": None if expected is None else [c["request_step"] for c in chunks] == expected,
+            **self._critic_summary(chunks),
         }  # fmt: skip
         if save_path is not None:
             save_path.parent.mkdir(parents=True, exist_ok=True)
@@ -255,5 +278,40 @@ class ChunkScheduler:
                 chunk_guided=np.array([c["guided"] for c in chunks]),
                 action_mean=self.action_mean.numpy(), action_std=self.action_std.numpy(),
                 config=np.array([cfg.mode, cfg.horizon, cfg.delay, cfg.delay_source, cfg.control_hz], dtype=object),
+                **self._critic_arrays(chunks),
             )  # fmt: skip
         return summary
+
+    def _critic_summary(self, chunks: list[dict]) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+        if self.scorer is not None and chunks:
+            q0 = [c["q"].get("q0", np.nan) for c in chunks]
+            qx = [c["q"][f"q{c['start_index']}"] for c in chunks if c["start_index"] > 0 and f"q{c['start_index']}" in c["q"]]
+            out.update(q_first_chunk=q0[0], q_chunk_mean=float(np.nanmean(q0)),
+                       q_executed_window_mean=float(np.mean(qx)) if qx else np.nan)  # fmt: skip
+        if self.guidance is not None and chunks:
+            g = [c["qgf"] for c in chunks if c.get("qgf", {}).get("guided_steps")]
+            mean = lambda k: float(np.mean([x[k] for x in g])) if g else np.nan  # noqa: E731
+            out.update(qgf_weight=self.guidance.weight, critic_calls=int(sum(x["guided_steps"] for x in g)),
+                       critic_ms_total=float(sum(c["qgf"]["critic_ms"] for c in chunks)),
+                       guidance_norm_mean=mean("guidance_norm"), base_velocity_norm_mean=mean("base_velocity_norm"),
+                       q_grad_norm_mean=mean("q_grad_norm"),
+                       q_tweedie_gain_mean=float(np.mean([x["q_tweedie_last"] - x["q_tweedie_first"] for x in g])) if g else np.nan,
+                       committed_grad_fraction_mean=mean("committed_grad_fraction"),
+                       qgf_nonfinite_steps=int(self.guidance.nonfinite_grads - self.episode["nonfinite0"]))  # fmt: skip
+        return out
+
+    def _critic_arrays(self, chunks: list[dict]) -> dict[str, np.ndarray]:
+        out: dict[str, np.ndarray] = {}
+        if self.scorer is not None and chunks:
+            out["chunk_q"] = np.array([c["q"].get("q0", np.nan) for c in chunks], dtype=float)
+            out["chunk_q_std"] = np.array([c["q"].get("q0_std", np.nan) for c in chunks], dtype=float)
+            out["chunk_q_executed_window"] = np.array([c["q"].get(f"q{c['start_index']}", np.nan) for c in chunks], dtype=float)
+        if self.guidance is not None and chunks:
+            for key in ("guidance_norm", "base_velocity_norm", "q_grad_norm", "q_tweedie_first", "q_tweedie_last",
+                        "critic_ms", "committed_grad_fraction", "guided_steps"):  # fmt: skip
+                out[f"chunk_{key}"] = np.array([c.get("qgf", {}).get(key, np.nan) for c in chunks], dtype=float)
+        if self.record_observations and chunks:
+            out["obs_images"] = np.stack([c["obs_images"] for c in chunks])  # (n_chunks, V, H, W, 3) uint8
+            out["obs_state"] = np.stack([c["obs_state"] for c in chunks])  # (n_chunks, state_dim), normalised
+        return out

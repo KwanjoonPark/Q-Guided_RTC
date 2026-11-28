@@ -1,0 +1,38 @@
+# EXP004 task-specific chunk critic (AGF / QPILOTS recipe; stated vs our choices: references/notes/critic_training_qgf_agf.md
+# and docs/decisions.md D23-D27). python -m qguided_rtc.critics.train --config <this file> --tasks <suite>/<task> ...
+experiment_id: EXP004
+run_tag: critic
+data:
+  collection_config: configs/experiment/exp004_collect.yaml
+  arm: collect_s25
+splits:                    # by initial-state id (episodes of one init state never span two splits); 0-9 = test
+  train_init_states: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41]
+  val_init_states: [42, 43, 44, 45, 46, 47, 48, 49]
+critic:
+  n_members: 10            # AGF / QPILOTS
+  image_size: 64           # QPILOTS LIBERO: two (64, 64) views
+  n_views: 2
+  state_dim: 8
+  action_horizon: 25       # executed prefix (s = 25, synchronous)
+  action_dim: 7
+  channels: 32             # ours (DrQ-style encoder; "4-layer CNN" stated)
+  feature_dim: 50          # ours
+  hidden: [128, 128, 128]  # QPILOTS
+  use_action: true         # false = V(s) control model (action sensitivity check)
+  pessimism: 0.5           # Q̄ = mean - 0.5 std (AGF / QPILOTS)
+train:
+  updates: 10000           # AGF
+  batch_size: 256          # ours (QPILOTS OGBench: 256)
+  lr: 3.0e-4               # AGF
+  gamma: 0.99              # AGF; per env step (chunk discount gamma^n_executed), see reading notes
+  polyak: 0.005            # EMA 0.995 (AGF) = Polyak 0.005 (QPILOTS)
+  grad_clip: 1.0           # QPILOTS
+  augment: random_shift    # ours (DrQ, pad 4); 'none' to disable
+  shift_pad: 4
+  eval_every: 500
+  seed: 0
+validation:
+  calibration_bins: 10
+  fd_samples: 32
+output:
+  root: ${QRTC_CHECKPOINT_ROOT}

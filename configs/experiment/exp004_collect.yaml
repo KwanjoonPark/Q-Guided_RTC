@@ -1,0 +1,28 @@
+# EXP004 (Phase 2) critic data collection (100 rollouts per task): synchronous s = 25 rollouts of the frozen SmolVLA for critic training
+# (task 0 of each suite). Same checkpoint / env / preprocessing as EXP002-003; episode k uses init state
+# eval.init_state_ids[k % 40]. Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 1,2,3
+experiment_id: EXP004
+run_tag: collect
+defaults: {policy: smolvla, benchmark: libero, method: sync}
+seed: 1000                 # != 42: collection noise / env seeds never coincide with the evaluation episodes
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 100
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+  init_state_ids: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49]   # cycled; init states 0-9 are the test episodes and are never collected
+latency:
+  warmup_chunks: 1
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+  record_observations: true  # policy input (2 views, normalised state) of every chunk -> trajectories/*.npz
+sweep:
+  gpus: [1, 2, 3]
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: collect_s25, method: sync, set: {}}

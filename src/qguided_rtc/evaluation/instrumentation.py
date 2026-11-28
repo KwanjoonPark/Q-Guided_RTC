@@ -73,6 +73,8 @@ class EvalRecorder:
     scheduler: Any = None  # qguided_rtc.execution.chunk_scheduler.ChunkScheduler: replaces select_action's queue
     rtc_settings: dict[str, Any] | None = None  # install RTC guidance on the policy (method.rtc block)
     trajectory_dir: Any = None  # Path: per-episode executed actions and every chunk (.npz)
+    init_state_ids: list[int] | None = None  # episode k of every task uses init state ids[k % len] (default: k)
+    critic_settings: dict[str, Any] | None = None  # task-specific critic: scoring, and QGF guidance if weight given
     calls: list[dict[str, Any]] = field(default_factory=list)  # one row per select_action call
     episodes: list[dict[str, Any]] = field(default_factory=list)  # one row per (rollout, sub-env)
     tasks: list[dict[str, Any]] = field(default_factory=list)  # one row per evaluated task
@@ -83,6 +85,8 @@ class EvalRecorder:
     _ctx: dict[str, Any] = field(default_factory=dict)
     _patches: list[tuple[Any, str, Any]] = field(default_factory=list)
     _n_chunks: int = 0
+    _processor: Any = None
+    critic_info: dict[tuple[str, int], dict[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.rng_mode not in ("global", "per_episode"):
@@ -146,11 +150,17 @@ class EvalRecorder:
                 "n_action_steps": policy.config.n_action_steps,
                 "num_steps": policy.config.num_steps,
             }
-            if self.rtc_settings is not None:
+            hook_only = self.rtc_settings is None and (self.critic_settings or {}).get("guidance") is not None
+            if self.rtc_settings is not None or hook_only:
                 from qguided_rtc.guidance.rtc import install_rtc
 
                 policy.requires_grad_(False)  # eval only: autograd w.r.t. x_t needs no parameter graph
-                processor = install_rtc(policy, **self.rtc_settings)
+                # Guidance without RTC still needs LeRobot's Euler-loop hook (rtc_config.enabled); no prefix is ever
+                # passed outside execution mode 'rtc', so the RTC terms never act (only extra_guidance does).
+                settings = self.rtc_settings or {"enabled": True, "jacobian": "identity", "max_guidance_weight": 5.0,
+                                                 "schedule": "exp", "execution_horizon": policy.config.chunk_size}  # fmt: skip
+                processor = install_rtc(policy, **settings)
+                self._processor = processor
                 if self.scheduler is not None:
                     self.scheduler.rtc_processor = processor
             return policy
@@ -180,6 +190,8 @@ class EvalRecorder:
     def _wrap_run_one(self, original):
         def run_one(task_group, task_id, env, **kwargs):
             self._ctx.update(suite=task_group, task_id=task_id, rollout_index=0)
+            if self.critic_settings is not None:
+                self._load_task_critic(task_group, task_id)
             if torch.cuda.is_available():
                 torch.cuda.reset_peak_memory_stats()
             start = _now_ms()
@@ -205,6 +217,26 @@ class EvalRecorder:
 
         return run_one
 
+    def _load_task_critic(self, suite: str, task_id: int) -> None:
+        """Load `<critic dir>/<suite>_<task>/critic.pt`; attach it as scorer and (if configured) as QGF guidance."""
+        from qguided_rtc.critics.model import load_critic
+        from qguided_rtc.guidance.qgf import CriticScorer, QGFGuidance
+
+        cs = self.critic_settings
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        critic = load_critic(Path(cs["checkpoint_dir"]) / f"{suite}_{task_id}" / "critic.pt", device=device,
+                             which=cs.get("which", "target"))  # fmt: skip
+        guidance = cs.get("guidance")
+        if guidance is not None:
+            obj = QGFGuidance(critic, **guidance)
+            self._processor.extra_guidance = obj
+            self.scheduler.guidance = obj
+            self.scheduler.scorer = obj
+        else:
+            self.scheduler.scorer = CriticScorer(critic)
+        self.critic_info[(suite, task_id)] = {"path": str(Path(cs["checkpoint_dir"]) / f"{suite}_{task_id}" / "critic.pt"),
+                                              "which": cs.get("which", "target"), "guidance": guidance}  # fmt: skip
+
     def _wrap_rollout(self, original):
         def rollout(*args, **kwargs):
             env = kwargs.get("env", args[0] if args else None)
@@ -222,6 +254,12 @@ class EvalRecorder:
             max_steps = env.call("_max_episode_steps")[0]
             if kwargs.get("max_episode_steps") is not None:
                 max_steps = min(max_steps, kwargs["max_episode_steps"])
+            init_state_id = rollout_index * n_envs  # LiberoEnv default: init_state_id = env_index + rollout * n_envs
+            if self.init_state_ids is not None:
+                if n_envs != 1:
+                    raise ValueError("eval.init_state_ids needs eval.batch_size=1")
+                init_state_id = int(self.init_state_ids[rollout_index % len(self.init_state_ids)])
+                env.envs[0].unwrapped.init_state_id = init_state_id  # read by LiberoEnv.reset (called next)
             if self.scheduler is not None:
                 if n_envs != 1:
                     raise ValueError("chunk scheduling needs eval.batch_size=1")
@@ -247,6 +285,7 @@ class EvalRecorder:
                         "rollout_index": rollout_index,
                         "env_index": env_index,
                         "episode_index": rollout_index * n_envs + env_index,
+                        "init_state_index": init_state_id + env_index,
                         "seed": None if seeds is None else int(seeds[env_index]),
                         "sampling_seed": sampling_seed,
                         "n_steps": n_steps,

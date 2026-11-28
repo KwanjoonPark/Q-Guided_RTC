@@ -222,7 +222,7 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
                 "task_description": description,
                 "episode_index": index,
                 "episode_id": f"{suite}/{task_id}/{index}",
-                "init_state_index": index,  # LiberoEnv: init_state_id = env_index + rollout * n_envs
+                "init_state_index": ep.get("init_state_index", index),  # default LiberoEnv order: = episode index
                 "seed": ep["seed"],
                 "sampling_seed": ep["sampling_seed"],
                 "success": success,
@@ -258,6 +258,9 @@ SCHEDULER_FIELDS = (
     "boundary_jump_mean", "boundary_jump_max", "boundary_jump_arm_mean", "within_chunk_jump_mean", "overlap_error_mean",
     "frozen_prefix_error_mean", "obs_to_action_latency_steps", "delay_actual_mean", "delay_actual_max",
     "deadline_misses", "guided_chunks", "denoiser_calls_rtc", "vjp_calls", "request_steps_ok",
+    "q_first_chunk", "q_chunk_mean", "q_executed_window_mean", "qgf_weight", "critic_calls", "critic_ms_total",
+    "guidance_norm_mean", "base_velocity_norm_mean", "q_grad_norm_mean", "q_tweedie_gain_mean",
+    "committed_grad_fraction_mean", "qgf_nonfinite_steps",
 )  # fmt: skip
 
 
@@ -375,7 +378,9 @@ def write_results(run_dir: Path, recorder: EvalRecorder, lerobot_cfg, cfg: dict[
             "warmup_chunks_excluded": recorder.warmup_chunks,
         },
         "evaluation": {"rng_mode": recorder.rng_mode, "videos_per_task": videos_per_task(cfg),
-                       "execution": cfg["method"].get("execution"), "rtc": recorder.rtc_settings},
+                       "execution": cfg["method"].get("execution"), "rtc": recorder.rtc_settings,
+                       "init_state_ids": recorder.init_state_ids,
+                       "critic": {f"{k[0]}/{k[1]}": v for k, v in recorder.critic_info.items()}},
         "model_load": recorder.model_load,
         "consistency": {
             "success_matches_rollout_check": all(r["success"] == r["success_check"] for r in rows),
@@ -453,9 +458,14 @@ def main(argv: list[str] | None = None) -> Path:
     args = cli.parse_args(argv)
 
     cfg = load_experiment_config(args.config, args.set, groups={"method": args.method} if args.method else None)
-    if cfg["method"]["guidance"]["type"] != "none":
-        raise NotImplementedError("critic guidance (QGF / AGF) is not implemented yet")
+    guidance, critic = cfg["method"]["guidance"], cfg["method"].get("critic")
+    if guidance["type"] not in ("none", "qgf"):
+        raise NotImplementedError(f"guidance type {guidance['type']!r} is not implemented (none | qgf)")
     execution = cfg["method"].get("execution")
+    if (guidance["type"] == "qgf" or (critic or {}).get("checkpoint_dir")) and not execution:
+        raise ValueError("critic scoring / QGF need method.execution (chunk scheduler)")
+    if guidance["type"] == "qgf" and not (critic or {}).get("checkpoint_dir"):
+        raise ValueError("guidance.type qgf needs method.critic.checkpoint_dir")
     if cfg["method"]["rtc"]["enabled"] and (not execution or execution["mode"] != "rtc"):
         raise ValueError("method.rtc.enabled needs method.execution.mode == 'rtc'")
     run_id, run_dir = make_run_dir(cfg)
@@ -470,12 +480,21 @@ def main(argv: list[str] | None = None) -> Path:
         videos_per_task=videos_per_task(cfg),
     )
     recorder.on_task_done = make_task_logger(run_dir, recorder, cfg)
+    if cfg["eval"].get("init_state_ids") is not None:
+        recorder.init_state_ids = [int(i) for i in cfg["eval"]["init_state_ids"]]
     if execution:
         from qguided_rtc.execution.chunk_scheduler import ChunkScheduler, ExecutionConfig
 
         exec_cfg = ExecutionConfig(**{k: v for k, v in execution.items()})
         recorder.scheduler = ChunkScheduler(exec_cfg, chunk_size=cfg["policy"]["expected"]["chunk_size"])
         recorder.trajectory_dir = run_dir / "trajectories"
+        recorder.scheduler.record_observations = bool(cfg["output"].get("record_observations", False))
+        if (critic or {}).get("checkpoint_dir"):
+            recorder.critic_settings = {"checkpoint_dir": critic["checkpoint_dir"], "which": critic.get("which", "target"),
+                                        "guidance": None if guidance["type"] != "qgf" else {
+                                            "weight": float(guidance["weight"]), "normalize": bool(guidance.get("normalize", True)),
+                                            "skip_first_step": bool(guidance.get("skip_first_step", False)),
+                                            "committed": int(execution["delay"]) if execution["mode"] == "naive_async" else 0}}  # fmt: skip
         if execution["mode"] == "rtc":
             rtc = cfg["method"]["rtc"]
             recorder.rtc_settings = {
