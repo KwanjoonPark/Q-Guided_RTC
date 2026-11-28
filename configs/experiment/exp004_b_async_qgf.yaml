@@ -26,4 +26,4 @@ sweep:
   cpu_threads_per_job: 8
   arms:
     - {name: naive_s25_d10, method: naive_async, set: {method.execution.delay: 10}}
-    - {name: naive_qgf_s25_d10, method: qgf, set: {method.execution.mode: naive_async, method.execution.delay: 10, method.guidance.weight: W_SELECTED}}
+    - {name: naive_qgf_s25_d10, method: qgf, set: {method.execution.mode: naive_async, method.execution.delay: 10, method.guidance.weight: 0.05}}

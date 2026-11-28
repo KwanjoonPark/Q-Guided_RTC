@@ -279,3 +279,13 @@ Each entry: decision, alternatives considered, evidence. Newest last.
 
 - Rule in protocol §9 (pooled validation success over the four tasks, ties → smaller w), fixed before the sweep.
   The test episodes (init states 0–9) are run once with the chosen weight.
+
+## D27 — Weight-sweep extension to w ∈ {0.05, 0.1}, and the selected weight (2026-11-28)
+
+- Every pre-registered weight (AGF's range 0.25–4) lowered pooled validation success (base 82.8 % → 54.7 % at 0.25,
+  0 % at w ≥ 2) while the critic's Q̄ of the executed chunks rose (0.47 → 0.96): guidance exploited the critic. Before
+  any test run, the sweep was extended on the *same validation episodes* to w ∈ {0.05, 0.1}
+  (`exp004_val_qgf_low.yaml`), the range QPILOTS uses for the same norm-matched steering on LIBERO (α ∈ {0.1, 0.2, 0.3}).
+  This deviates from protocol §9's grid after seeing validation results; the test episodes were never used.
+- Selection with the unchanged rule over all seven weights: **w* = 0.05** (54 / 64 vs base 53 / 64 — a one-episode
+  difference, not evidence of a gain). Experiments A and B use w* = 0.05 and are run once.
