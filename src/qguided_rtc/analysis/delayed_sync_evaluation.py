@@ -175,39 +175,40 @@ def paired_decomposition(ep: pd.DataFrame, a: str, b: str) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------------------- figures
-def fig_vs_horizon(prefix: Path, m: pd.DataFrame) -> list[str]:
+def fig_vs_horizon(prefix: Path, m: pd.DataFrame, n_tasks: int) -> list[str]:
     plt = style()
     written = []
     xs = np.arange(len(HORIZONS))
     idx = m.set_index("method")
 
-    def line(ax, keys, col, lo=None, hi=None, label="", color="", scale=1.0, ls="-"):
+    def line(ax, keys, col, lo=None, hi=None, label="", color="", scale=1.0, ls="-", below=False):
         y = np.array([idx.loc[k, col] for k in keys]) * scale
         ax.plot(xs, y, color=color, linewidth=2, linestyle=ls, marker="o", markersize=7, markeredgecolor="white", markeredgewidth=1.5, label=label, zorder=3)
         if lo:
             errbar(ax, xs, y, np.array([idx.loc[k, lo] for k in keys]) * scale, np.array([idx.loc[k, hi] for k in keys]) * scale)
         for x, v in zip(xs, y, strict=True):
-            ax.annotate(f"{v:.1f}" if scale == 1 else f"{v:.0f}", (x, v), xytext=(6, 4), textcoords="offset points", fontsize=7, color=INK)
+            ax.annotate(f"{v:.1f}" if scale == 1 else f"{v:.0f}", (x, v), xytext=(6, -11 if below else 4), textcoords="offset points",
+                        fontsize=7, color=INK)  # fmt: skip
         return y
 
     rows = []
     # fig1 SR vs horizon
     fig, ax = plt.subplots(figsize=(5.2, 3.4))
     line(ax, [SYNC[s] for s in HORIZONS], "success_rate", "sr_ci_low", "sr_ci_high", "Sync (EXP002, inference not simulated)", COLOR["sync"], 100)
-    line(ax, [DS[s] for s in HORIZONS], "success_rate", "sr_ci_low", "sr_ci_high", "Delayed sync, measured latency (EXP005)", COLOR["ds"], 100)
+    line(ax, [DS[s] for s in HORIZONS], "success_rate", "sr_ci_low", "sr_ci_high", "Delayed sync, measured latency (EXP005)", COLOR["ds"], 100, below=True)
     ax.set_xticks(xs, [f"s = {s}" for s in HORIZONS])
     ax.set_ylabel("Success rate (%)")
     ax.set_ylim(0, 105)
-    ax.set_title("Success rate vs execution horizon (task 0 of 4 suites, 40 episodes, 95% Wilson CI)", fontsize=9)
+    ax.set_title(f"Success rate vs execution horizon ({n_tasks} tasks, {10 * n_tasks} paired episodes, 95% Wilson CI)", fontsize=9)
     ax.legend(loc="lower left", fontsize=7)
     save(fig, prefix, "fig1_success_vs_horizon", m[["method", "label", "success_rate", "sr_ci_low", "sr_ci_high"]])
     plt.close(fig)
     written.append("fig1_success_vs_horizon")
     # fig2 completion time vs horizon
     fig, ax = plt.subplots(figsize=(5.2, 3.4))
-    line(ax, [SYNC[s] for s in HORIZONS], "completion_time_s_mean", label="Sync: success step / 20 Hz", color=COLOR["sync"])
+    line(ax, [SYNC[s] for s in HORIZONS], "completion_time_s_mean", label="Sync: success step / 20 Hz", color=COLOR["sync"], below=True)
     line(ax, [SYNC[s] for s in HORIZONS], "sync_estimate_completion_s_mean", label="Sync estimate: + recorded inference time", color=COLOR["sync"], ls=(0, (4, 3)))
-    line(ax, [DS[s] for s in HORIZONS], "completion_time_s_mean", label="Delayed sync measured (holds are env steps)", color=COLOR["ds"])
+    line(ax, [DS[s] for s in HORIZONS], "completion_time_s_mean", label="Delayed sync measured (holds are env steps)", color=COLOR["ds"], below=True)
     ax.set_xticks(xs, [f"s = {s}" for s in HORIZONS])
     ax.set_ylabel("Completion time of successful episodes (s)")
     ax.set_ylim(bottom=0)
@@ -265,7 +266,7 @@ def fig_vs_horizon(prefix: Path, m: pd.DataFrame) -> list[str]:
     ax.set_xlabel("Mean completion time of successful episodes (s)")
     ax.set_ylabel("Success rate (%)")
     ax.set_title("Success-rate vs completion-time trade-off", fontsize=9)
-    ax.legend(loc="lower right", fontsize=7)
+    ax.legend(loc="upper right", fontsize=7)
     ax.margins(x=0.15, y=0.15)
     save(fig, prefix, "fig5_success_time_tradeoff", pd.DataFrame(pts))
     plt.close(fig)
@@ -370,7 +371,7 @@ def main(argv: list[str] | None = None) -> None:
         Path(f"{tp}_{scope}_results.md").write_text(md)
         analysis[scope] = {"tasks": n_tasks, "master": m.to_dict("records"), "paired": paired.to_dict("records"), "decomposition": dec.to_dict("records")}
         if scope == "all":
-            written += fig_vs_horizon(fp, m)
+            written += fig_vs_horizon(fp, m, n_tasks)
             tl = fig_timeline(fp, ep)
             if tl:
                 written.append(tl)
