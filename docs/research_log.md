@@ -189,3 +189,29 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   with 4 concurrent jobs (K22); `latency.csv` stores durations per chunk, not wall-clock timestamps, so simulator
   overhead between steps is not reconstructed (the clock is the 20 Hz control clock); the observation after the final
   step is not in LeRobot's video, so the SUCCESS frame is the last recorded observation.
+
+## 2026-11-29 — Phase 0.5 supplement: EXP005 measured-latency delayed sync
+
+- Scheduler: delayed sync now holds for the first chunk too (`first_chunk_delay`) and runs 2 untimed warm-up
+  predictions per process (`warmup_calls`, private generator); holds are real env steps with a zero end-effector
+  delta and the last gripper command, counted in the step limit (D28–D30). One job per GPU on GPUs 1–3.
+- Correctness (`exp005_verify.yaml`, libero_spatial task 0; `scratch/check_exp005_correctness.py`): d = 0 + warm-up
+  reproduces EXP002 sync at s = 50 / 25 / 10 (success, steps, fingerprints 10 / 10; one render-noise split, K24);
+  fixed d = 10 at s = 25 reproduces EXP003 delayed sync bitwise (10 / 10). On all 1,200 main episodes: d = ceil(latency
+  × 20) for every chunk, hold steps = recorded, replan period s + d, first chunk held, video frames = env steps,
+  episodes end at success or exactly at the step limit — 0 violations. Hold probe: 0.21 mm drift at rest, ≈ 16 mm coast
+  after a fast motion (K31).
+- Scope: task 0 of each suite first, then all 40 tasks at the project lead's request (D31); the sweep resumed.
+- Results (400 paired episodes per condition): Sync 61.3 / 75.8 / 81.0 % vs delayed sync 60.2 / 69.0 / 56.0 %
+  (S50 / S25 / S10); paired Δ −1.0 (n.s.), −6.8 (Holm p = 0.010), −25.0 pts (p < 0.001). Under delayed sync S25 > S50
+  (+8.7, p = 0.010) and S25 > S10 (+13.0, p < 0.001). Latency 489–497 ms mean (p95 ≈ 560), d 10.4–10.5 steps mean;
+  hold ratio 18.5 / 30.7 / 51.7 %, completion 8.8 / 10.4 / 12.8 s vs 7.3 / 7.5 / 7.5 s synchronous.
+- On common successes the extra steps are the holds (Δ steps +32 / +61 / +121, Δ hold +33 / +63 / +129). Lost
+  episodes at S10: 69 / 121 budget-consistent (Object 33 / 100: 280-step limit, K32), 52 had Sync's amount of motion
+  and still failed. EXP002's completion estimate (steps / 20 + inference) matches the measurement on common
+  successes within 0.4 s on average.
+- Videos: 1,200 annotated demo videos (+ 50 verify) in `outputs/EXP005/demo_videos/`; comparison videos
+  (DS S50 / S25 / S10, Sync vs DS 2 × 3, DS S25 vs measured RTC-Identity S25) in `outputs/EXP005/comparison_videos/`.
+- Process: the first Sync-vs-DS comparison render went to `outputs/EXP002/comparison_videos/` (output defaults to
+  the first panel's experiment); re-rendered with `--out-dir outputs/EXP005/comparison_videos` and the misplaced
+  copy removed.

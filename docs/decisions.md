@@ -289,3 +289,35 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   This deviates from protocol §9's grid after seeing validation results; the test episodes were never used.
 - Selection with the unchanged rule over all seven weights: **w* = 0.05** (54 / 64 vs base 53 / 64 — a one-episode
   difference, not evidence of a gain). Experiments A and B use w* = 0.05 and are run once.
+
+## D28 — Delayed sync with measured latency: what a hold is (2026-11-29, EXP005)
+
+- The robot waits for every chunk, the episode's first included (`execution.first_chunk_delay: true`, delayed sync
+  only; EXP003 started the first chunk without a hold). d = ceil(latency × 20 Hz) per chunk from that chunk's
+  CUDA-synchronised `predict_action_chunk` time (`delay_source: measured`).
+- A hold is a real `env.step()` with env action [0, 0, 0, 0, 0, 0, g_last]: zero end-effector delta (relative OSC) and
+  the last executed gripper command, normalised so the policy's unnormaliser returns exactly that action. The
+  simulator advances, the video records the frame and the step counts toward LIBERO's step limit (unchanged:
+  Spatial / Object 280, Goal 300, Long 520). Zero delta stops commanding motion; it does not freeze the arm (K31).
+- Alternatives not taken: pausing the simulator (= EXP002), repeating the last action (keeps moving), enlarging the
+  step limit (changes the benchmark; the budget effect is reported instead, K32).
+
+## D29 — Warm-up before the first timed chunk (2026-11-29, EXP005)
+
+- `execution.warmup_calls: 2`: each process runs two untimed predictions on the first real batch with fixed noise
+  from a private generator (seed 0) before the first timed chunk, so no episode carries CUDA / cuDNN start-up cost and
+  the per-episode RNG stream is unchanged (unit test; d = 0 + warm-up reproduces EXP002 sync, verify check 1).
+  `latency.warmup_chunks: 0`: every chunk is timed and enters the statistics. Episodes' first chunks are still
+  ≈ 25 ms slower than later ones (511–523 vs 487–496 ms mean) and are held for their own measured time.
+
+## D30 — One rollout job per GPU for measured-latency runs (2026-11-29, EXP005)
+
+- Two jobs per GPU inflated chunk latency by 10–20 % in EXP003 (K27). Measured delays become holds, so EXP005 runs
+  one job per GPU on GPUs 1–3 (GPU 0 belongs to another user). Rendering stays on the job's GPU (K3).
+
+## D31 — EXP005 scope: all 40 tasks (2026-11-29)
+
+- Planned as task 0 of each suite (120 episodes); after that finished, the project lead asked for the full EXP002
+  scope (40 tasks, 1,200 episodes) so that every EXP002 horizon has a paired delayed-sync counterpart.
+  `eval.task_ids: null` in the same config; the resumable sweep skipped the finished task-0 jobs. Task 0 is also
+  reported on its own (`EXP005_task0_*`).
