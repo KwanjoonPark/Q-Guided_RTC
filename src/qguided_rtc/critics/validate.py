@@ -110,7 +110,7 @@ def split_report(critic: ChunkCritic, data, vcfg: dict) -> tuple[dict[str, Any],
     mc = data.mc_return.cpu().numpy()
     success, chunk, episode = data.info["success"].astype(bool), data.info["chunk_index"], data.info["episode"]
     first = chunk == 0
-    grads = action_gradients(critic, data)
+    grads = action_gradients(critic, data) if critic.cfg.use_action else np.zeros((len(data), 1))  # V(s): no action input
     gnorm = np.linalg.norm(grads, axis=1)
     edges = np.unique(np.quantile(qbar, np.linspace(0, 1, int(vcfg.get("calibration_bins", 10)) + 1)))
     bins = np.clip(np.searchsorted(edges, qbar, side="right") - 1, 0, len(edges) - 2)
@@ -151,3 +151,46 @@ def validate(critic: ChunkCritic, train, val, vcfg: dict, out_dir: Path | None =
     if out_dir is not None:
         np.savez_compressed(Path(out_dir) / "validation_arrays.npz", **arrays)
     return out
+
+
+def main(argv: list[str] | None = None) -> None:
+    """Re-run validation for a saved checkpoint (e.g. after a crash in validation); never overwrites metrics.json."""
+    import argparse
+    import json
+
+    import torch
+
+    from qguided_rtc.critics.data import build_transitions, collection_episodes, split_by_init_state
+    from qguided_rtc.critics.model import load_critic
+    from qguided_rtc.critics.train import REPO_ROOT
+    from qguided_rtc.utils.config import load_experiment_config
+
+    cli = argparse.ArgumentParser(description=main.__doc__)
+    cli.add_argument("--checkpoint", type=Path, required=True, help="<run dir>/<suite>_<task>/critic.pt")
+    args = cli.parse_args(argv)
+    out = args.checkpoint.parent
+    if (out / "metrics.json").exists():
+        raise SystemExit(f"{out / 'metrics.json'} exists")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    cfg, (suite, task_id) = ckpt["train_config"], ckpt["task"].split("/")
+    critic = load_critic(args.checkpoint, device=device, which="target")
+    episodes = collection_episodes(load_experiment_config(REPO_ROOT / cfg["data"]["collection_config"]), cfg["data"]["arm"], suite, int(task_id))
+    data, _ = build_transitions(episodes, horizon=critic.cfg.action_horizon, action_dim=critic.cfg.action_dim,
+                                gamma=float(cfg["train"]["gamma"]), image_size=critic.cfg.image_size, device=device)  # fmt: skip
+    train, val = split_by_init_state(data, cfg["splits"]["train_init_states"], cfg["splits"]["val_init_states"])
+    report = validate(critic, train, val, cfg.get("validation", {}), out)
+    import csv
+
+    with open(out / "curves.csv") as f:
+        curves = list(csv.DictReader(f))
+    metrics = {"task": ckpt["task"], "data": ckpt["data_stats"], "splits": ckpt["split_stats"],
+               "curves_last": {k: float(v) for k, v in curves[-1].items()}, "validation": report,
+               "train_wall_s": float(curves[-1]["elapsed_s"]), "validated_separately": True}  # fmt: skip
+    (out / "metrics.json").write_text(json.dumps(metrics, indent=2, default=float))
+    print(f"[validate] {ckpt['task']}: val AUROC first chunk {report['val']['auroc_first_chunk']} -> {out / 'metrics.json'}")
+
+
+if __name__ == "__main__":
+    main()
+
