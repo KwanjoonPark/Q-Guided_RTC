@@ -1,0 +1,31 @@
+# EXP004 guidance-weight sweep extension (D27) on the same VALIDATION episodes as exp004_val_qgf (seed 2000,
+# init states 42-49 x2): w in {0.05, 0.1}. Added after every w in AGF's range [0.25, 4] lowered validation success;
+# QPILOTS tunes the same norm-matched steering over {0.1, 0.2, 0.3} on LIBERO. Base arm: exp004_val_qgf.
+experiment_id: EXP004
+run_tag: val-low
+defaults: {policy: smolvla, benchmark: libero, method: qgf}
+seed: 2000
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 16
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+  init_state_ids: [42, 43, 44, 45, 46, 47, 48, 49]   # validation init states only (protocol §9)
+latency:
+  warmup_chunks: 1
+method:
+  critic:
+    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/run_20261128-135658_critic_fa1dec   # critic run (critics/train.py)
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: qgf_s25_w005, method: qgf, set: {method.guidance.weight: 0.05}}
+    - {name: qgf_s25_w01, method: qgf, set: {method.guidance.weight: 0.1}}
