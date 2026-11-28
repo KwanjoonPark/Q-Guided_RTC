@@ -281,6 +281,7 @@ def chunk_diagnostics(ep: pd.DataFrame) -> pd.DataFrame:
 
 def weight_sweep(V: dict) -> tuple[pd.DataFrame, str, dict]:
     ep = V["ep"]
+    V["arms"] = [a for a in V["arms"] if (ep["method"] == a).any()]  # arms without episodes yet are skipped
     w_of = {a: (0.0 if a == "base_s25" else V["weights"].get(a)) for a in V["arms"]}
     V["arms"] = sorted(V["arms"], key=lambda a: w_of[a])
     diag = chunk_diagnostics(ep)
