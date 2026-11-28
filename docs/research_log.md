@@ -149,3 +149,25 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   1.15 s per chunk (2.4× base) and under measured delay misses 86 % of its deadlines.
 - Analysis module `qguided_rtc.analysis.rtc_evaluation` (reuses the EXP002 integrity gate and `metrics`).
 
+
+## 2026-11-28 — Phase 2: EXP004 critic + QGF (4 tasks)
+
+- Reference check: QPILOTS (2606.14801) read; it is the source of AGF's critic (two 64² views, 4-layer CNN, MLP 128³,
+  10 members, ρ = 0.5, SARSA with the pessimistic target, Polyak 0.005, clip 1.0) and of the norm-matched steering
+  rule. Stated vs our choices: D24–D25, reading notes.
+- Collection: 400 synchronous s = 25 rollouts (init states 10–49, seed 1000), every chunk's policy input recorded.
+  Outcomes are lopsided: Spatial 95 / Object 94 / Goal 92 / Long 53 % success, i.e. 5–8 failures for three tasks
+  and 0–3 in their validation split (K28).
+- Critics (10k updates, ≈ 19 min per task on a V100 after switching the grouped convs to channels-last, 8× faster):
+  near-perfect fit on training states, TD error ≈ 100× higher on validation states; Spearman(Q̄, MC) 0.69–0.96
+  (mostly time-to-success), first-chunk AUROC 0.68 / – / 0.26 / 0.54, worse than the V(s) control on Goal and Long
+  (0.90, 0.83); Q̄ is action-sensitive but does not prefer the policy's own chunk (shuffled-chunk test ≈ 50 %), and the
+  candidate test shows no ranking ability (within-state AUROC 0.46–0.75, few informative states). The V(s) control
+  run first crashed in validation (no action gradient) and was fixed / re-validated from its checkpoints.
+- QGF weight sweep (validation): every weight in AGF's [0.25, 4] lowered success (82.8 % base → 54.7 % at 0.25 → 0 %
+  at ≥ 2) while Q̄ rose (0.47 → 0.96) — critic exploitation (K29). Extension to {0.05, 0.1} (D27); selected w* = 0.05.
+- Test (A): base 75.0 %, QGF w = 0 75.0 % (35 / 40 bitwise, 5 render-noise divergences), QGF w* 77.5 % (2 / 1
+  discordant). (B) naive async 60.0 % vs + QGF 62.5 %; 44 % of the sync critic's squared gradient falls on chunk
+  indices that are never executed. No QGF effect is distinguishable from noise.
+- Process: the first EXP004 latency-benchmark run failed before timing (missing import, run kept as `failed`); one
+  QGF preflight episode (`qgf_preflight`, tag `smoke`) and a 5-rollout pilot preceded the runs.

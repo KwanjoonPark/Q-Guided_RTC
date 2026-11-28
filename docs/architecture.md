@@ -117,12 +117,14 @@ s = 50 (EXP002), so RTC should be compared against s = 25 / 10 synchronous basel
 | Latency | `evaluation/latency_benchmark.py` | same-input timing of base / RTC variants |
 | Analysis | `analysis/rtc_evaluation.py`, `analysis/metrics.py: realtime_metrics` | gates, tables, figures |
 
-QGF / AGF integration points (nothing implemented yet):
+QGF is implemented (Phase 2, EXP004): `guidance/qgf.py: QGFGuidance` is the `extra_guidance` hook, the processor
+applies it with and without an RTC prefix, `critics/` holds the critic, and the scheduler logs critic scores and
+guidance statistics per chunk. Integration points that remain (AGF, RTC + QGF):
 - **Velocity guidance term:** `GuidedRTCProcessor.extra_guidance(x_t=…, v_t=…, time=…)` is added to the RTC-corrected
   velocity in `denoise_step`, inside the same Euler step, after RTC. A critic gradient ∇ₐQ(s, x̂₁(x_t)) needs the same
   `enable_grad` + `autograd.grad` pattern as the full-VJP branch (backward through the action expert, KV cache
-  detached). Today the branch without a prefix (`prev_chunk_left_over is None`: first chunk, or no RTC) returns the
-  plain velocity and skips `extra_guidance`; guidance without RTC (E2 / E4) has to apply the extra term there too.
+  detached). Done for QGF. Open for RTC + QGF: the identity-RTC branch with a prefix raises NotImplementedError when
+  extra guidance is set (LeRobot's processor does not expose the base velocity); the full-VJP branch already passes it.
 - **Observation for the critic:** the scheduler calls `predict_action_chunk(batch, …)` with the preprocessed batch;
   pass critic inputs from there (same point where RTC receives the prefix).
 - **Counting cost:** the processor's `denoiser_calls` / `vjp_calls` counters are logged per episode
