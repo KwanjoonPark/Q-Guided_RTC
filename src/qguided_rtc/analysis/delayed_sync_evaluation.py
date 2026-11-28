@@ -304,7 +304,7 @@ def fig_timeline(prefix: Path, ep: pd.DataFrame) -> str | None:
     from matplotlib.patches import Patch
 
     ax.legend(handles=[Patch(color=COLOR["motion"], label="execute"), Patch(color=COLOR["hold"], label="hold (inference)")],
-              loc="lower right", fontsize=7, ncol=2)  # fmt: skip
+              loc="upper center", bbox_to_anchor=(0.5, -0.28), fontsize=7, ncol=2)  # fmt: skip
     ax.set_title(f"Execution timeline, delayed sync with measured latency — {eid} (first episode successful under all three)", fontsize=9)
     save(fig, prefix, "fig6_execution_timeline", pd.DataFrame(rows))
     plt.close(fig)
