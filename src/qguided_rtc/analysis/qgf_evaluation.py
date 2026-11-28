@@ -405,7 +405,7 @@ def test_section(X: dict, tag: str, pairs: list[tuple[str, str]], ref: pd.DataFr
                       f"{metrics._fmt(r['latency_mean_ms'], '.0f')} / {metrics._fmt(r['latency_p95_ms'], '.0f')}",
                       f"{r['policy_calls_per_episode']:.1f}", f"{r['inference_time_per_episode_s']:.2f}", metrics._fmt(r["gpu_peak_mem_allocated_gb"], ".2f"),
                       metrics._fmt(e["critic_calls"].mean() if "critic_calls" in e else np.nan, ".0f"),
-                      metrics._fmt((e["critic_ms_total"] / e["n_policy_calls"]).mean() if "critic_ms_total" in e else np.nan, ".1f"),
+                      metrics._fmt((e["critic_ms_total"] / e["n_policy_calls"]).median() if "critic_ms_total" in e else np.nan, ".1f"),  # median: job warm-up
                       metrics._fmt(e["guidance_norm_mean"].mean() if "guidance_norm_mean" in e else np.nan, ".1f"),
                       metrics._fmt(e["base_velocity_norm_mean"].mean() if "base_velocity_norm_mean" in e else np.nan, ".1f"),
                       metrics._fmt(e["q_chunk_mean"].mean() if "q_chunk_mean" in e else np.nan, ".3f"),
