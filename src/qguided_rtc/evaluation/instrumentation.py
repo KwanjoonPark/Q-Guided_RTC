@@ -63,6 +63,16 @@ def _fingerprint(tensor: torch.Tensor) -> str:
     return f"{float(t.sum()):.9e}|{float(t.abs().sum()):.9e}|{float((t * weights).sum()):.9e}"
 
 
+def set_init_state_id(env, value: int) -> None:
+    """Point the (single, in-process) LiberoEnv of a LeRobot vector env at init state `value` for its next reset."""
+    if getattr(env, "use_async_envs", False):
+        raise ValueError("eval.init_state_ids needs eval.use_async_envs=false")
+    if hasattr(env, "_build"):  # lerobot.sim.local_vector_env.LocalVectorEnv builds its envs lazily
+        env._build()
+    inner = env._envs[0] if hasattr(env, "_envs") else env.envs[0]
+    getattr(inner, "unwrapped", inner).init_state_id = int(value)  # read by LiberoEnv.reset (called next)
+
+
 @dataclass
 class EvalRecorder:
     warmup_chunks: int = 1
@@ -259,7 +269,7 @@ class EvalRecorder:
                 if n_envs != 1:
                     raise ValueError("eval.init_state_ids needs eval.batch_size=1")
                 init_state_id = int(self.init_state_ids[rollout_index % len(self.init_state_ids)])
-                env.envs[0].unwrapped.init_state_id = init_state_id  # read by LiberoEnv.reset (called next)
+                set_init_state_id(env, init_state_id)
             if self.scheduler is not None:
                 if n_envs != 1:
                     raise ValueError("chunk scheduling needs eval.batch_size=1")
