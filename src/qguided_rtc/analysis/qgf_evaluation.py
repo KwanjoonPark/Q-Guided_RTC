@@ -26,7 +26,7 @@ from qguided_rtc.evaluation.sweep import arm_names, list_suite_tasks
 from qguided_rtc.utils.config import load_config, load_experiment_config
 
 REPO_ROOT = Path(qguided_rtc.__file__).resolve().parents[2]
-CONFIGS = {"collect": "exp004_collect", "val": "exp004_val_qgf", "cand": "exp004_val_candidates",
+CONFIGS = {"collect": "exp004_collect", "val": "exp004_val_qgf", "val-low": "exp004_val_qgf_low", "cand": "exp004_val_candidates",
            "A": "exp004_a_sync_qgf", "B": "exp004_b_async_qgf"}  # fmt: skip
 SUITES = ["libero_spatial", "libero_object", "libero_goal", "libero_10"]
 SL = metrics.SUITE_LABELS
@@ -266,9 +266,28 @@ def fig_candidates(prefix: Path, cand_rows: pd.DataFrame) -> str:
 
 
 # ---------------------------------------------------------------------------------------------- weight sweep
+def chunk_diagnostics(ep: pd.DataFrame) -> pd.DataFrame:
+    """Per episode from its trajectory: share of executed chunks with Q̄ > 1 (outside the return range), mean ensemble
+    std, and the first chunk's executed prefix (for the paired deviation from the base arm)."""
+    out = []
+    for _, row in ep.iterrows():
+        with np.load(Path(row["run_dir"]) / row["trajectory_path"]) as z:
+            q = z["chunk_q"] if "chunk_q" in z.files else np.array([np.nan])
+            sd = z["chunk_q_std"] if "chunk_q_std" in z.files else np.array([np.nan])
+            out.append({"episode_id": row["episode_id"], "method": row["method"], "frac_q_above_1": float(np.mean(q > 1.0)),
+                        "ensemble_std_mean": float(np.nanmean(sd)), "first_prefix": z["chunks_norm"][0, :25].copy()})  # fmt: skip
+    return pd.DataFrame(out)
+
+
 def weight_sweep(V: dict) -> tuple[pd.DataFrame, str, dict]:
     ep = V["ep"]
     w_of = {a: (0.0 if a == "base_s25" else V["weights"].get(a)) for a in V["arms"]}
+    V["arms"] = sorted(V["arms"], key=lambda a: w_of[a])
+    diag = chunk_diagnostics(ep)
+    base_first = diag[diag["method"] == "base_s25"].set_index("episode_id")["first_prefix"]
+    diag["first_chunk_deviation"] = [float(np.linalg.norm(r["first_prefix"] - base_first[r["episode_id"]], axis=-1).mean())
+                                     if r["episode_id"] in base_first.index else np.nan for _, r in diag.iterrows()]  # fmt: skip
+    diag = diag.drop(columns="first_prefix").set_index(["method", "episode_id"])
     rows = []
     for arm in V["arms"]:
         e = ep[ep["method"] == arm]
@@ -282,7 +301,9 @@ def weight_sweep(V: dict) -> tuple[pd.DataFrame, str, dict]:
                          "guidance_norm": float(g["guidance_norm_mean"].mean()) if "guidance_norm_mean" in g else np.nan,
                          "velocity_norm": float(g["base_velocity_norm_mean"].mean()) if "base_velocity_norm_mean" in g else np.nan,
                          "q_tweedie_gain": float(g["q_tweedie_gain_mean"].mean()) if "q_tweedie_gain_mean" in g else np.nan,
-                         "success_step_mean": float(g.loc[g["success"].astype(bool), "n_steps"].mean())})  # fmt: skip
+                         "success_step_mean": float(g.loc[g["success"].astype(bool), "n_steps"].mean()),
+                         **{k: float(diag.loc[[(arm, i) for i in g["episode_id"]], k].mean())
+                            for k in ("frac_q_above_1", "ensemble_std_mean", "first_chunk_deviation")}})  # fmt: skip
     df = pd.DataFrame(rows)
     pooled = df[(df["suite"] == "pooled") & (df["arm"] != "base_s25")].sort_values(["successes", "weight"], ascending=[False, True])
     sel = pooled.iloc[0]
@@ -294,16 +315,18 @@ def weight_sweep(V: dict) -> tuple[pd.DataFrame, str, dict]:
                  "pooled_episodes": int(sel["episodes"]), "base_pooled_successes": int(base_pooled["successes"]),
                  "per_task_best_weight_not_used": per_task_best}  # fmt: skip
     arms = list(V["arms"])
-    hdr = ["Arm", *[SL[s] for s in SUITES], "Pooled (95% CI)", "Q̄ chunk mean", "‖ĝ‖ / ‖v‖", "Tweedie Q̄ gain"]
+    hdr = ["Arm", *[SL[s] for s in SUITES], "Pooled (95% CI)", "Q̄ chunk mean", "Chunks with Q̄ > 1", "Ensemble std",
+           "First-chunk ‖Δa‖ vs base", "‖ĝ‖ / ‖v‖", "Tweedie Q̄ gain"]
     body = []
     for arm in arms:
         g = df[df["arm"] == arm].set_index("suite")
         body.append([arm_label(arm, V["weights"]) if arm != "base_s25" else "Base s=25",
                      *[f"{100 * g.loc[s, 'sr']:.1f}" for s in SUITES], sr_cell(int(g.loc["pooled", "successes"]), int(g.loc["pooled", "episodes"])),
-                     metrics._fmt(g.loc["pooled", "q_chunk_mean"], ".3f"),
+                     metrics._fmt(g.loc["pooled", "q_chunk_mean"], ".3f"), f"{100 * g.loc['pooled', 'frac_q_above_1']:.1f}%",
+                     metrics._fmt(g.loc["pooled", "ensemble_std_mean"], ".3f"), metrics._fmt(g.loc["pooled", "first_chunk_deviation"], ".2f"),
                      f"{metrics._fmt(g.loc['pooled', 'guidance_norm'], '.1f')} / {metrics._fmt(g.loc['pooled', 'velocity_norm'], '.1f')}",
                      metrics._fmt(g.loc["pooled", "q_tweedie_gain"], ".3f")])  # fmt: skip
-    return df, _md_table(hdr, body, ["l"] + ["r"] * 8), selection
+    return df, _md_table(hdr, body, ["l"] + ["r"] * 11), selection
 
 
 def fig_weight_sweep(prefix: Path, df: pd.DataFrame, selection: dict) -> str:
@@ -527,6 +550,11 @@ def main(argv: list[str] | None = None) -> None:
         if "val" in args.only:
             V = load("val")
             gate(V)
+            if "val-low" in CONFIGS and (REPO_ROOT / "configs/experiment" / f"{CONFIGS['val-low']}.yaml").exists():
+                L = load("val-low")  # D27 extension: same validation episodes, smaller weights
+                gate(L)
+                V = {**V, "ep": pd.concat([V["ep"], L["ep"]], ignore_index=True), "tk": pd.concat([V["tk"], L["tk"]], ignore_index=True),
+                     "arms": [*V["arms"], *L["arms"]], "weights": {**V["weights"], **L["weights"]}}  # fmt: skip
             df, md, sel = weight_sweep(V)
             df.to_csv(f"{tp}_val_weight_sweep.csv", index=False)
             Path(f"{tp}_val_weight_sweep.md").write_text("## Guidance-weight sweep (validation init states 42–49 × 2 = 16 episodes per task)\n\n" + md +
