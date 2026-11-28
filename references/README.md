@@ -30,5 +30,7 @@ PDFs under `papers/` are local copies downloaded from arxiv.org for reading. The
 - Related work seen while verifying (not yet read or verified in depth): Q-learning with Adjoint Matching
   (arXiv 2601.14234); Guided Action Flow: Value-Guided Sampling for Frozen VLA Policies (arXiv 2607.02092) --
   reportedly guides a frozen SmolVLA with a critic, so it may be close prior work for E2/E3.
-- Already in the workspace (outside this repo): `../paper/` holds the RTC and QGF PDFs; `../qgf/` and
+- **Critic training in QGF and AGF** (input, chunk-level Q, data, reward, shared critic, validity under RTC):
+  `notes/critic_training_qgf_agf.md` (2026-11-28, written before Phase 2).
+- Already in the workspace (outside this repo): `../paper/` holds the RTC, QGF (v1) and AGF PDFs; `../qgf/` and
   `../real-time-chunking-kinetix-main/` hold their reference implementations (see `dependencies.lock.yaml`).
