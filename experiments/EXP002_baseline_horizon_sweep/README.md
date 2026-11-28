@@ -297,3 +297,19 @@ eval "$(python -m qguided_rtc.utils.egl --env-for-gpu 1)"
 python -m qguided_rtc.evaluation.libero_eval --config configs/experiment/exp002_baseline_horizon_sweep.yaml \
     --method base_s25 --set "eval.suites=[libero_goal]"
 ```
+
+## Stop-and-go comparison videos (added 2026-11-29, no new rollouts)
+
+The rollout and demo videos show one frame per env step at 20 fps, so the synchronous inference wait is invisible.
+`python -m qguided_rtc.evaluation.stop_and_go_video --config configs/experiment/exp002_baseline_horizon_sweep.yaml`
+inserts each chunk's recorded latency as frozen frames and shows S50 / S25 / S10 side by side
+(`$QRTC_OUTPUT_ROOT/EXP002/stop_and_go/<suite>_task<t>_ep0_S50-S25-S10.mp4`, timeline JSON, `index.csv`). A
+visualisation of the recorded synchronous rollouts, not a hold-action rollout.
+
+| Episode | S50 | S25 | S10 (completion on the 20 Hz clock incl. inference wait) |
+|---|---:|---:|---:|
+| libero_spatial/1/0 | 6.85 s | 7.85 s | 10.70 s |
+| libero_object/1/0 | 7.50 s | 8.45 s | 11.75 s |
+| libero_goal/2/0 | 5.35 s | 6.05 s | 8.50 s |
+| libero_10/1/0 | 14.30 s | 16.15 s | 31.20 s |
+

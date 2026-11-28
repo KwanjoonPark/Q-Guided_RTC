@@ -171,3 +171,21 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   indices that are never executed. No QGF effect is distinguishable from noise.
 - Process: the first EXP004 latency-benchmark run failed before timing (missing import, run kept as `failed`); one
   QGF preflight episode (`qgf_preflight`, tag `smoke`) and a 5-rollout pilot preceded the runs.
+
+## 2026-11-29 — Stop-and-go videos for the synchronous EXP002 rollouts
+
+- Verified that every rollout / demo video omits the synchronous inference wait: LeRobot renders after reset and after
+  every step and keeps frames[: done + 1], so a video holds exactly n_steps frames at 20 fps (e.g. libero_10/3/0 S10:
+  299 frames = 15.0 s of video vs 14.6 s of recorded chunk inference that never appears).
+- `qguided_rtc.evaluation.stop_and_go_video` re-times the existing raw videos with the recorded per-chunk latency
+  (`latency.csv`) as frozen frames (INFERENCING) between 20 Hz execution frames (EXECUTING), three panels S50 / S25 /
+  S10, SUCCESS held for conditions that finish first. No new rollout; existing files only read. It is a visualisation,
+  not a hold-action rollout. Episodes (rule: lowest task id per suite whose episode 0 succeeded under all three
+  horizons with identical init state, complete latency record and no warm-up chunk): libero_spatial/1, libero_object/1,
+  libero_goal/2, libero_10/1. Stop-and-go completion S50 / S25 / S10: 6.85 / 7.85 / 10.70 s, 7.50 / 8.45 / 11.75 s,
+  5.35 / 6.05 / 8.50 s, 14.30 / 16.15 / 31.20 s. Output: `outputs/EXP002/stop_and_go/` (+ timeline JSON per video).
+- Data limits: EXP002 rendered episode 0 of each task only (D14), so only those episodes can be visualised; task 0's
+  episode 0 contains each job's warm-up chunk (not a steady-state latency) and is excluded; latencies were measured
+  with 4 concurrent jobs (K22); `latency.csv` stores durations per chunk, not wall-clock timestamps, so simulator
+  overhead between steps is not reconstructed (the clock is the 20 Hz control clock); the observation after the final
+  step is not in LeRobot's video, so the SUCCESS frame is the last recorded observation.

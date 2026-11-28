@@ -40,6 +40,7 @@ Status legend: **open** (unresolved / limitation), **mitigated** (workaround in 
 | K27 | Rollout latencies of B–D measured with 6 concurrent jobs | open (by design) | Two jobs per GPU (D22): chunk latencies in the B–D tables are 10–20 % above the controlled benchmark (e.g. naive 538 vs 481 ms, full RTC 1267 vs 1149 ms). Fixed-delay outcomes do not depend on them; latency claims use the benchmark (`EXP003_latency.md`). |
 | K28 | Critic data has few failures | open (Phase 2 limitation) | 100 synchronous rollouts per task on init states 10–49: 95 / 94 / 92 / 53 % success; validation splits hold 2 / 0 / 3 / 7 failures, so outcome metrics (AUROC, candidate ranking) are near-uninformative for three tasks. More failures need more rollouts (≈ 10× for ~50 failures at a 5 % failure rate) or perturbed / weaker data-collection policies. |
 | K29 | Gradient guidance exploits the critic | open (finding) | QGF at w ≥ 0.25 (norm-matched) raises Q̄ of executed chunks while success falls; Q̄ > 1 (outside the return range) in 10–31 % of chunks and ensemble std rises — guidance leaves the region the critic was trained on (0.4–1.6 k training transitions per task). |
+| K30 | Rollout videos hide the synchronous inference wait | open (by design; visualisation available) | One frame per env step at 20 fps: a synchronous rollout's video plays as if inference were free (S10 waits ~0.5 s every 10 steps). `evaluation/stop_and_go_video.py` re-times EXP002 episodes with the recorded latency (`outputs/EXP002/stop_and_go/`). |
 
 ## Process issues (resolved)
 
