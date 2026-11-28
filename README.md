@@ -6,7 +6,7 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 
 | ID | Method | Status |
 |---|---|---|
-| E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002) |
+| E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002), with measured-latency waiting (EXP005) |
 | E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003) |
 | E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004) |
 | E3 | SmolVLA + RTC + QGF | planned |
@@ -118,6 +118,21 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   QGF at AGF's weights (0.25–4) lowers validation success (82.8 % → 0–55 %) while the critic's Q̄ rises; at the
   selected w = 0.05 the test result is 77.5 % vs 75.0 % base (2 / 1 discordant), i.e. no measurable effect; +60 ms per
   chunk. No AGF network yet. Integration points: `docs/architecture.md` §4.
+- **EXP005 (Phase 0.5 supplement): EXP002's horizons with the measured inference time held in the simulator**
+  (delayed sync: the robot holds with a zero end-effector delta for d = ceil(latency × 20 Hz) env steps per chunk,
+  first chunk included), 40 tasks × 10 episodes × 3 horizons, paired with EXP002 —
+  `experiments/EXP005_delayed_sync_measured/README.md`:
+
+  | Method | Spatial | Object | Goal | Long | Average (95% CI) | Completion s | Hold ratio |
+  |---|---:|---:|---:|---:|---:|---:|---:|
+  | Sync-S50 / S25 / S10 (EXP002) | 62 / 73 / 76 | 60 / 80 / 91 | 70 / 81 / 86 | 53 / 69 / 71 | 61.3 / 75.8 / 81.0 | 7.3 / 7.5 / 7.5 | – |
+  | DelayedSync-S50 | 57.0 | 63.0 | 71.0 | 50.0 | 60.2 (55–65) | 8.8 | 18.5 % |
+  | DelayedSync-S25 | 71.0 | 68.0 | 76.0 | 61.0 | 69.0 (64–73) | 10.4 | 30.7 % |
+  | DelayedSync-S10 | 74.0 | 33.0 | 70.0 | 47.0 | 56.0 (51–61) | 12.8 | 51.7 % |
+
+  With real waiting S25 is best; S10 falls from best to worst (paired −25.0 pts vs sync; about half of its lost
+  episodes ran out of LIBERO's step limit, which counts holds, K32). The longer success steps are the holds:
+  motion steps on common successes are unchanged (−1 to −8 on average).
 
 ### Multi-arm evaluation (EXP002)
 
@@ -148,6 +163,17 @@ python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp004_val_qg
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp004_a_sync_qgf.yaml --gpus 1,2,3     # test
 python -m qguided_rtc.analysis.qgf_evaluation                                                              # tables + figures
 ```
+
+### Measured-latency delayed sync (EXP005)
+
+```bash
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp005_verify.yaml --gpus 1,2,3                 # correctness
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp005_delayed_sync_measured.yaml --gpus 1,2,3  # 1 job / GPU
+python -m qguided_rtc.analysis.delayed_sync_evaluation                                                             # tables + figures
+```
+
+Tables: `reports/tables/EXP005_*`; figures: `reports/figures/EXP005_fig1–6`; demo videos:
+`outputs/EXP005/demo_videos/main/<arm>/<suite>/`; comparison videos: `outputs/EXP005/comparison_videos/<name>/`.
 
 ## Next phases
 

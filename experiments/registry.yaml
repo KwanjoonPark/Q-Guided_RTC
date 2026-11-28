@@ -36,3 +36,10 @@ experiments:
     critic_runs: [run_20261128-135658_critic_fa1dec, run_20261128-135658_critic-v_8f8e4b]
     configs: [configs/experiment/exp004_collect_pilot.yaml, configs/experiment/exp004_val_qgf_low.yaml, configs/experiment/exp004_collect.yaml, configs/training/critic_exp004.yaml, configs/experiment/exp004_val_qgf.yaml, configs/experiment/exp004_val_candidates.yaml, configs/experiment/exp004_a_sync_qgf.yaml, configs/experiment/exp004_b_async_qgf.yaml, configs/method/qgf.yaml]
     readme: experiments/EXP004_critic_qgf/README.md
+  EXP005:
+    name: delayed_sync_measured
+    description: "Phase 0.5 supplement: EXP002's horizons s = 50 / 25 / 10 with the measured chunk latency held in the simulator (delayed sync, first chunk held, holds in the step budget), 40 tasks x 10 episodes, paired with EXP002"
+    status: completed   # 1,200 main + 50 verify episodes; EXP002 pairing gate passed (reports/tables/EXP005_integrity.json)
+    sweeps: {verify: sweep_20261129-014605, main_task0: sweep_20261129-015234, main_tasks1_9: sweep_20261129-021523}
+    configs: [configs/experiment/exp005_verify.yaml, configs/experiment/exp005_delayed_sync_measured.yaml, configs/method/delayed_sync.yaml]
+    readme: experiments/EXP005_delayed_sync_measured/README.md
