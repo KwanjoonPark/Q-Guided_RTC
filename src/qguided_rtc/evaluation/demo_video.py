@@ -258,7 +258,7 @@ def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
     out = []
     for k in range(n + 1):
         j = int(np.searchsorted(req, min(k, n - 1), side="right")) - 1
-        holds = int((src[: min(k + 1, n)] < 0).sum())
+        holds = int((src[: min(k, n)] < 0).sum())  # hold steps completed before this frame's step (<= elapsed t)
         status = "INFERENCING" if k < n and src[k] < 0 else "EXECUTING"
         text = (f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · delay {int(dly[j])} steps · "
                 f"hold {holds / fps:.2f} s")
