@@ -5,8 +5,8 @@ policy acts on at step k (rendered after reset and after every step; `lerobot_ev
 synchronous simulator pauses during chunk inference, so the inference latency never appears in the video timeline.
 
 This module re-times the existing raw videos on a 20 Hz robot clock without any new rollout:
-  * at every chunk request (env step r = 0, s, 2s, …, from `latency.csv`), frame r is frozen for the latency recorded for
-    that chunk (`chunk_ms`, CUDA-synchronised; status INFERENCING),
+  * at every chunk request (env step r = 0, s, 2s, …, from `latency.csv`), frame r is shown unchanged for the latency
+    recorded for that chunk (`chunk_ms`, CUDA-synchronised); only the status badge says INFERENCING,
   * the next min(s, remaining) env steps play one frame per 50 ms (status EXECUTING),
   * a finished condition keeps its last frame with the SUCCESS banner until the slowest one ends (+ 2 s).
 It is a visualisation of the recorded synchronous rollout with its recorded inference waits inserted — NOT a rollout in
@@ -154,9 +154,6 @@ def panel(raw: np.ndarray, arm_label: str, fr: dict | None, rec: dict, done_at: 
     video = Image.fromarray(raw).resize((PANEL, PANEL), Image.Resampling.BICUBIC)
     if fr is None:
         video = success_banner(video, f"goal reached at step {rec['n_steps']}")
-    elif fr["status"] == "INFERENCING":  # amber border + slight dim: the robot waits for the chunk
-        video = Image.blend(video, Image.new("RGB", video.size, (0, 0, 0)), 0.18)
-        ImageDraw.Draw(video).rectangle([0, 0, PANEL - 1, PANEL - 1], outline=INFER_COLOR, width=6)
     img.paste(video, (0, strip_h))
     return img
 
@@ -203,7 +200,7 @@ class StreamWriter:
 
 
 # ---------------------------------------------------------------------------------------------- main
-def render(recs: list[dict], labels: list[str], out: Path, hold_s: float = 2.0) -> dict:
+def render(recs: list[dict], labels: list[str], out: Path, hold_s: float = 2.0, overwrite: bool = False) -> dict:
     ctx = _run_context(recs[0]["run_dir"])
     raws = [_read_frames(r["raw_video"]) for r in recs]
     for (frames, fps), r in zip(raws, recs, strict=True):
@@ -226,8 +223,8 @@ def render(recs: list[dict], labels: list[str], out: Path, hold_s: float = 2.0) 
     height = head.height + PANEL + 104 + foot.height
     height += height % 2
     out.parent.mkdir(parents=True, exist_ok=True)
-    if out.exists():
-        raise FileExistsError(out)
+    if out.exists() and not overwrite:
+        raise FileExistsError(f"{out} (pass --overwrite to regenerate this derived video)")
     writer = StreamWriter(out, width, height, FPS)
     for i in range(total):
         canvas = Image.new("RGB", (width, height), BG)
@@ -259,6 +256,7 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--config", required=True, type=Path)
     cli.add_argument("--episodes", nargs="*", help="suite/task/episode (default: first eligible task per suite)")
     cli.add_argument("--out-dir", type=Path)
+    cli.add_argument("--overwrite", action="store_true", help="regenerate existing stop-and-go videos (derived files only)")
     args = cli.parse_args(argv)
     cfg = load_experiment_config(args.config)
     arms = list(cfg["sweep"]["methods"])  # EXP002: base_s50, base_s25, base_s10
@@ -282,13 +280,14 @@ def main(argv: list[str] | None = None) -> None:
             raise SystemExit(f"{suite}/{task}/{k} is not eligible (success in all arms, same init state, complete latency, no warm-up)")
         labels = [f"Base-S{horizons[a]}" for a in arms]
         out = out_dir / f"{suite}_task{task}_ep{k}_{'-'.join(l.split('-')[1] for l in labels)}.mp4"
-        meta = render(recs, labels, out)
+        meta = render(recs, labels, out, overwrite=args.overwrite)
         print(f"[stop-and-go] {suite}/{task}/{k}: " + " | ".join(f"{a['label']} done at {a['stop_and_go_completion_s']:.2f} s "
               f"(video {a['original_video_s']:.2f} s + inference {a['inference_total_s']:.2f} s)" for a in meta["arms"]) + f" -> {out}", flush=True)
         index += [{"video": out.name, "episode_id": meta["episode_id"], **{k2: a[k2] for k2 in ("label", "execution_horizon", "n_steps",
                    "policy_calls", "inference_total_s", "stop_and_go_completion_s", "original_video_s")}} for a in meta["arms"]]  # fmt: skip
     path = out_dir / "index.csv"
-    old = list(csv.DictReader(open(path))) if path.exists() else []
+    new_videos = {r["video"] for r in index}
+    old = [r for r in csv.DictReader(open(path)) if r["video"] not in new_videos] if path.exists() else []
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(index[0]))
         w.writeheader()
