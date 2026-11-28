@@ -1,0 +1,31 @@
+# EXP005 correctness checks (libero_spatial task 0, 10 episodes, before the main run):
+#   ds_s{50,25,10}_d0     delay 0 (+ warm-up calls)  -> must equal EXP002 base_s{50,25,10}
+#   ds_s25_d10_fixed      fixed d = 10, first chunk at t = 0 -> must equal EXP003 delayedsync_s25_d10 (Experiment A)
+#   ds_s10_measured       measured latency (main-run settings) -> holds == ceil(latency x 20), frames == steps
+experiment_id: EXP005
+run_tag: verify
+defaults: {policy: smolvla, benchmark: libero, method: delayed_sync}
+seed: 42
+eval:
+  suites: [libero_spatial]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is steady
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]            # one rollout job per GPU: measured latency must not include GPU contention
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: ds_s50_d0, method: delayed_sync, set: {method.execution.horizon: 50, method.execution.delay: 0, method.execution.warmup_calls: 2}}
+    - {name: ds_s25_d0, method: delayed_sync, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.warmup_calls: 2}}
+    - {name: ds_s10_d0, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.warmup_calls: 2}}
+    - {name: ds_s25_d10_fixed, method: delayed_sync, set: {method.execution.horizon: 25, method.execution.delay: 10}}
+    - {name: ds_s10_measured, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2}}
