@@ -32,6 +32,7 @@ experiments:
   EXP004:
     name: critic_qgf
     description: "Phase 2: task-specific chunk critic (AGF / QPILOTS recipe) for the frozen SmolVLA on 4 LIBERO tasks, QGF validation (sync s=25) and a naive-async transfer diagnostic"
-    status: running
-    configs: [configs/experiment/exp004_collect_pilot.yaml, configs/experiment/exp004_collect.yaml, configs/training/critic_exp004.yaml, configs/experiment/exp004_val_qgf.yaml, configs/experiment/exp004_val_candidates.yaml, configs/experiment/exp004_a_sync_qgf.yaml, configs/experiment/exp004_b_async_qgf.yaml, configs/method/qgf.yaml]
+    status: completed   # 1,389 episodes, 8 critics, latency benchmark; all integrity gates passed
+    critic_runs: [run_20261128-135658_critic_fa1dec, run_20261128-135658_critic-v_8f8e4b]
+    configs: [configs/experiment/exp004_collect_pilot.yaml, configs/experiment/exp004_val_qgf_low.yaml, configs/experiment/exp004_collect.yaml, configs/training/critic_exp004.yaml, configs/experiment/exp004_val_qgf.yaml, configs/experiment/exp004_val_candidates.yaml, configs/experiment/exp004_a_sync_qgf.yaml, configs/experiment/exp004_b_async_qgf.yaml, configs/method/qgf.yaml]
     readme: experiments/EXP004_critic_qgf/README.md

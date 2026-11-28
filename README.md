@@ -8,7 +8,7 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 |---|---|---|
 | E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002) |
 | E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003) |
-| E2 | SmolVLA + QGF | planned |
+| E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004) |
 | E3 | SmolVLA + RTC + QGF | planned |
 | E4 | SmolVLA + AGF | planned |
 | E5 | SmolVLA + RTC + AGF | planned |
@@ -84,7 +84,7 @@ top, VLA info top-left, task info top-right, SUCCESS/FAILURE at the end) and the
 rendered by default. Runs before 2026-11-27 02:05 keep raw `videos/` + annotated `demo_videos/`. Run directories are never
 reused. Field definitions: `docs/experiment_protocol.md`.
 
-## Current status (Phase 1)
+## Current status (Phase 2)
 
 - Pinned environment (LeRobot v0.7.0, hf-libero 0.1.5, torch 2.14.1+cu126) installed and verified; checkpoint
   `lerobot/smolvla_libero` @ `a24f1f38` (LIBERO-finetuned, the revision LeRobot's own LIBERO CI uses).
@@ -112,7 +112,12 @@ reused. Field definitions: `docs/experiment_protocol.md`.
 
   RTC makes chunk switches smoother but does not change success at d = 10 (paired Δ vs naive +0.7 pts, 95% CI
   −1.7 to +3.3); full-VJP RTC takes 1.15 s per chunk on the V100 (2.4× base), too slow for its own delay budget.
-- No QGF/AGF code yet. Integration points: `docs/architecture.md` §4.
+- **EXP004 (Phase 2): task-specific chunk critic (AGF / QPILOTS recipe) + QGF on task 0 of each suite** —
+  `experiments/EXP004_critic_qgf/README.md`. The critics learn time-to-success but do not rank actions (first-chunk
+  AUROC 0.26–0.68, below the observation-only control on two tasks; 100 rollouts give 5–8 failures on three tasks).
+  QGF at AGF's weights (0.25–4) lowers validation success (82.8 % → 0–55 %) while the critic's Q̄ rises; at the
+  selected w = 0.05 the test result is 77.5 % vs 75.0 % base (2 / 1 discordant), i.e. no measurable effect; +60 ms per
+  chunk. No AGF network yet. Integration points: `docs/architecture.md` §4.
 
 ### Multi-arm evaluation (EXP002)
 
@@ -133,6 +138,16 @@ python -m qguided_rtc.analysis.rtc_evaluation                                   
 
 Tables: `reports/tables/EXP003_*`; figures: `reports/figures/EXP003_fig1–7`; demo videos:
 `outputs/EXP003/demo_videos/<A–E>/<arm>/<suite>/`.
+
+### Critic + QGF (EXP004)
+
+```bash
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp004_collect.yaml --gpus 1,2,3        # rollouts for the critic
+python -m qguided_rtc.critics.train --config configs/training/critic_exp004.yaml --tasks libero_spatial/0 ...
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp004_val_qgf.yaml --gpus 1,2,3        # weight sweep (validation)
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp004_a_sync_qgf.yaml --gpus 1,2,3     # test
+python -m qguided_rtc.analysis.qgf_evaluation                                                              # tables + figures
+```
 
 ## Next phases
 
