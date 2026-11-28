@@ -15,7 +15,7 @@ latency:
   warmup_chunks: 1
 method:
   critic:
-    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/CRITIC_RUN   # filled in after critic training (commit before running)
+    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/run_20261128-135658_critic_fa1dec   # critic run (critics/train.py)
 output:
   root: ${QRTC_OUTPUT_ROOT}
   demo_videos: true
@@ -33,4 +33,6 @@ latency_benchmark:         # python -m qguided_rtc.evaluation.latency_benchmark 
   n_warmup: 5
   n_timed: 25
   delay: 10
-  qgf: {checkpoint_dir: "${QRTC_CHECKPOINT_ROOT}/EXP004/critics/CRITIC_RUN", weight: W_SELECTED}
+  qgf: {checkpoint_dir: "${QRTC_CHECKPOINT_ROOT}/EXP004/critics/run_20261128-135658_critic_fa1dec", weight: W_SELECTED}
+analysis:                  # qguided_rtc.analysis.qgf_evaluation: V(s) control models (same data, no action input)
+  value_control_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/run_20261128-135658_critic-v_8f8e4b

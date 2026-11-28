@@ -16,7 +16,7 @@ latency:
   warmup_chunks: 1
 method:
   critic:
-    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/CRITIC_RUN   # filled in after critic training (commit before running)
+    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/run_20261128-135658_critic_fa1dec   # critic run (critics/train.py)
 output:
   root: ${QRTC_OUTPUT_ROOT}
   demo_videos: true
