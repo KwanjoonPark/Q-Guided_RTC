@@ -1,0 +1,899 @@
+{
+  "collect": {
+    "expected_episodes_per_method": 400,
+    "per_method": {
+      "collect_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 334,
+          "timeout": 66
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "sampling_seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_state_index": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_state_vector": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 400,
+        "of": 400,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/collect_s25/seed_1000/run_20261128-133731_collect_2a8a71",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/collect_s25/seed_1000/run_20261128-133731_collect_693e6b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/collect_s25/seed_1000/run_20261128-133731_collect_b78e0a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/collect_s25/seed_1000/run_20261128-133731_collect_fed3e1"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "cf3bc496ccf9447404b4877d3d9258a2cca62241"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "cand": {
+    "expected_episodes_per_method": 32,
+    "per_method": {
+      "cand_0": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 25,
+          "timeout": 7
+        },
+        "passed": true
+      },
+      "cand_1": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 27,
+          "timeout": 5
+        },
+        "passed": true
+      },
+      "cand_2": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 29,
+          "timeout": 3
+        },
+        "passed": true
+      },
+      "cand_3": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 28,
+          "timeout": 4
+        },
+        "passed": true
+      },
+      "cand_4": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 27,
+          "timeout": 5
+        },
+        "passed": true
+      },
+      "cand_5": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 26,
+          "timeout": 6
+        },
+        "passed": true
+      },
+      "cand_6": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 24,
+          "timeout": 8
+        },
+        "passed": true
+      },
+      "cand_7": {
+        "episodes": 32,
+        "unique_episode_ids": 32,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 27,
+          "timeout": 5
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 32,
+        "of": 32
+      },
+      "sampling_seed": {
+        "identical_across_methods": 32,
+        "of": 32
+      },
+      "init_state_index": {
+        "identical_across_methods": 32,
+        "of": 32
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 32,
+        "of": 32
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 32
+      },
+      "init_state_vector": {
+        "identical_across_methods": 32,
+        "of": 32
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 32,
+        "of": 32,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_0/seed_3000/run_20261128-155156_cand_854b73",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_0/seed_3000/run_20261128-155750_cand_1e0121",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_0/seed_3000/run_20261128-160519_cand_a2619a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_0/seed_3000/run_20261128-160535_cand_1006a0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_1/seed_3000/run_20261128-155156_cand_66b6ed",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_1/seed_3000/run_20261128-155809_cand_6cf98e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_1/seed_3000/run_20261128-160601_cand_2cc11a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_1/seed_3000/run_20261128-160701_cand_402ba8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_2/seed_3000/run_20261128-160025_cand_7e0c85",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_2/seed_3000/run_20261128-160259_cand_6befcf",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_2/seed_3000/run_20261128-160733_cand_850412",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_2/seed_3000/run_20261128-160758_cand_865d75",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_3/seed_3000/run_20261128-160042_cand_0dd5f4",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_3/seed_3000/run_20261128-160259_cand_9b1a41",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_3/seed_3000/run_20261128-160822_cand_eeab29",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_3/seed_3000/run_20261128-160855_cand_df54c1",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_4/seed_3000/run_20261128-155156_cand_6d280d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_4/seed_3000/run_20261128-160244_cand_81829d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_4/seed_3000/run_20261128-160855_cand_0e36d2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_4/seed_3000/run_20261128-160924_cand_cafd39",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_5/seed_3000/run_20261128-155156_cand_97c433",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_5/seed_3000/run_20261128-160317_cand_d5a5df",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_5/seed_3000/run_20261128-160934_cand_3ab0f2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_5/seed_3000/run_20261128-161013_cand_98d762",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_6/seed_3000/run_20261128-155745_cand_b4436c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_6/seed_3000/run_20261128-160340_cand_bdf685",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_6/seed_3000/run_20261128-161033_cand_df80e1",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_6/seed_3000/run_20261128-161047_cand_fe4f65",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_7/seed_3000/run_20261128-155747_cand_920353",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_7/seed_3000/run_20261128-160426_cand_0a978f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_7/seed_3000/run_20261128-161127_cand_527227",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/cand_7/seed_3000/run_20261128-161151_cand_7024eb"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "18e2a4d7c0efed737ac7b67d49d111934f30de3a",
+      "cd9b533c02b147893cf0b16fe6fabb864daba61b"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "val": {
+    "expected_episodes_per_method": 64,
+    "per_method": {
+      "base_s25": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 53,
+          "timeout": 11
+        },
+        "passed": true
+      },
+      "qgf_s25_w025": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 35,
+          "timeout": 29
+        },
+        "passed": true
+      },
+      "qgf_s25_w05": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 49,
+          "success": 15
+        },
+        "passed": true
+      },
+      "qgf_s25_w1": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 55,
+          "success": 9
+        },
+        "passed": true
+      },
+      "qgf_s25_w2": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 64
+        },
+        "passed": true
+      },
+      "qgf_s25_w4": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 64
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "sampling_seed": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "init_state_index": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 64
+      },
+      "init_state_vector": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 64,
+        "of": 64,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_2000/run_20261128-150621_val_ae0775",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_2000/run_20261128-151728_val_89c77f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_2000/run_20261128-152841_val_309e9d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_2000/run_20261128-153010_val_30db6b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w025/seed_2000/run_20261128-150621_val_380122",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w025/seed_2000/run_20261128-151821_val_3c90b8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w025/seed_2000/run_20261128-153031_val_32a31e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w025/seed_2000/run_20261128-153244_val_9e76ce",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w05/seed_2000/run_20261128-150621_val_40763c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w05/seed_2000/run_20261128-151957_val_2392fa",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w05/seed_2000/run_20261128-153333_val_caa745",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w05/seed_2000/run_20261128-153441_val_bd4bd2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w1/seed_2000/run_20261128-150621_val_1aa69d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w1/seed_2000/run_20261128-152114_val_40b633",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w1/seed_2000/run_20261128-153558_val_e08db4",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w1/seed_2000/run_20261128-153848_val_bc7701",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w2/seed_2000/run_20261128-152149_val_0fc451",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w2/seed_2000/run_20261128-152826_val_848339",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w2/seed_2000/run_20261128-153901_val_9af704",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w2/seed_2000/run_20261128-154246_val_15414c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w4/seed_2000/run_20261128-152447_val_ae3d42",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w4/seed_2000/run_20261128-152826_val_2cdbcb",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w4/seed_2000/run_20261128-154258_val_7fcdcb",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w4/seed_2000/run_20261128-154349_val_685e2b"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "0bc645e1402f5e74980e7150d94c81760fdbe0f0",
+      "18e2a4d7c0efed737ac7b67d49d111934f30de3a",
+      "bb09a6185b95e039b9c6e3ec7f83615dfa59675f"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "val-low": {
+    "expected_episodes_per_method": 64,
+    "per_method": {
+      "qgf_s25_w005": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 54,
+          "timeout": 10
+        },
+        "passed": true
+      },
+      "qgf_s25_w01": {
+        "episodes": 64,
+        "unique_episode_ids": 64,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 53,
+          "timeout": 11
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "sampling_seed": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "init_state_index": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 64
+      },
+      "init_state_vector": {
+        "identical_across_methods": 64,
+        "of": 64
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 64,
+        "of": 64,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w005/seed_2000/run_20261128-161336_val-low_06d401",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w005/seed_2000/run_20261128-161340_val-low_2b0a6c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w005/seed_2000/run_20261128-161436_val-low_6f86f8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w005/seed_2000/run_20261128-161802_val-low_67c276",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w01/seed_2000/run_20261128-155132_val-low_e53d79",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w01/seed_2000/run_20261128-160251_val-low_c1794e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w01/seed_2000/run_20261128-161838_val-low_1f9f54",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w01/seed_2000/run_20261128-162237_val-low_62d49c"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "18e2a4d7c0efed737ac7b67d49d111934f30de3a",
+      "cd9b533c02b147893cf0b16fe6fabb864daba61b"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "A": {
+    "expected_episodes_per_method": 40,
+    "per_method": {
+      "base_s25": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 30,
+          "timeout": 10
+        },
+        "passed": true
+      },
+      "qgf_s25_w0": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 30,
+          "timeout": 10
+        },
+        "passed": true
+      },
+      "qgf_s25_wsel": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 31,
+          "timeout": 9
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "sampling_seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_state_index": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 40
+      },
+      "init_state_vector": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 40,
+        "of": 40,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_42/run_20261128-162905_A_075b74",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_42/run_20261128-162905_A_78d098",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_42/run_20261128-163147_A_e824ed",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/base_s25/seed_42/run_20261128-163156_A_902532",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w0/seed_42/run_20261128-162905_A_2637d8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w0/seed_42/run_20261128-162905_A_53a01b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w0/seed_42/run_20261128-163212_A_b979da",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_w0/seed_42/run_20261128-163446_A_e0cc8e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_wsel/seed_42/run_20261128-162905_A_b4c5df",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_wsel/seed_42/run_20261128-162905_A_d66524",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_wsel/seed_42/run_20261128-163519_A_d1452e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/qgf_s25_wsel/seed_42/run_20261128-163525_A_98561e"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "1ac33ef0356edc8fd9065e1ad2391026bb0f4346",
+      "8198c34f33eab9c0be85d8a27de8ec890a22e678"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "B": {
+    "expected_episodes_per_method": 40,
+    "per_method": {
+      "naive_s25_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 24,
+          "timeout": 16
+        },
+        "passed": true
+      },
+      "naive_qgf_s25_d10": {
+        "episodes": 40,
+        "unique_episode_ids": 40,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 25,
+          "timeout": 15
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "sampling_seed": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_state_index": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 40
+      },
+      "init_state_vector": {
+        "identical_across_methods": 40,
+        "of": 40
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 40,
+        "of": 40,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_qgf_s25_d10/seed_42/run_20261128-163904_B_a54205",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_qgf_s25_d10/seed_42/run_20261128-163904_B_c05533",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_qgf_s25_d10/seed_42/run_20261128-164150_B_c7c428",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_qgf_s25_d10/seed_42/run_20261128-164156_B_d07273",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_s25_d10/seed_42/run_20261128-163904_B_02966f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_s25_d10/seed_42/run_20261128-163904_B_807262",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_s25_d10/seed_42/run_20261128-163904_B_8cd8b0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP004/libero/naive_s25_d10/seed_42/run_20261128-163904_B_ddb057"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "1ac33ef0356edc8fd9065e1ad2391026bb0f4346"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  }
+}

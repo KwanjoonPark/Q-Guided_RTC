@@ -1,0 +1,21 @@
+panel,arm,suite,sr,ci_low,ci_high
+A: synchronous s = 25,base_s25,libero_spatial,0.8,0.49016247153664183,0.9433178485456247
+A: synchronous s = 25,base_s25,libero_object,0.8,0.49016247153664183,0.9433178485456247
+A: synchronous s = 25,base_s25,libero_goal,1.0,0.7224672001371109,1.0
+A: synchronous s = 25,base_s25,libero_10,0.4,0.1681803297062362,0.6873262302663417
+A: synchronous s = 25,base_s25,all,0.75,0.5980603857923198,0.8581288136090369
+A: synchronous s = 25,qgf_s25_wsel,libero_spatial,0.9,0.5958499732047616,0.982123786904927
+A: synchronous s = 25,qgf_s25_wsel,libero_object,0.8,0.49016247153664183,0.9433178485456247
+A: synchronous s = 25,qgf_s25_wsel,libero_goal,0.9,0.5958499732047616,0.982123786904927
+A: synchronous s = 25,qgf_s25_wsel,libero_10,0.5,0.23659309051256405,0.763406909487436
+A: synchronous s = 25,qgf_s25_wsel,all,0.775,0.6249690325769,0.8768390867645925
+"B: naive async s = 25, d = 10 (sync critic)",naive_s25_d10,libero_spatial,0.7,0.39677814746114537,0.8922087325936989
+"B: naive async s = 25, d = 10 (sync critic)",naive_s25_d10,libero_object,0.6,0.3126737697336583,0.8318196702937637
+"B: naive async s = 25, d = 10 (sync critic)",naive_s25_d10,libero_goal,1.0,0.7224672001371109,1.0
+"B: naive async s = 25, d = 10 (sync critic)",naive_s25_d10,libero_10,0.1,0.017876213095072896,0.40415002679523837
+"B: naive async s = 25, d = 10 (sync critic)",naive_s25_d10,all,0.6,0.4459589366034619,0.7365167431570807
+"B: naive async s = 25, d = 10 (sync critic)",naive_qgf_s25_d10,libero_spatial,0.8,0.49016247153664183,0.9433178485456247
+"B: naive async s = 25, d = 10 (sync critic)",naive_qgf_s25_d10,libero_object,0.5,0.23659309051256405,0.763406909487436
+"B: naive async s = 25, d = 10 (sync critic)",naive_qgf_s25_d10,libero_goal,1.0,0.7224672001371109,1.0
+"B: naive async s = 25, d = 10 (sync critic)",naive_qgf_s25_d10,libero_10,0.2,0.056682151454375246,0.5098375284633582
+"B: naive async s = 25, d = 10 (sync critic)",naive_qgf_s25_d10,all,0.625,0.4703243913730111,0.7577702083276672

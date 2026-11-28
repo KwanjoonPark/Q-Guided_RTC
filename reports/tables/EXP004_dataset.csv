@@ -1,0 +1,13 @@
+suite,split,episodes,successes,failures,timeouts,other_terminations,nonfinite_episodes,transitions,init_states,mean_steps
+libero_spatial,train,84,81,3,3,0,0,352,32,86.86904761904762
+libero_spatial,val,16,14,2,2,0,0,77,8,103.0
+libero_spatial,all,100,95,5,5,0,0,429,40,89.45
+libero_object,train,84,78,6,6,0,0,554,32,154.10714285714286
+libero_object,val,16,16,0,0,0,0,96,8,138.4375
+libero_object,all,100,94,6,6,0,0,650,40,151.6
+libero_goal,train,84,79,5,5,0,0,507,32,139.32142857142858
+libero_goal,val,16,13,3,3,0,0,105,8,155.875
+libero_goal,all,100,92,8,8,0,0,612,40,141.97
+libero_10,train,84,44,40,40,0,0,1381,32,402.45238095238096
+libero_10,val,16,9,7,7,0,0,264,8,403.25
+libero_10,all,100,53,47,47,0,0,1645,40,402.58

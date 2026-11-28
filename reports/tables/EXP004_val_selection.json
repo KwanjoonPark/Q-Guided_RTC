@@ -1,0 +1,14 @@
+{
+  "rule": "max pooled validation successes over the 4 tasks; ties -> smaller w (protocol \u00a79)",
+  "selected_weight": 0.05,
+  "selected_arm": "qgf_s25_w005",
+  "pooled_successes": 54,
+  "pooled_episodes": 64,
+  "base_pooled_successes": 53,
+  "per_task_best_weight_not_used": {
+    "libero_spatial": 0.05,
+    "libero_object": 0.05,
+    "libero_goal": 0.05,
+    "libero_10": 0.05
+  }
+}
