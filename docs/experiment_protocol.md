@@ -208,3 +208,49 @@ anything not recorded is `N/A`, never imputed. Levels: **overall** (all episodes
 - **Per-step records.** Every episode stores `trajectories/<suite>_<task>/episode_<k>.npz`: executed actions
   (normalised and env space), the source chunk and index of every step, every generated chunk, request / release
   steps, d estimate / actual and latency per chunk.
+
+## 9. Critic and QGF evaluation (EXP004, Phase 2) — fixed before critic training and any QGF rollout
+
+- **Tasks.** Task 0 of libero_spatial / libero_object / libero_goal / libero_10; frozen `lerobot/smolvla_libero`
+  @ `a24f1f38`, H = 50, s = 25 synchronous (`configs/method/sync.yaml`), 10 flow steps, 20 Hz.
+- **Initial states.** LIBERO has 50 per task. **0–9 = test** (the EXP002 / EXP003 evaluation episodes, default reset
+  order, seed 42); **10–41 = critic training**, **42–49 = validation** (critic validation, guidance-weight selection,
+  candidate-action test). Splits are by init state, so no init state is in two splits; the data builder refuses
+  test states (`critics/data.py`). Collection and validation rollouts select their init states explicitly
+  (`eval.init_state_ids`, cycled) and use their own seeds (collection 1000, weight sweep 2000, candidates 3000), so
+  their noise never coincides with a test episode's. LIBERO's reset-order dependence of fixed objects (D17) makes
+  collection episodes of the same init state differ slightly; that is variation, not leakage.
+- **Data.** 100 synchronous rollouts per task (init states 10–49 cycled: 84 train, 16 validation episodes), every chunk's
+  policy input (both 360×360 views, normalised state), every chunk, executed actions, request steps, outcome, step cap.
+- **Transitions** (`critics/data.py`). One per chunk: s = policy input at the request step, a = chunk[:25] in the
+  policy's normalised action space (the executed prefix; for the last chunk the planned actions after the episode end
+  are kept, matching what the critic sees at inference), r = 1 on the last chunk of a successful episode else 0,
+  done on every episode's last chunk (success or step-cap timeout: no bootstrap past a timeout), discount γ^{n} with
+  n the env steps executed from the chunk (γ = 0.99 per env step), (s', a') = the next chunk of the same episode.
+  Episodes with non-finite actions or another termination are system errors and are excluded and counted.
+- **Critic** (`critics/model.py`, `configs/training/critic_exp004.yaml`; stated vs ours in D24): per task, 10 members,
+  4-layer CNN on the two views at 64×64 + state + 25×7 chunk, MLP 128×3, Q̄ = mean − 0.5·std; SARSA TD with the
+  pessimistic target ensemble, Adam 3e-4, clip 1.0, Polyak 0.005, 10k updates, batch 256, random-shift augmentation.
+  The EMA (target) weights are the deployed critic. A V(s) control model (same pipeline, no action input) is trained
+  on the same data.
+- **Critic validation** (validation init states; `critics/validate.py`): TD residual; Q̄ vs MC return (Pearson,
+  Spearman, MAE, 10-bin quantile calibration); AUROC for episode success (first chunk / all chunks) vs the V(s) control;
+  Q̄ by outcome; ensemble std; ∇ₐQ̄ norms, non-finite counts, float64 finite-difference check; action sensitivity
+  (Q̄ with the true chunk vs chunks of other states / Gaussian-perturbed chunks); candidate-action test: from each
+  validation init state, 8 different first chunks (first-chunk noise seeds 0–7, the rest of the episode identical
+  noise), executed to the end; Q̄(s₀, a_i) vs success.
+- **QGF** (`guidance/qgf.py`): x̂₀ = x_t − time·v, g = ∇_{x̂₀} Q̄ on x̂₀[:25, :7] (identity Jacobian), ĝ = g·‖v‖/(‖g‖+ε)
+  (norms over the real action dims of the whole chunk), v' = v − w·ĝ at every flow step, constant w.
+- **Weight selection** (validation only): w ∈ {0.25, 0.5, 1, 2, 4} vs base on init states 42–49 × 2 (16 episodes per
+  task and arm). The selected w maximises the success rate pooled over the 4 tasks (64 episodes); ties → smaller w.
+  Per-task optima are reported but not used. The test runs are made once with the selected w; no weight is changed
+  after seeing test results.
+- **Experiment A (test).** Base s = 25 vs QGF(w*) vs QGF(w = 0) on init states 0–9 of the 4 tasks (seed 42, paired
+  with EXP002 `base_s25`). QGF(w = 0) must reproduce the base arm bitwise (same chunks and actions; render noise
+  aside, D21).
+- **Experiment B (diagnostic).** Naive async (s = 25, d = 10) vs naive async + QGF(w*) with the *synchronous* critic,
+  same test episodes. The critic scores x̂₀[:25] while the controller executes the new chunk from index 10; logged:
+  Q̄ of both windows and the share of ‖∇Q̄‖² on the 10 indices that are never executed.
+- **Metrics.** `analysis/metrics.py` plus per episode: Q̄ of the first chunk and all chunks, critic calls and time,
+  ‖ĝ‖, ‖v‖, ‖∇Q̄‖, Q̄ gain of the Tweedie estimate along the flow (first → last step), non-finite guidance steps;
+  paired first-chunk Q̄ difference (same state and noise across arms). Latency from the controlled benchmark.

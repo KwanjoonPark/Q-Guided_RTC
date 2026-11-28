@@ -8,6 +8,8 @@ warm-up, and the variant order is rotated per observation. Variants:
   base_no_grad         plain sampling under no_grad outside inference_mode (the context guided sampling needs)
   rtc_identity         LeRobot v0.7.0 RTCProcessor (correction = weighted error, no network Jacobian)
   rtc_full             paper / official RTC (one VJP through the action expert per flow step)
+  qgf                  QGF without RTC (critic forward + backward per flow step; latency_benchmark.qgf: checkpoint_dir,
+                       weight; the task's critic is loaded per input)
 RTC uses method.rtc (beta, schedule), method.execution.horizon (s) and latency_benchmark.delay (d) of the config:
 prefix = previous chunk[s:], inference_delay = d, guided region H - s.
 
@@ -82,21 +84,27 @@ def sampling_context(variant: str):
             yield
 
 
-def set_variant(policy, variant: str, rtc: dict, guided_horizon: int):
+def set_variant(policy, variant: str, rtc: dict, guided_horizon: int, guidance=None):
+    """base_*: plain sampling; rtc_<jacobian>: RTC; qgf: QGF without RTC (hook carrier + `guidance`)."""
     if variant.startswith("base"):
         policy.config.rtc_config = None
         policy.init_rtc_processor()
         return None
-    return install_rtc(policy, max_guidance_weight=float(rtc["max_guidance_weight"]), schedule=rtc["schedule"],
-                       execution_horizon=guided_horizon, jacobian=variant.removeprefix("rtc_"))  # fmt: skip
+    jacobian = "identity" if variant == "qgf" else variant.removeprefix("rtc_")
+    proc = install_rtc(policy, max_guidance_weight=float(rtc.get("max_guidance_weight", 5.0)),
+                       schedule=rtc.get("schedule", "exp"), execution_horizon=guided_horizon, jacobian=jacobian)  # fmt: skip
+    proc.extra_guidance = guidance if variant == "qgf" else None
+    return proc
 
 
-def timed_chunk(policy, batch, noise, variant: str, prefix, d: int) -> tuple[torch.Tensor, float]:
-    kwargs = {} if variant.startswith("base") else {"inference_delay": d, "prev_chunk_left_over": prefix,
-                                                    "execution_horizon": prefix.shape[1]}  # fmt: skip
+def timed_chunk(policy, batch, noise, variant: str, prefix, d: int, guidance=None) -> tuple[torch.Tensor, float]:
+    kwargs = {} if variant.startswith(("base", "qgf")) else {"inference_delay": d, "prev_chunk_left_over": prefix,
+                                                             "execution_horizon": prefix.shape[1]}  # fmt: skip
     with sampling_context(variant):
         torch.cuda.synchronize()
         start = time.perf_counter()
+        if variant == "qgf":
+            guidance.begin_chunk(batch)  # critic image encoding is part of the guidance cost
         actions = policy.predict_action_chunk(dict(batch), noise=noise.clone(), **kwargs)
         torch.cuda.synchronize()
     return actions, (time.perf_counter() - start) * 1e3
@@ -144,14 +152,23 @@ def main(argv: list[str] | None = None) -> None:
             set_variant(policy, "base_inference_mode", rtc, chunk_size - s)
             prev, _ = timed_chunk(policy, batch, noise_prev, "base_inference_mode", None, d)
             prefix = prev[:, s:].clone()  # unexecuted rest of the previous chunk when the request is made at index s
+            guidance = None
+            if "qgf" in variants:
+                from qguided_rtc.critics.model import load_critic
+                from qguided_rtc.guidance.qgf import QGFGuidance
+
+                q = bench["qgf"]
+                critic = load_critic(Path(q["checkpoint_dir"]) / f"{suite}_{task_id}" / "critic.pt", device="cuda")
+                guidance = QGFGuidance(critic, float(q["weight"]))
             for variant in variants[k % len(variants):] + variants[: k % len(variants)]:
-                proc = set_variant(policy, variant, rtc, chunk_size - s)
+                proc = set_variant(policy, variant, rtc, chunk_size - s, guidance)
                 for _ in range(bench["n_warmup"]):
-                    timed_chunk(policy, batch, noise, variant, prefix, d)
+                    timed_chunk(policy, batch, noise, variant, prefix, d, guidance)
                 calls0 = (proc.denoiser_calls, proc.vjp_calls) if proc else (0, 0)
+                critic0 = guidance.critic_calls if guidance is not None else 0
                 torch.cuda.reset_peak_memory_stats()
                 for rep in range(bench["n_timed"]):
-                    actions, ms = timed_chunk(policy, batch, noise, variant, prefix, d)
+                    actions, ms = timed_chunk(policy, batch, noise, variant, prefix, d, guidance)
                     rows.append({"variant": variant, "suite": suite, "task_id": task_id, "rep": rep, "chunk_ms": ms})
                 err = (actions[0, : chunk_size - s].float() - prefix[0].float()).norm(dim=-1)
                 per_input.append({
@@ -161,6 +178,7 @@ def main(argv: list[str] | None = None) -> None:
                     "vjp_per_chunk": (proc.vjp_calls - calls0[1]) / bench["n_timed"] if proc else 0,
                     "frozen_prefix_error": float(err[:d].mean()), "overlap_error": float(err[d:].mean()),
                     "finite": bool(torch.isfinite(actions).all()),
+                    "critic_calls_per_chunk": (guidance.critic_calls - critic0) / bench["n_timed"] if variant == "qgf" else 0,
                 })  # fmt: skip
         set_variant(policy, "base_inference_mode", rtc, chunk_size - s)
         with open(run_dir / "latency.csv", "w", newline="") as f:
@@ -172,7 +190,7 @@ def main(argv: list[str] | None = None) -> None:
             "gpu": torch.cuda.get_device_name(), "devices": metadata["system"].get("devices"), "dtype": str(param.dtype),
             "chunk_size": chunk_size, "num_flow_steps": policy.config.num_steps, "execution_horizon_s": s,
             "inference_delay_d": d, "guided_region_H_minus_s": chunk_size - s, "control_hz": hz,
-            "max_guidance_weight": rtc["max_guidance_weight"], "schedule": rtc["schedule"],
+            "max_guidance_weight": rtc.get("max_guidance_weight"), "schedule": rtc.get("schedule"),
             "n_inputs": len(inputs), "n_warmup": bench["n_warmup"], "n_timed_per_input": bench["n_timed"],
             "inputs": [f"{suite}/{task_id}" for suite, task_id, _ in inputs], "variant_order": "rotated per input",
             "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
@@ -185,6 +203,7 @@ def main(argv: list[str] | None = None) -> None:
                 "overhead_vs_base_ms": lat["mean"] - base_mean if base_mean is not None else None,
                 "overhead_vs_base_ratio": lat["mean"] / base_mean if base_mean else None,
                 "nfe_per_chunk": max(p["nfe_per_chunk"] for p in info), "vjp_per_chunk": max(p["vjp_per_chunk"] for p in info),
+                "critic_calls_per_chunk": max(p["critic_calls_per_chunk"] for p in info),
                 "peak_mem_allocated_gb": max(p["peak_mem_allocated_gb"] for p in info),
                 "frozen_prefix_error_mean": sum(p["frozen_prefix_error"] for p in info) / len(info),
                 "overlap_error_mean": sum(p["overlap_error"] for p in info) / len(info),

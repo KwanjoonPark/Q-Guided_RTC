@@ -97,7 +97,7 @@ def train_task(cfg: dict, suite: str, task_id: int, out_dir: Path, device: str) 
         opt.step()
         polyak(target, online, float(tc["polyak"]))
         if step % int(tc["eval_every"]) == 0 or step == int(tc["updates"]):
-            curves.append({"update": step, "train_loss_batch": float(loss), "grad_norm": float(gnorm),
+            curves.append({"update": step, "train_loss_batch": float(loss.detach()), "grad_norm": float(gnorm),
                            "train_td": eval_td(online, target, train), "val_td": eval_td(online, target, val),
                            "elapsed_s": time.time() - t0})  # fmt: skip
             print(f"[critic] {suite}/{task_id} update {step}: train TD {curves[-1]['train_td']:.4f} "

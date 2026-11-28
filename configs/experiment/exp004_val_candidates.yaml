@@ -1,0 +1,36 @@
+# EXP004 critic validation by execution: from each VALIDATION init state, 8 different first chunks (noise seeds 0-7;
+# the rest of the episode uses identical per-episode noise across arms), base policy afterwards; Q̄(s0, a_i) vs success.
+experiment_id: EXP004
+run_tag: cand
+defaults: {policy: smolvla, benchmark: libero, method: sync}
+seed: 3000
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 8
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+  init_state_ids: [42, 43, 44, 45, 46, 47, 48, 49]   # validation init states only (protocol §9)
+latency:
+  warmup_chunks: 1
+method:
+  critic:
+    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/CRITIC_RUN   # filled in after critic training (commit before running)
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: cand_0, method: sync, set: {method.execution.first_chunk_noise_seed: 0}}
+    - {name: cand_1, method: sync, set: {method.execution.first_chunk_noise_seed: 1}}
+    - {name: cand_2, method: sync, set: {method.execution.first_chunk_noise_seed: 2}}
+    - {name: cand_3, method: sync, set: {method.execution.first_chunk_noise_seed: 3}}
+    - {name: cand_4, method: sync, set: {method.execution.first_chunk_noise_seed: 4}}
+    - {name: cand_5, method: sync, set: {method.execution.first_chunk_noise_seed: 5}}
+    - {name: cand_6, method: sync, set: {method.execution.first_chunk_noise_seed: 6}}
+    - {name: cand_7, method: sync, set: {method.execution.first_chunk_noise_seed: 7}}

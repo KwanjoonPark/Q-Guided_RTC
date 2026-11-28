@@ -195,8 +195,9 @@ def paired_table(ep: pd.DataFrame, pairs: list[tuple[str, str]]) -> pd.DataFrame
     return out
 
 
-def paired_md(df: pd.DataFrame, by_delay: bool = False) -> str:
-    rows = [[*( [str(r["delay"])] if by_delay else []), f"{label(r['from'])} → {label(r['to'])}", str(r["pairs"]),
+def paired_md(df: pd.DataFrame, by_delay: bool = False, label_fn=None) -> str:
+    label_fn = label_fn or label
+    rows = [[*( [str(r["delay"])] if by_delay else []), f"{label_fn(r['from'])} → {label_fn(r['to'])}", str(r["pairs"]),
              f"{_pct(r['sr_from'])} → {_pct(r['sr_to'])}", f"{100 * r['sr_change']:+.1f}",
              f"[{100 * r['bootstrap_ci95_low']:+.1f}, {100 * r['bootstrap_ci95_high']:+.1f}]",
              f"{r['improved']} / {r['regressed']}", f"{r['mcnemar_p']:.3f}", f"{r['mcnemar_p_holm']:.3f}"] for _, r in df.iterrows()]  # fmt: skip
@@ -241,7 +242,7 @@ def latest_latency_benchmark() -> tuple[Path | None, dict | None]:
 
 def latency_md(summary: dict) -> tuple[pd.DataFrame, str]:
     names = {"base_inference_mode": "Base (inference_mode)", "base_no_grad": "Base (no_grad)",
-             "rtc_identity": "RTC (LeRobot, no Jacobian)", "rtc_full": "RTC (full VJP)"}  # fmt: skip
+             "rtc_identity": "RTC (LeRobot, no Jacobian)", "rtc_full": "RTC (full VJP)", "qgf": "QGF (critic gradient)"}  # fmt: skip
     rows, md = [], []
     for v, r in summary["variants"].items():
         lat = r["chunk_latency_ms"]

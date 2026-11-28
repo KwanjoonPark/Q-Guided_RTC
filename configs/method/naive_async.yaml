@@ -11,6 +11,12 @@ execution:                 # qguided_rtc.execution.chunk_scheduler (definitions 
   initial_delay: null      # measured mode: first estimate (null -> delay)
 rtc:
   enabled: false
+critic:                    # optional task-specific critic for scoring every chunk (EXP004); null = no critic
+  checkpoint_dir: null
+  which: target
 guidance:
   type: none
+  weight: 0.0
+  normalize: true
+  skip_first_step: false
 policy_overrides: {}       # n_action_steps is not used: the chunk scheduler decides what is executed

@@ -8,8 +8,15 @@ execution:                 # qguided_rtc.execution.chunk_scheduler (definitions 
   control_hz: 20           # LIBERO env.fps (robosuite control_timestep 0.05 s)
   delay_buffer: 10         # measured mode: RTC guides with d_est = max of the last 10 delays (paper Alg. 1, b = 10)
   initial_delay: null      # measured mode: first estimate (null -> delay)
+  first_chunk_noise_seed: null  # critic validation: first chunk from a fixed noise seed (EXP004 candidates)
 rtc:
   enabled: false
+critic:                    # optional task-specific critic for scoring every chunk (EXP004); null = no critic
+  checkpoint_dir: null
+  which: target
 guidance:
   type: none
+  weight: 0.0
+  normalize: true
+  skip_first_step: false
 policy_overrides: {}       # n_action_steps is not used: the chunk scheduler decides what is executed

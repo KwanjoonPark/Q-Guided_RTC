@@ -237,3 +237,45 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   are recorded but not used as latency results.
 - The latency benchmark runs alone on one GPU, and Experiment E (measured delay) runs with one job per GPU and
   nothing else of ours on the machine, before B–D start.
+
+## D23 — Phase 2 is EXP004; four tasks first (2026-11-28)
+
+- Critic + QGF on task 0 of each suite before any expansion to 40 tasks or AGF training (Phase 2 brief). Rollout data,
+  critic checkpoints and raw results live outside the repository (`$QRTC_OUTPUT_ROOT/EXP004/…`,
+  `$QRTC_CHECKPOINT_ROOT/EXP004/critics/…`).
+- Initial-state split (protocol §9): 0–9 test, 10–41 train, 42–49 validation; the data builder rejects test states.
+
+## D24 — Critic recipe: what is stated and what is ours (2026-11-28)
+
+| Setting | Value | Source |
+|---|---|---|
+| Ensemble, aggregation | 10 members, Q̄ = mean − 0.5·std (population std: ours) | AGF B.2.1, QPILOTS Eq. 12 |
+| Encoder / MLP | 4-layer CNN + MLP (128, 128, 128) | AGF B.2.1, QPILOTS C.1 |
+| Encoder layout | 32 ch, 3×3, stride 2 then 1, linear → 50, LayerNorm, tanh (DrQ-style); LayerNorm + ReLU in the MLP | ours (QPILOTS uses LayerNorm in its value MLPs) |
+| Pixel input | agent view + wrist, 64×64, views stacked on channels | QPILOTS C.1 (stacking: ours) |
+| Robot state input | the policy's normalised 8-D state | AGF Fig. 2a (normalisation: ours) |
+| Action input | executed prefix chunk[:25], policy-normalised space | AGF B.2.1 (prefix); space: ours |
+| TD target | SARSA, y = r + γ (1 − done) Q̄_target(s', a') with the pessimistic target ensemble | AGF Eq. 3, QPILOTS Alg. 2 l. 17 |
+| Target update | Polyak 0.005 (= EMA 0.995) | AGF B.2.1, QPILOTS C.2 |
+| Optimiser | Adam 3e-4, grad clip 1.0, 10k updates | AGF B.2.1 (lr, updates), QPILOTS C.2 (clip); constant lr: ours (QPILOTS LIBERO uses warm-up + cosine) |
+| γ | 0.99 per env step, chunk discount γ^{n executed} | AGF B.2.1 value; time unit inferred (QGF / Q-chunking use γ^h per chunk; AGF Fig. 3 values rise over the episode) |
+| Reward | 1 on a successful episode's last chunk, else 0; timeout terminal, no bootstrap | AGF §2.2 (terminal only); values and timeout rule: Phase 2 brief (QPILOTS LIBERO follows DSRL's negative per-step rewards) |
+| Last, incomplete chunk | keep the planned actions (no padding) + store the executed length | ours (AGF real robot pads by repeating the last action; we have the planned continuation) |
+| Batch, augmentation | 256, random shift ±4 px | ours |
+| Deployed weights | target (EMA) network | QGF code / QPILOTS C.3 use the target critic for guidance |
+
+## D25 — QGF guidance rule (2026-11-28)
+
+- Identity Jacobian at the Tweedie estimate (QGF Eq. 9; AGF Alg. 2), constant weight over flow steps (QGF Alg. 1,
+  AGF Alg. 2), norm matching ĝ = g·‖v‖/(‖g‖ + ε) (QPILOTS Eq. 17; AGF C.5 "normalized by the magnitude of the flow
+  velocity", sweep [0.25, 4.0]). Not stated and chosen by us: norms per sample over the real 7 action dims of the
+  whole 50-step chunk (padding dims excluded), ε = 1e-6, guidance also at the first (noise-end) step like QGF / AGF
+  (QPILOTS skips it; `skip_first_step` available). The original QGF code clips â to [−1, 1] (OGBench actions); SmolVLA's
+  mean/std-normalised actions are unbounded, so no clip.
+- Without RTC the guidance still runs through LeRobot's Euler-loop hook (`rtc_config.enabled`); no RTC prefix is ever
+  passed outside execution mode `rtc`, and w = 0 reproduces the base sampler bitwise (GPU smoke test 06).
+
+## D26 — Guidance-weight selection on validation init states only (2026-11-28)
+
+- Rule in protocol §9 (pooled validation success over the four tasks, ties → smaller w), fixed before the sweep.
+  The test episodes (init states 0–9) are run once with the chosen weight.

@@ -1,0 +1,29 @@
+# EXP004 Experiment B (TEST episodes, diagnostic): naive async s=25 d=10 vs naive async + QGF(w*) with the SYNCHRONOUS critic.
+# The critic scores x0_hat[:25]; the controller executes the new chunk from index 10 (distribution-shift diagnostic).
+experiment_id: EXP004
+run_tag: B
+defaults: {policy: smolvla, benchmark: libero, method: qgf}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 1
+method:
+  critic:
+    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/CRITIC_RUN   # filled in after critic training (commit before running)
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: naive_s25_d10, method: naive_async, set: {method.execution.delay: 10}}
+    - {name: naive_qgf_s25_d10, method: qgf, set: {method.execution.mode: naive_async, method.execution.delay: 10, method.guidance.weight: W_SELECTED}}

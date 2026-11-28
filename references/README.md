@@ -14,6 +14,7 @@ PDFs under `papers/` are local copies downloaded from arxiv.org for reading. The
 | Core (RTC) | Real-Time Execution of Action Chunking Flow Policies | Black, Galliker, Levine | [2506.07339](https://arxiv.org/abs/2506.07339) | NeurIPS 2025 | [Physical-Intelligence/real-time-chunking-kinetix](https://github.com/Physical-Intelligence/real-time-chunking-kinetix) (Kinetix sim) | `papers/core/black2025_rtc.pdf` |
 | Core (QGF) | Test-Time Gradient Guidance of Flow Policies in Reinforcement Learning | Zhou, Peng, Xu, Li, Springenberg, Frans, Levine | [2606.11087](https://arxiv.org/abs/2606.11087) | – (arXiv) | [zhouzypaul/qgf](https://github.com/zhouzypaul/qgf) | `papers/core/zhou2026_qgf.pdf` |
 | Core (AGF) | Adjoint Guidance Flow: Amortized Critic Guidance for VLA Policies | Kim, Jun, Choi, Kim, Jin, Park, Park, Kim, Ye | [2609.34944](https://arxiv.org/abs/2609.34944) | – (arXiv preprint) | not released ("coming soon" on the [project page](https://jeongsol-kim.github.io/agf/project_page/)) | `papers/core/kim2026_agf.pdf` |
+| Related (critic) | QPILOTS: Efficient Test-Time Q-Steering for Flow Policies | Ruan, Cao, Burger, Pesaranghader, Kamali, Kim, Vijaykumar, Aspuru-Guzik, Gilitschenski, Rhinehart | [2606.14801](https://arxiv.org/abs/2606.14801) | – (arXiv) | – | `papers/related_work/ruan2026_qpilots.pdf` |
 
 ## Notes relevant to the study
 

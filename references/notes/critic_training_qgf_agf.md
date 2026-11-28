@@ -15,7 +15,7 @@ Labels used below: **stated** = written in the paper or the official code (secti
 
 Read: AGF in full except the proofs (App. A) and the qualitative rollouts (C.7). QGF §3, §5, §6.1–6.2, §6.5,
 App. F, G, I, J (Table 1) and the critic / dataset code. The critic architecture AGF adopts comes from QPILOTS
-(Ruan et al., 2026), which has **not** been read.
+(Ruan et al., 2026), read in Phase 2 (section below).
 
 ## Summary
 
@@ -168,7 +168,47 @@ Everything below is **inferred**, using the chunk-scheduler semantics of EXP003 
   - AGF's advantage is inference cost: 3.6× faster per guidance step than vectorised QGF, 7.0× fewer parameters, no critic ensemble at deployment (Fig. 4b).
 - **Checkpoint difference.** AGF uses `HuggingFaceVLA/smolvla_libero` with 10 executed steps (base LIBERO-10 33.6 %, 50 episodes per task). We use `lerobot/smolvla_libero` @ `a24f1f38`, where EXP002 `base_s10` gives Long 71.0 %. AGF's numbers are not directly comparable with ours.
 
+## Phase 2 verification (2026-11-28): QPILOTS and the open items
+
+QPILOTS (Ruan et al., *Efficient Test-Time Q-Steering for Flow Policies*, arXiv 2606.14801 v1, 24 pp.,
+`papers/related_work/ruan2026_qpilots.pdf`) is the source of AGF's critic and has its own frozen-VLA LIBERO
+experiment (π0.5-LIBERO on 6 LIBERO-90 tasks, online RL).
+
+**Critic architecture and ensemble.**
+- *Stated* (App. C.1): "the critic Q(s, a) uses double-view (64, 64) images from the global camera and the wrist camera as the pixel inputs. Its network consists of a 4-layer CNN encoder and MLPs with hidden dimensions (128, 128, 128). We use the same 10-network Q-value ensemble as the critic in OGBench experiments."
+- In OGBench the value networks have LayerNorm enabled.
+- Q̄ = mean_j Q_j − ρ std_j Q_j with ρ = 0.5 for LIBERO (Eq. 12, App. C.4).
+- Robot state is not mentioned for QPILOTS; AGF adds it (Fig. 2a).
+
+**SARSA critic training.**
+- *Stated* (§5.2, App. D.2): SARSA targets with the buffer's stored a′, chosen because sampling a′ from a 3B VLA inside every update is prohibitive. SARSA beat MC returns, IQL and FQL in their LIBERO ablation.
+- *Stated* (Alg. 2, l. 17–18): TD target y = r + γ (mean_j Q′_j(s′, a′) − ρ std_j Q′_j(s′, a′)) from the target ensemble; L = mean_j (Q_j − sg y)².
+- *Stated* (App. C.2): LIBERO critic optimiser is Adam 3e-4 with a 500-step warm-up and cosine decay over 3e5 steps to 0.1×, global gradient-norm clip 1.0, Polyak τ = 0.005. OGBench uses batch 256.
+
+**Target network.**
+- Polyak τ = 0.005 (QPILOTS), identical to AGF's EMA decay 0.995.
+- QPILOTS-U computes the steering gradient with the **target** critic (App. C.3), as does the QGF code (`agents/qgf.py: sample_actions`).
+
+**Discount.**
+- *Stated:* γ = 0.99 (QPILOTS LIBERO, H = 10 chunks; AGF).
+- The time unit is not written in either paper. *Inferred:* per env step, following Q-chunking (QGF App. F: Σγ^{t'−t} r + γ^h V) and AGF Fig. 3, where values rise over the episode instead of sitting near 1.
+
+**Rewards.**
+- QPILOTS LIBERO "follow[s] DSRL's simulation setup", and its MC returns "are dominated by large negative rewards" (D.2), i.e. negative per-step rewards.
+- AGF instead uses a terminal-only reward. Neither states timeout handling.
+
+**Guidance normalisation and schedule.**
+- *Stated* (QPILOTS Eq. 17, Alg. 1): v_steered = v + α·g with g = ‖v‖ / (‖∇V̂‖ + ε) · ∇V̂, i.e. the gradient is rescaled to the base-drift magnitude. Steering is skipped at the noise end (t = 0 in their convention), α is constant, and α is tuned over {0.1, 0.2, 0.3} on LIBERO.
+- AGF App. C.5 normalises "by the magnitude of the flow velocity predicted by the pretrained VLA", with a constant weight swept over [0.25, 4.0] and applied at every step (Alg. 2).
+- QGF (paper and code) uses the raw gradient with a constant weight (`v + guidance_weight · qgrad`) and clips â to [−1, 1].
+
+**Critic sharing.**
+- AGF shares one task-specific critic across all guidance baselines.
+- QPILOTS shares one SARSA critic across BoN, EXPO, CGQL and both QPILOTS variants "for fairness".
+
+**Observation / action normalisation.** Not stated in AGF or QPILOTS. QPILOTS clips final actions to [−1, 1] (Alg. 1).
+
 ## Not stated / open
 
-- AGF: rollout count per task for critic training; numeric reward values and timeout handling; critic camera views / resolution; whether the critic CNN is pretrained; QPILOTS details (paper not read).
+- AGF: rollout count per task for critic training; numeric reward values and timeout handling; critic camera views / resolution; whether the critic CNN is pretrained.
 - Neither paper: critics under RTC or under a simulated inference delay; critics on VLA / VLM features; critics shared across tasks (AGF lists this as future work, App. D).

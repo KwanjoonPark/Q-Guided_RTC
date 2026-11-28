@@ -1,0 +1,36 @@
+# EXP004 Experiment A (TEST, init states 0-9 = EXP002/EXP003 episodes, seed 42): base s=25 vs QGF(w*) vs QGF(w=0).
+# w* = W_SELECTED from exp004_val_qgf (filled in before running; never changed after). w = 0 must equal base bitwise.
+experiment_id: EXP004
+run_tag: A
+defaults: {policy: smolvla, benchmark: libero, method: qgf}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 1
+method:
+  critic:
+    checkpoint_dir: ${QRTC_CHECKPOINT_ROOT}/EXP004/critics/CRITIC_RUN   # filled in after critic training (commit before running)
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: base_s25, method: sync, set: {}}
+    - {name: qgf_s25_w0, method: qgf, set: {method.guidance.weight: 0.0}}
+    - {name: qgf_s25_wsel, method: qgf, set: {method.guidance.weight: W_SELECTED}}
+latency_benchmark:         # python -m qguided_rtc.evaluation.latency_benchmark --config <this file> (one idle GPU)
+  variants: [base_inference_mode, base_no_grad, qgf]
+  n_warmup: 5
+  n_timed: 25
+  delay: 10
+  qgf: {checkpoint_dir: "${QRTC_CHECKPOINT_ROOT}/EXP004/critics/CRITIC_RUN", weight: W_SELECTED}

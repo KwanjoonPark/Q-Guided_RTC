@@ -56,6 +56,7 @@ def action_gradients(critic: ChunkCritic, data, batch: int = 512) -> np.ndarray:
 def finite_difference_check(critic: ChunkCritic, data, n: int = 32, eps: float = 1e-4, seed: int = 0) -> dict[str, float]:
     """Directional derivative of Q̄ w.r.t. the action: autograd vs central differences, both in float64."""
     c64 = copy.deepcopy(critic).double()
+    n = min(n, len(data))
     g = torch.Generator(device="cpu").manual_seed(seed)
     idx = torch.randperm(len(data), generator=g)[:n].to(data.reward.device)
     img, st, a = data.images[idx].double(), data.state[idx].double(), data.actions[idx].double()

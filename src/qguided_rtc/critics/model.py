@@ -103,11 +103,12 @@ class ChunkCritic(nn.Module):
             layers += [EnsembleLinear(n, a, b), EnsembleLayerNorm(n, b)]
         self.mlp = nn.ModuleList(layers)
         self.head = EnsembleLinear(n, dims[-1], 1)
+        self.to(memory_format=torch.channels_last)  # grouped convs are ~8x faster in NHWC on the V100 (cuDNN)
 
     def encode(self, images: Tensor, state: Tensor) -> Tensor:
         """images (B, 3V, S, S) preprocessed, state (B, state_dim) -> per-member observation features (E, B, F + state)."""
         n = self.cfg.n_members
-        x = images.repeat(1, n, 1, 1)
+        x = images.repeat(1, n, 1, 1).contiguous(memory_format=torch.channels_last)
         for conv in self.convs:
             x = F.relu(conv(x))
         b = x.shape[0]
