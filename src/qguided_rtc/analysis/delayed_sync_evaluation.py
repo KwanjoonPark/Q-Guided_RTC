@@ -9,6 +9,8 @@ a fixed d = 10 (40 tasks) and measured-delay RTC (LeRobot identity variant) s = 
 Completion time = success step / 20 Hz; for EXP005 the holds are env steps, so no latency is added. EXP002's own
 "synchronous completion" estimate (success step / 20 Hz + the episode's inference time) is compared with it.
 
+Also: the step-budget split of the Sync successes lost under delayed sync (LIBERO's step limit counts holds).
+
 Outputs: reports/tables/EXP005_*.{md,csv,json}, reports/figures/EXP005_fig1-6 (+ _data.csv)
 Usage:  python -m qguided_rtc.analysis.delayed_sync_evaluation [--allow-incomplete]
 """
@@ -172,6 +174,44 @@ def paired_decomposition(ep: pd.DataFrame, a: str, b: str) -> dict[str, Any]:
         out.update(sync_estimate_s=float(est.mean()), measured_s=float(meas.mean()), estimate_error_s_mean=float((meas - est).mean()),
                    estimate_error_s_median=float((meas - est).median()), estimate_abs_error_s_mean=float((meas - est).abs().mean()))
     return out
+
+
+def budget_table(ep: pd.DataFrame) -> pd.DataFrame:
+    """Sync -> delayed sync, per horizon and suite: how many lost episodes (Sync succeeds, delayed sync times out) had
+    executed fewer motion (non-hold) steps at the timeout than the paired Sync rollout needed to succeed.
+
+    LIBERO's step limit counts every env step, holds included. "Budget-consistent" losses ran out of steps before
+    reaching Sync's amount of motion; the rest had that much motion and still failed. This is a classification of
+    the recorded episodes, not a counterfactual run with a larger budget.
+    """
+    rows = []
+    for s in HORIZONS:
+        A, B = (ep[ep["method"] == m].set_index("episode_id") for m in (SYNC[s], DS[s]))
+        j = A[["suite", "success", "n_steps", "max_steps"]].join(B[["success", "n_steps", "hold_steps"]], rsuffix="_ds", how="inner")
+        j["motion_ds"] = j["n_steps_ds"] - pd.to_numeric(j["hold_steps"], errors="coerce").fillna(0.0)
+        for suite in [*SUITES, "all"]:
+            g = j if suite == "all" else j[j["suite"] == suite]
+            ok_a, ok_b = g["success"].astype(bool), g["success_ds"].astype(bool)
+            lost = g[ok_a & ~ok_b]
+            budget = lost["motion_ds"] < lost["n_steps"]
+            rows.append({"horizon": s, "suite": suite, "episodes": len(g), "step_limit": int(g["max_steps"].max()),
+                         "sync_success_step_mean": float(g.loc[ok_a, "n_steps"].mean()),
+                         "ds_hold_ratio": float(g["hold_steps"].sum() / g["n_steps_ds"].sum()),
+                         "lost": len(lost), "gained": int((~ok_a & ok_b).sum()), "lost_budget_consistent": int(budget.sum()),
+                         "lost_enough_motion": int((~budget).sum()),
+                         "lost_motion_at_timeout_mean": float(lost["motion_ds"].mean()) if len(lost) else np.nan,
+                         "lost_sync_success_step_mean": float(lost["n_steps"].mean()) if len(lost) else np.nan})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def budget_md(df: pd.DataFrame) -> str:
+    f = metrics._fmt
+    return _md_table(["Horizon", "Suite", "Step limit", "Sync success step mean", "DS hold ratio %", "Lost / gained",
+                      "Lost: budget-consistent / enough motion", "Lost: DS motion at timeout vs Sync success step"],
+                     [[f"S{r['horizon']}", SL.get(r["suite"], "All"), str(r["step_limit"]) if r["suite"] != "all" else "per suite", f"{r['sync_success_step_mean']:.0f}",
+                       f"{100 * r['ds_hold_ratio']:.0f}", f"{r['lost']} / {r['gained']}", f"{r['lost_budget_consistent']} / {r['lost_enough_motion']}",
+                       f"{f(r['lost_motion_at_timeout_mean'], '.0f')} vs {f(r['lost_sync_success_step_mean'], '.0f')}"]
+                      for _, r in df.iterrows()], ["l", "l"] + ["r"] * 6)  # fmt: skip
 
 
 # ---------------------------------------------------------------------------------------------- figures
@@ -343,6 +383,8 @@ def main(argv: list[str] | None = None) -> None:
         dec = pd.DataFrame([paired_decomposition(ep, a, b) for a, b in pairs])
         dec.to_csv(f"{tp}_{scope}_paired_decomposition.csv", index=False)
         metrics.paired_success_steps(ep[ep["method"].isin(six)], six).to_csv(f"{tp}_{scope}_paired_success_steps.csv", index=False)
+        budget = budget_table(ep)
+        budget.to_csv(f"{tp}_{scope}_step_budget.csv", index=False)
         f = metrics._fmt
         dec_md = _md_table(["Comparison", "Common successes", "Steps (from → to)", "Δ steps", "of which Δ hold", "Δ execution steps mean / median",
                             "Exec. steps identical", "Completion s (from → to)"],
@@ -364,12 +406,16 @@ def main(argv: list[str] | None = None) -> None:
               + "\n## Paired outcomes (same init state, env seed, sampling seed)\n\n" + paired_md(paired, label_fn=lambda k: LABEL.get(k, k))
               + "\n## Paired success step decomposition (episodes successful under both)\n\n" + dec_md
               + "\n## EXP002 completion-time estimate vs EXP005 measurement (paired common successes)\n\n" + est_md
+              + "\n## Step budget: Sync successes lost under delayed sync (LIBERO's step limit counts holds)\n\n" + budget_md(budget)
+              + "\nBudget-consistent = at the timeout the delayed-sync episode had executed fewer motion (non-hold) steps than "
+              "the paired Sync rollout needed to succeed. A classification of recorded episodes, not a larger-budget rerun.\n"
               + "\n## Measured chunk latency in EXP005 (ms; first chunk of each episode vs later chunks)\n\n"
               + _md_table(["Condition", "First chunk?", "n", "mean", "median", "p95", "max"],
                           [[LABEL[r["method"]], "yes" if r["first"] else "no", f"{int(r['count'])}", f"{r['mean']:.0f}", f"{r['50%']:.0f}",
                             f"{r['95%']:.0f}", f"{r['max']:.0f}"] for _, r in lat.iterrows()], ["l", "l"] + ["r"] * 5))  # fmt: skip
         Path(f"{tp}_{scope}_results.md").write_text(md)
-        analysis[scope] = {"tasks": n_tasks, "master": m.to_dict("records"), "paired": paired.to_dict("records"), "decomposition": dec.to_dict("records")}
+        analysis[scope] = {"tasks": n_tasks, "master": m.to_dict("records"), "paired": paired.to_dict("records"), "decomposition": dec.to_dict("records"),
+                           "step_budget": budget.to_dict("records")}  # fmt: skip
         if scope == "all":
             written += fig_vs_horizon(fp, m, n_tasks)
             tl = fig_timeline(fp, ep)
