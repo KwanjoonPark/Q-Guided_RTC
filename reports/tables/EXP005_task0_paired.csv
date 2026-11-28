@@ -1,0 +1,8 @@
+scope,comparison,from,to,pairs,both_success,both_failure,improved,regressed,unchanged,sr_from,sr_to,sr_change,bootstrap_ci95_low,bootstrap_ci95_high,mcnemar_p,tasks_improved,tasks_regressed,tasks_tied,mcnemar_p_holm
+all,base_s50 -> ds_s50_measured,base_s50,ds_s50_measured,40,20,13,3,4,33,0.6,0.575,-0.025000000000000022,-0.15000000000000002,0.12499999999999997,1.0,1,2,1,1.0
+all,base_s25 -> ds_s25_measured,base_s25,ds_s25_measured,40,25,5,5,5,30,0.75,0.75,0.0,-0.2,0.19999999999999996,1.0,2,2,0,1.0
+all,base_s10 -> ds_s10_measured,base_s10,ds_s10_measured,40,25,6,1,8,31,0.825,0.65,-0.17499999999999993,-0.35000000000000003,0.0,0.0390625,0,2,2,0.234375
+all,ds_s50_measured -> ds_s25_measured,ds_s50_measured,ds_s25_measured,40,20,7,10,3,27,0.575,0.75,0.17500000000000004,-0.04999999999999999,0.44999999999999996,0.09228515625,2,1,1,0.46142578125
+all,ds_s25_measured -> ds_s10_measured,ds_s25_measured,ds_s10_measured,40,22,6,4,8,28,0.75,0.65,-0.09999999999999998,-0.375,0.12499999999999997,0.3876953125,1,2,1,1.0
+all,ds_s50_measured -> ds_s10_measured,ds_s50_measured,ds_s10_measured,40,21,12,5,2,33,0.575,0.65,0.07500000000000007,-0.04999999999999998,0.17499999999999996,0.453125,3,1,0,1.0
+all,base_s50 -> base_s10,base_s50,base_s10,40,22,5,11,2,27,0.6,0.825,0.22499999999999998,0.09999999999999998,0.4,0.0224609375,4,0,0,0.1572265625

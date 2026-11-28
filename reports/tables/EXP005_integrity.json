@@ -1,0 +1,235 @@
+{
+  "expected_episodes_per_method": 400,
+  "per_method": {
+    "base_s50": {
+      "episodes": 400,
+      "unique_episode_ids": 400,
+      "missing": [],
+      "n_missing": 0,
+      "unexpected": [],
+      "duplicate_rows": 0,
+      "execution_horizons": [
+        50
+      ],
+      "chunk_sizes": [
+        50
+      ],
+      "init_state_is_episode_index": true,
+      "replan_steps_ok": true,
+      "success_matches_rollout": true,
+      "nonfinite_actions": 0,
+      "termination_reasons": {
+        "success": 245,
+        "timeout": 155
+      },
+      "passed": true
+    },
+    "base_s25": {
+      "episodes": 400,
+      "unique_episode_ids": 400,
+      "missing": [],
+      "n_missing": 0,
+      "unexpected": [],
+      "duplicate_rows": 0,
+      "execution_horizons": [
+        25
+      ],
+      "chunk_sizes": [
+        50
+      ],
+      "init_state_is_episode_index": true,
+      "replan_steps_ok": true,
+      "success_matches_rollout": true,
+      "nonfinite_actions": 0,
+      "termination_reasons": {
+        "success": 303,
+        "timeout": 97
+      },
+      "passed": true
+    },
+    "base_s10": {
+      "episodes": 400,
+      "unique_episode_ids": 400,
+      "missing": [],
+      "n_missing": 0,
+      "unexpected": [],
+      "duplicate_rows": 0,
+      "execution_horizons": [
+        10
+      ],
+      "chunk_sizes": [
+        50
+      ],
+      "init_state_is_episode_index": true,
+      "replan_steps_ok": true,
+      "success_matches_rollout": true,
+      "nonfinite_actions": 0,
+      "termination_reasons": {
+        "success": 324,
+        "timeout": 76
+      },
+      "passed": true
+    },
+    "ds_s50_measured": {
+      "episodes": 400,
+      "unique_episode_ids": 400,
+      "missing": [],
+      "n_missing": 0,
+      "unexpected": [],
+      "duplicate_rows": 0,
+      "execution_horizons": [
+        50
+      ],
+      "chunk_sizes": [
+        50
+      ],
+      "init_state_is_episode_index": true,
+      "replan_steps_ok": true,
+      "success_matches_rollout": true,
+      "nonfinite_actions": 0,
+      "termination_reasons": {
+        "success": 241,
+        "timeout": 159
+      },
+      "passed": true
+    },
+    "ds_s25_measured": {
+      "episodes": 400,
+      "unique_episode_ids": 400,
+      "missing": [],
+      "n_missing": 0,
+      "unexpected": [],
+      "duplicate_rows": 0,
+      "execution_horizons": [
+        25
+      ],
+      "chunk_sizes": [
+        50
+      ],
+      "init_state_is_episode_index": true,
+      "replan_steps_ok": true,
+      "success_matches_rollout": true,
+      "nonfinite_actions": 0,
+      "termination_reasons": {
+        "success": 276,
+        "timeout": 124
+      },
+      "passed": true
+    },
+    "ds_s10_measured": {
+      "episodes": 400,
+      "unique_episode_ids": 400,
+      "missing": [],
+      "n_missing": 0,
+      "unexpected": [],
+      "duplicate_rows": 0,
+      "execution_horizons": [
+        10
+      ],
+      "chunk_sizes": [
+        50
+      ],
+      "init_state_is_episode_index": true,
+      "replan_steps_ok": true,
+      "success_matches_rollout": true,
+      "nonfinite_actions": 0,
+      "termination_reasons": {
+        "success": 224,
+        "timeout": 176
+      },
+      "passed": true
+    }
+  },
+  "image_mismatch_episodes": [
+    "libero_10/8/3",
+    "libero_10/9/0",
+    "libero_10/9/4",
+    "libero_10/9/8",
+    "libero_goal/3/6",
+    "libero_goal/9/0",
+    "libero_spatial/2/8"
+  ],
+  "pairing": {
+    "seed": {
+      "identical_across_methods": 400,
+      "of": 400
+    },
+    "sampling_seed": {
+      "identical_across_methods": 400,
+      "of": 400
+    },
+    "init_state_index": {
+      "identical_across_methods": 400,
+      "of": 400
+    },
+    "init_obs_fingerprint": {
+      "identical_across_methods": 393,
+      "of": 400
+    },
+    "first_chunk_fingerprint": {
+      "identical_across_methods": 393,
+      "of": 400
+    },
+    "init_state_vector": {
+      "identical_across_methods": 400,
+      "of": 400
+    },
+    "init_images_within_tolerance": {
+      "identical_across_methods": 400,
+      "of": 400,
+      "tolerance_sum_0_1_units": 1.0,
+      "max_abs_delta_sum": 0.023499999981140718
+    }
+  },
+  "pairing_passed": true,
+  "duplicates": [],
+  "duplicates_conflicting": [],
+  "system_errors": [],
+  "runs_used": [
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-000547_sweep_3c1642",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-000547_sweep_a9ff1d",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-002926_sweep_22ee5d",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s10/seed_42/run_20261127-003949_sweep_33a452",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-000547_sweep_c568a6",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-004134_sweep_35dc7e",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005727_sweep_76e2ad",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s25/seed_42/run_20261127-005812_sweep_7da897",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s50/seed_42/run_20261127-000547_sweep_37af7e",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s50/seed_42/run_20261127-005906_sweep_e0f180",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s50/seed_42/run_20261127-010440_sweep_a7991f",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP002/libero/base_s50/seed_42/run_20261127-011601_sweep_889f2d",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-015237_main_ed528a",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-020017_main_a99473",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-020048_main_edf232",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-020223_main_fd7332",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-021526_main_700da8",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-030757_main_d01990",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-031247_main_60eb4f",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s10_measured/seed_42/run_20261129-032831_main_afbe7f",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-015237_main_9fd37b",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-020430_main_92d0c5",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-020501_main_a7e2ea",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-020738_main_f7d1d8",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-021526_main_549d2c",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-034438_main_340ce2",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-035516_main_9ba670",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s25_measured/seed_42/run_20261129-041053_main_db4a88",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-015237_main_d652dc",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-020752_main_7844a1",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-020808_main_d0e934",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-021101_main_685a81",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-021526_main_73e9d5",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-041331_main_75f21b",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-042952_main_feb5c8",
+    "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP005/libero/ds_s50_measured/seed_42/run_20261129-043937_main_cf3715"
+  ],
+  "dirty_runs_used": [],
+  "commits_used": [
+    "3ebda81e40c6a4496fad7abaac3ae93887531c98",
+    "728fcec8a9b89b7d4616975d6eb30d644675512d",
+    "84ee57e631cb43039323d61aedc008c2771d7e05",
+    "f13b75205899ac3f311b9344b7410d4ae2706fd0"
+  ],
+  "colocated_rendering_all": true,
+  "passed": true
+}

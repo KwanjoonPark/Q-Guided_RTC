@@ -1,0 +1,9 @@
+method,label,completion_time_s_mean,sync_estimate_completion_s_mean
+base_s50,Sync-S50,7.269183673469388,8.85072265395729
+base_s25,Sync-S25,7.478712871287129,10.547966892053585
+base_s10,Sync-S10,7.5395061728395065,15.003873622264393
+ds_s50_measured,DelayedSync-S50,8.788796680497926,N/A
+ds_s25_measured,DelayedSync-S25,10.352717391304349,N/A
+ds_s10_measured,DelayedSync-S10,12.802678571428572,N/A
+delayedsync_s25_d10,DelayedSync-S25 fixed d=10 (EXP003),9.913333333333334,N/A
+rtcid_s25_measured,RTC-Identity-S25 measured (EXP003),5.875,N/A
