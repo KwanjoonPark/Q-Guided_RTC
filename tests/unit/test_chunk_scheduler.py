@@ -142,3 +142,38 @@ def test_first_chunk_noise_seed_recording_and_guidance_context(tmp_path):
     assert int(z["obs_images"][0, 0, 0, 0, 0]) == 128 and float(z["obs_state"][0, 0]) == 1.0
     assert summary["critic_calls"] == 30 and summary["q_first_chunk"] == 0.0 and summary["q_tweedie_gain_mean"] > 0
     assert z["chunk_q"].tolist() == [0.0, 25.0, 50.0]
+
+
+def test_measured_delayed_sync_holds_for_every_chunk_including_the_first(monkeypatch):
+    clock = {"now": 0.0}
+    monkeypatch.setattr(cs.time, "perf_counter", lambda: clock["now"])
+    cfg = cs.ExecutionConfig(mode="delayed_sync", horizon=25, delay=0, delay_source="measured", first_chunk_delay=True)
+    policy = FakePolicy(clock=clock, latency_s=0.512)  # 512 ms -> ceil(10.24) = 11 hold steps per chunk
+    executed, source, policy, summary = run(cfg, 120, policy)
+    requests = [c["t"] for c in policy.calls]
+    assert requests == [0, 36, 72, 108]  # request -> 11 holds -> 25 actions -> next request
+    holds = np.flatnonzero(source == -1).tolist()
+    assert holds[:11] == list(range(11)) and (source[11:36] >= 0).all()  # the first inference wait is held too
+    assert summary["hold_steps"] == 11 + 11 + 11 + min(11, 120 - 108) and summary["underflow_steps"] == 0
+    for r, rel in ((0, 11), (36, 47), (72, 83)):  # new chunk from index 0 = planned for its request step
+        assert executed[rel] == r
+    assert np.allclose(executed[source == -1], 0.0)
+
+
+def test_delayed_sync_without_delay_equals_sync_and_warmup_keeps_rng():
+    torch.manual_seed(123)
+    expected_next = torch.rand(1)
+    a = run(cs.ExecutionConfig(mode="sync", horizon=10), 90)
+    pol = FakePolicy()
+    pol.config = type("C", (), {"max_action_dim": 32})()
+    torch.manual_seed(123)
+    b = run(cs.ExecutionConfig(mode="delayed_sync", horizon=10, delay=0, warmup_calls=2), 90, pol)
+    assert torch.equal(torch.rand(1), expected_next)  # warm-up used its own generator
+    assert np.array_equal(a[0], b[0]) and np.array_equal(a[1], b[1])
+    warm = [c for c in pol.calls if "noise" in c]
+    assert len(warm) == 2 and [c["t"] for c in pol.calls if "noise" not in c] == list(range(0, 90, 10))
+
+
+def test_first_chunk_delay_needs_delayed_sync():
+    with pytest.raises(ValueError):
+        cs.ExecutionConfig(mode="naive_async", horizon=25, delay=5, first_chunk_delay=True).validate(H)

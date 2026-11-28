@@ -17,6 +17,8 @@ mode, like the paper's A_init):
   rtc           as naive_async, and the new chunk is sampled with RTC guidance towards the unexecuted rest of the
                 current chunk A_cur[s:] (prefix, length H - s; LeRobot RTCConfig.execution_horizon = H - s is the end
                 of the guided region, i.e. the paper's H - s, NOT the paper's execution horizon s).
+  first_chunk_delay (delayed_sync only): the first chunk is not ready at t = 0; the robot holds while it is computed
+                (a synchronous robot that waits for every chunk, including the first).
 Delay source:
   fixed         d is a constant number of steps (structurally no deadline miss / underflow).
   measured      d = ceil(measured chunk latency x control_hz) for every chunk; RTC guides with the estimate
@@ -51,6 +53,8 @@ class ExecutionConfig:
     delay_buffer: int = 10  # b in RTC Algorithm 1
     initial_delay: int | None = None  # measured mode: initial delay estimate (default: `delay`)
     first_chunk_noise_seed: int | None = None  # critic validation: the episode's first chunk from this noise seed
+    first_chunk_delay: bool = False  # delayed_sync: the robot also holds while the episode's first chunk is computed
+    warmup_calls: int = 0  # untimed predictions (fixed noise, own generator) before the process's first timed chunk
 
     def validate(self, chunk_size: int) -> None:
         if self.mode not in MODES:
@@ -61,6 +65,8 @@ class ExecutionConfig:
             raise ValueError(f"execution horizon s={self.horizon} must be in [1, H={chunk_size}]")
         if self.mode == "sync" and (self.delay != 0 or self.delay_source != "fixed"):
             raise ValueError("sync mode has no inference delay (use delayed_sync)")
+        if self.first_chunk_delay and self.mode != "delayed_sync":
+            raise ValueError("first_chunk_delay needs mode delayed_sync (the other modes have no chunk to execute meanwhile)")
         if self.mode in ("naive_async", "rtc") and self.delay_source == "fixed":
             if not 0 <= self.delay <= self.horizon:
                 raise ValueError(f"asynchronous execution needs d <= s (got d={self.delay}, s={self.horizon})")
@@ -89,6 +95,7 @@ class ChunkScheduler:
         self.guidance = None  # guidance.qgf.QGFGuidance: critic guidance inside the Euler loop
         self.scorer = None  # guidance.qgf.CriticScorer: Q̄ of every generated chunk (logging only)
         self.record_observations = False  # keep the policy's image / state input of every chunk (critic data)
+        self.warmed_up = False  # warm-up predictions done (once per process)
         self.action_mean = self.action_std = None  # set from the policy postprocessor (for hold actions)
         self.episode: dict[str, Any] | None = None
 
@@ -117,6 +124,16 @@ class ChunkScheduler:
         if torch.cuda.is_available():
             torch.cuda.synchronize()
         kwargs = {}
+        if self.cfg.warmup_calls and not self.warmed_up:  # CUDA / cuDNN start-up outside the measured latency
+            g = torch.Generator().manual_seed(0)
+            noise = torch.randn(1, self.H, policy.config.max_action_dim, generator=g)  # global RNG untouched
+            ctx = torch.inference_mode(False) if (self.cfg.mode == "rtc" or self.guidance is not None) else torch.inference_mode()
+            with ctx, torch.no_grad():
+                for _ in range(int(self.cfg.warmup_calls)):
+                    policy.predict_action_chunk(batch, noise=noise.clone())
+            if torch.cuda.is_available():
+                torch.cuda.synchronize()
+            self.warmed_up = True
         if self.cfg.first_chunk_noise_seed is not None and self.episode["current"] is None:
             g = torch.Generator().manual_seed(int(self.cfg.first_chunk_noise_seed))
             kwargs["noise"] = torch.randn(1, self.H, policy.config.max_action_dim, generator=g)  # global RNG untouched
@@ -153,7 +170,7 @@ class ChunkScheduler:
             d_est = min(d_est, len(prefix))
         actions, latency_ms = self._generate(policy, batch, prefix, d_est)
         first = cur is None
-        if cfg.mode == "sync" or first:
+        if cfg.mode == "sync" or (first and not cfg.first_chunk_delay):
             d_actual = 0
         elif cfg.delay_source == "fixed":
             d_actual = cfg.delay
