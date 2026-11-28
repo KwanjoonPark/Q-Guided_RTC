@@ -45,6 +45,8 @@ WIDTH = 720  # LeRobot renders 360x360; upscaled 2x so the text stays readable
 BG, FG, DIM = (18, 18, 22), (240, 240, 240), (150, 155, 165)
 VLA_COLOR, TASK_COLOR = (120, 200, 255), (255, 200, 110)
 SUCCESS_COLOR, FAILURE_COLOR = (40, 190, 90), (220, 60, 60)
+STATUS_COLORS = {"INFERENCING": (245, 170, 40), "EXECUTING": (70, 150, 255), "SUCCESS": SUCCESS_COLOR, "FAILURE": FAILURE_COLOR}
+LIVE_H = 34
 
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -76,7 +78,7 @@ def _write_video(path: Path, frames: list[np.ndarray], fps: int) -> None:
 class EpisodeCard:
     """Static header for one episode; only the step counter changes per frame."""
 
-    def __init__(self, instruction: str, vla_lines: list[str], task_lines: list[str]):
+    def __init__(self, instruction: str, vla_lines: list[str], task_lines: list[str], live: bool = False):
         probe = ImageDraw.Draw(Image.new("RGB", (WIDTH, 10)))
         wrapped = textwrap.wrap(f'"{instruction}"', width=56) or [""]
         self.title = [(line, _fit(probe, line, WIDTH - 24, 24, bold=True)) for line in wrapped]
@@ -85,10 +87,12 @@ class EpisodeCard:
         self.title_h = 14 + 30 * len(wrapped)
         self.line_h = 21
         self.vla_lines, self.task_lines = vla_lines, task_lines
-        self.height = self.title_h + 10 + 24 + self.line_h * max(len(vla_lines), len(task_lines) + 1) + 10
+        self.info_h = self.title_h + 10 + 24 + self.line_h * max(len(vla_lines), len(task_lines) + 1) + 10
+        self.live = live
+        self.height = self.info_h + (LIVE_H if live else 0)
         self.height += self.height % 2  # yuv420p needs even dimensions
 
-    def render(self, step_text: str) -> Image.Image:
+    def render(self, step_text: str, live: dict | None = None) -> Image.Image:
         img = Image.new("RGB", (WIDTH, self.height), BG)
         draw = ImageDraw.Draw(img)
         y = 12
@@ -111,6 +115,13 @@ class EpisodeCard:
             font = _fit(draw, line, half, 16, bold=is_step)
             x = WIDTH - 14 - draw.textlength(line, font=font)
             draw.text((x, y + i * self.line_h), line, fill=FG if i == 0 or is_step else DIM, font=font)
+        if self.live and live is not None:  # live scheduler state: status badge + current inference / hold numbers
+            y0 = self.info_h - 4
+            badge = _font(17, bold=True)
+            bw = draw.textlength(live["status"], font=badge) + 18
+            draw.rounded_rectangle([14, y0, 14 + bw, y0 + 26], radius=6, fill=STATUS_COLORS[live["status"]])
+            draw.text((23, y0 + 3), live["status"], fill=(15, 15, 18), font=badge)
+            draw.text((26 + bw, y0 + 4), live["text"], fill=FG, font=_fit(draw, live["text"], WIDTH - 40 - bw, 15))
         return img
 
 
@@ -201,14 +212,15 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
             f"{ctx['exp']['experiment_id']} · {label}",
         ]
         instruction = ep["task_description"] or descriptions.get(f"{suite}_{task_id}") or ""
-        card = EpisodeCard(instruction, vla_lines, task_lines)
+        live = live_states(run_dir, ep, fps=20.0)
+        card = EpisodeCard(instruction, vla_lines, task_lines, live=live is not None)
         frames, fps = _read_frames(source)
         max_steps, n_steps = int(ep["max_steps"]), int(ep["n_steps"])
         composed = []
         for k, frame in enumerate(frames):
             video = Image.fromarray(frame).resize((WIDTH, WIDTH), Image.Resampling.BICUBIC)
             canvas = Image.new("RGB", (WIDTH, card.height + WIDTH), BG)
-            canvas.paste(card.render(f"step {k} / {max_steps}"), (0, 0))
+            canvas.paste(card.render(f"step {k} / {max_steps}", live[k] if live and k < len(live) - 1 else None), (0, 0))
             canvas.paste(video, (0, card.height))
             composed.append(canvas)
         success = ep["success"] == "True"
@@ -217,12 +229,41 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
                   else f"episode ended at step {n_steps}")  # fmt: skip
         final_video = Image.fromarray(frames[-1]).resize((WIDTH, WIDTH), Image.Resampling.BICUBIC)
         final = Image.new("RGB", (WIDTH, card.height + WIDTH), BG)
-        final.paste(card.render(f"step {n_steps} / {max_steps}"), (0, 0))
+        if live:
+            live[-1]["status"] = "SUCCESS" if success else "FAILURE"
+        final.paste(card.render(f"step {n_steps} / {max_steps}", live[-1] if live else None), (0, 0))
         final.paste(_outcome_overlay(final_video, success, detail), (0, card.height))
         composed += [final] * max(1, int(round(hold_s * fps)))
         _write_video(out, [np.asarray(img) for img in composed], fps)
         written.append(out)
     return written
+
+
+def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
+    """Per-frame scheduler state from the episode's trajectory (chunk-scheduler runs only; None otherwise).
+
+    Frame k is the observation at env step k; its status is what the controller sends at step k: a hold while the
+    requested chunk is still being computed (INFERENCING) or a chunk action (EXECUTING). The last entry describes the
+    end of the episode (held under the SUCCESS / FAILURE banner).
+    """
+    path = ep.get("trajectory_path")
+    if not path or not (run_dir / path).exists():
+        return None
+    with np.load(run_dir / path, allow_pickle=True) as z:
+        if "executed_source_chunk" not in z.files:
+            return None
+        src, req = z["executed_source_chunk"], z["chunk_request_step"].astype(int)
+        lat, dly = z["chunk_latency_ms"], z["chunk_d_actual"]
+    n = len(src)
+    out = []
+    for k in range(n + 1):
+        j = int(np.searchsorted(req, min(k, n - 1), side="right")) - 1
+        holds = int((src[: min(k + 1, n)] < 0).sum())
+        status = "INFERENCING" if k < n and src[k] < 0 else "EXECUTING"
+        text = (f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · delay {int(dly[j])} steps · "
+                f"hold {holds / fps:.2f} s")
+        out.append({"status": status, "text": text})
+    return out
 
 
 def demo_paths(run_dir: Path, ep: dict) -> tuple[Path | None, Path]:
