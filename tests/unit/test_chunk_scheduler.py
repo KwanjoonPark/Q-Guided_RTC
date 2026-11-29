@@ -177,3 +177,31 @@ def test_delayed_sync_without_delay_equals_sync_and_warmup_keeps_rng():
 def test_first_chunk_delay_needs_delayed_sync():
     with pytest.raises(ValueError):
         cs.ExecutionConfig(mode="naive_async", horizon=25, delay=5, first_chunk_delay=True).validate(H)
+
+
+def test_action_budget_counters_and_exhaustion():
+    cfg = cs.ExecutionConfig(mode="delayed_sync", horizon=10, delay=10, timeout_protocol="action_steps")
+    sched = cs.ChunkScheduler(cfg, chunk_size=H)
+    sched.set_action_stats(torch.zeros(7), torch.ones(7))
+    sched.start_episode(action_budget=25, env_step_cap=100)
+    policy, t = FakePolicy(), 0
+    while not sched.budget_exhausted():
+        sched.select_action(policy, {"t": t})
+        t += 1
+        ep = sched.episode
+        assert ep["action_steps"] + ep["hold_steps"] == ep["t"] == t  # env steps = actions + holds at every step
+    src = np.array(sched.episode["source"])
+    assert sched.episode["action_steps"] == 25 == int((src >= 0).sum())  # holds never consume the budget
+    assert t == 25 + 2 * 10  # first chunk at t = 0 (no first-chunk delay), then 10 holds before chunks 2 and 3
+    summary = sched.end_episode(t, None, None)
+    assert (summary["timeout_protocol"], summary["action_budget"], summary["env_step_cap"]) == ("action_steps", 25, 100)
+    assert summary["executed_chunk_actions"] == 25 and summary["hold_steps"] == 20
+    sched.start_episode()  # time-constrained default: no budget, never exhausted
+    assert not sched.budget_exhausted()
+
+
+def test_timeout_protocol_is_validated():
+    with pytest.raises(ValueError):
+        cs.ExecutionConfig(mode="delayed_sync", horizon=10, timeout_protocol="wall_clock").validate(H)
+    with pytest.raises(ValueError):
+        cs.ExecutionConfig(mode="delayed_sync", horizon=10, timeout_protocol="action_steps", env_step_cap_factor=0.5).validate(H)

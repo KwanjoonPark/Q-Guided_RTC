@@ -27,11 +27,14 @@ Options (all off by default):
 * ``videos_per_task=k`` -- pass ``max_episodes_rendered=k`` to ``eval_policy_all`` (LeRobot hard-codes 10):
   episodes 0..k-1 of every task are rendered, pre-specified and independent of the outcome.
 * ``on_task_done(suite, task_id)`` -- called after every task so results can be persisted incrementally.
+* scheduler ``timeout_protocol="action_steps"`` -- the suite's step limit becomes a non-hold *action* budget; the
+  episode's env-step limits are raised to a safety cap for that rollout only (``extend_episode_limit``).
 """
 
 from __future__ import annotations
 
 import functools
+import math
 import time
 import zlib
 from pathlib import Path
@@ -39,6 +42,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
 
+import numpy as np
 import torch
 
 
@@ -71,6 +75,51 @@ def set_init_state_id(env, value: int) -> None:
         env._build()
     inner = env._envs[0] if hasattr(env, "_envs") else env.envs[0]
     getattr(inner, "unwrapped", inner).init_state_id = int(value)  # read by LiberoEnv.reset (called next)
+
+
+def extend_episode_limit(env, cap: int, budget_exhausted: Callable[[], bool]) -> Callable[[], None]:
+    """Run one rollout under an action budget: env-step limit -> `cap`, end the episode once `budget_exhausted()`.
+
+    Three limits would otherwise end a long held episode (LeRobot v0.7.0, LIBERO, robosuite; none is edited):
+      * LeRobot ``rollout`` loops while ``step < env.call("_max_episode_steps")`` and forces ``done`` at the last step;
+      * ``LocalVectorEnv`` truncates at ``elapsed >= _max_steps`` (copied from ``LiberoEnv._max_episode_steps``);
+      * robosuite's ``horizon`` (LIBERO default 1000, counting LeRobot's settle steps): LIBERO overwrites the
+        returned ``done`` with its success check, but robosuite keeps ``self.done`` and raises on the next step.
+    The vector env's ``_max_steps`` (read by both LeRobot limits) is set to `cap` and robosuite's horizon above
+    `cap` + settle steps; ``env.step`` is wrapped so that the step that executes the last budgeted action returns
+    ``truncated`` (after the env's own success check, so a success on that step stays a success). Success
+    detection, dynamics and task conditions are untouched. Returns a function that restores everything.
+    """
+    if getattr(env, "use_async_envs", False) or getattr(env, "num_envs", 1) != 1:
+        raise ValueError("timeout_protocol action_steps needs eval.batch_size=1 and eval.use_async_envs=false")
+    env._build()
+    inner = env._envs[0]
+    inner = getattr(inner, "unwrapped", inner)
+    old_max = list(env._max_steps)
+    env._max_steps = [int(cap)] * len(old_max)
+    original_step = env.step
+    raised: dict[str, int] = {}
+
+    def step(actions):
+        sim = inner._env.env  # the robosuite env (LIBERO creates it on the first reset)
+        need = int(cap) + int(getattr(inner, "num_steps_wait", 0)) + 1
+        if sim.horizon < need:
+            raised.setdefault("horizon", sim.horizon)
+            sim.horizon = need
+        obs, reward, terminated, truncated, info = original_step(actions)
+        if budget_exhausted():
+            truncated = np.ones_like(np.asarray(truncated), dtype=bool)
+        return obs, reward, terminated, truncated, info
+
+    env.step = step  # instance attribute: shadows LocalVectorEnv.step for this rollout only
+
+    def restore() -> None:
+        del env.step
+        env._max_steps = old_max
+        if "horizon" in raised and inner._env is not None:
+            inner._env.env.horizon = raised["horizon"]
+
+    return restore
 
 
 @dataclass
@@ -270,12 +319,22 @@ class EvalRecorder:
                     raise ValueError("eval.init_state_ids needs eval.batch_size=1")
                 init_state_id = int(self.init_state_ids[rollout_index % len(self.init_state_ids)])
                 set_init_state_id(env, init_state_id)
+            budget = cap = restore = None
             if self.scheduler is not None:
                 if n_envs != 1:
                     raise ValueError("chunk scheduling needs eval.batch_size=1")
-                self.scheduler.start_episode()
+                if self.scheduler.cfg.timeout_protocol == "action_steps":
+                    budget = int(max_steps)  # the suite's step limit, now counted in non-hold actions
+                    cap = int(math.ceil(self.scheduler.cfg.env_step_cap_factor * budget))
+                    restore = extend_episode_limit(env, cap, self.scheduler.budget_exhausted)
+                    max_steps = cap
+                self.scheduler.start_episode(action_budget=budget, env_step_cap=cap)
             start = _now_ms()
-            out = original(*args, **kwargs)
+            try:
+                out = original(*args, **kwargs)
+            finally:
+                if restore is not None:
+                    restore()
             wall_s = (_now_ms() - start) / 1e3
             done = out["done"].to(torch.int64)
             done_index = torch.argmax(done, dim=1)  # first done step (forced at max_steps)

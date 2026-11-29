@@ -9,8 +9,8 @@ mode, like the paper's A_init):
   sync          request when s actions of the current chunk were executed, use the new chunk at once from index 0
                 (d must be 0) — identical to LeRobot select_action with n_action_steps = s (EXP002).
   delayed_sync  request after s actions, the robot *holds* (zero end-effector delta, last gripper command) for d steps,
-                then executes the new chunk from index 0. Holds are env steps and count against the same step cap
-                (the time budget); a hold is the cost of synchronous inference.
+                then executes the new chunk from index 0. Holds are real env steps; whether they count against the
+                step limit is the timeout protocol (below). A hold is the cost of synchronous inference.
   naive_async   request at index s of the current chunk (RTC paper Algorithm 1 with s_min = s); for d steps the
                 controller keeps executing the current chunk (indices s .. s+d-1); the new chunk is released at
                 t_request + d and executed from its index d (time-aligned); no guidance. Needs d <= s and d <= H - s.
@@ -19,6 +19,13 @@ mode, like the paper's A_init):
                 of the guided region, i.e. the paper's H - s, NOT the paper's execution horizon s).
   first_chunk_delay (delayed_sync only): the first chunk is not ready at t = 0; the robot holds while it is computed
                 (a synchronous robot that waits for every chunk, including the first).
+Timeout protocol (what the suite's step limit L counts):
+  env_steps     every env step, holds included: the episode ends at L env steps (time-constrained; EXP002-EXP005).
+  action_steps  only non-hold steps (chunk actions; a policy action that happens to be zero still counts): the episode
+                ends when L actions were executed, holds come on top (action-budget-matched; EXP006). The env-step
+                limit becomes a safety cap ceil(env_step_cap_factor x L); the rollout loop enforces both
+                (evaluation.instrumentation.extend_episode_limit). Hold / action is the scheduler's state, not the
+                size of the command.
 Delay source:
   fixed         d is a constant number of steps (structurally no deadline miss / underflow).
   measured      d = ceil(measured chunk latency x control_hz) for every chunk; RTC guides with the estimate
@@ -55,6 +62,8 @@ class ExecutionConfig:
     first_chunk_noise_seed: int | None = None  # critic validation: the episode's first chunk from this noise seed
     first_chunk_delay: bool = False  # delayed_sync: the robot also holds while the episode's first chunk is computed
     warmup_calls: int = 0  # untimed predictions (fixed noise, own generator) before the process's first timed chunk
+    timeout_protocol: str = "env_steps"  # env_steps | action_steps (see module docstring)
+    env_step_cap_factor: float = 4.0  # action_steps: safety cap on env steps = ceil(factor x action budget)
 
     def validate(self, chunk_size: int) -> None:
         if self.mode not in MODES:
@@ -65,6 +74,10 @@ class ExecutionConfig:
             raise ValueError(f"execution horizon s={self.horizon} must be in [1, H={chunk_size}]")
         if self.mode == "sync" and (self.delay != 0 or self.delay_source != "fixed"):
             raise ValueError("sync mode has no inference delay (use delayed_sync)")
+        if self.timeout_protocol not in ("env_steps", "action_steps"):
+            raise ValueError(f"execution.timeout_protocol must be env_steps or action_steps, got {self.timeout_protocol!r}")
+        if self.env_step_cap_factor < 1:
+            raise ValueError(f"execution.env_step_cap_factor must be >= 1, got {self.env_step_cap_factor}")
         if self.first_chunk_delay and self.mode != "delayed_sync":
             raise ValueError("first_chunk_delay needs mode delayed_sync (the other modes have no chunk to execute meanwhile)")
         if self.mode in ("naive_async", "rtc") and self.delay_source == "fixed":
@@ -110,10 +123,12 @@ class ChunkScheduler:
         return ((torch.from_numpy(env) - self.action_mean) / self.action_std).numpy()
 
     # ------------------------------------------------------------------ episode lifecycle
-    def start_episode(self) -> None:
+    def start_episode(self, action_budget: int | None = None, env_step_cap: int | None = None) -> None:
+        """`action_budget` / `env_step_cap`: set by the rollout under timeout_protocol action_steps (recorded only)."""
         if self.action_mean is None:
             raise RuntimeError("action statistics not set (needed for hold actions)")
         self.episode = {"t": 0, "chunks": [], "current": None, "cur_index": 0, "pending": None,
+                        "action_steps": 0, "hold_steps": 0, "action_budget": action_budget, "env_step_cap": env_step_cap,
                         "executed": [], "source": [], "index": [], "last_gripper_env": -1.0,  # LIBERO no-op: open
                         "delays": [], "underflow_steps": 0,
                         "proc0": (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0),
@@ -222,12 +237,18 @@ class ChunkScheduler:
                 ep["underflow_steps"] += 1
         if not hold and self.action_std is not None:
             ep["last_gripper_env"] = float(action[6] * self.action_std[6] + self.action_mean[6])
+        ep["hold_steps" if hold else "action_steps"] += 1
         ep["executed"].append(np.asarray(action, dtype=np.float32))
         ep["source"].append(source)
         ep["index"].append(index)
         ep["t"] = t + 1
         device = next(policy.parameters()).device
         return torch.from_numpy(np.asarray(action, dtype=np.float32)).to(device)[None]
+
+    def budget_exhausted(self) -> bool:
+        """action_steps protocol: the episode's non-hold action budget has been executed."""
+        ep = self.episode
+        return ep is not None and ep["action_budget"] is not None and ep["action_steps"] >= ep["action_budget"]
 
     # ------------------------------------------------------------------ records and metrics
     def end_episode(self, n_steps: int, env_actions: np.ndarray | None, save_path: Path | None) -> dict[str, Any]:
@@ -280,6 +301,7 @@ class ChunkScheduler:
             "guided_chunks": len(guided),
             "denoiser_calls_rtc": proc_now[0] - ep["proc0"][0], "vjp_calls": proc_now[1] - ep["proc0"][1],
             "request_steps_ok": None if expected is None else [c["request_step"] for c in chunks] == expected,
+            "timeout_protocol": cfg.timeout_protocol, "action_budget": ep["action_budget"], "env_step_cap": ep["env_step_cap"],
             **self._critic_summary(chunks),
         }  # fmt: skip
         if save_path is not None:
@@ -295,6 +317,9 @@ class ChunkScheduler:
                 chunk_guided=np.array([c["guided"] for c in chunks]),
                 action_mean=self.action_mean.numpy(), action_std=self.action_std.numpy(),
                 config=np.array([cfg.mode, cfg.horizon, cfg.delay, cfg.delay_source, cfg.control_hz], dtype=object),
+                timeout_protocol=np.array(cfg.timeout_protocol),
+                action_budget=np.array(-1 if ep["action_budget"] is None else ep["action_budget"]),
+                env_step_cap=np.array(-1 if ep["env_step_cap"] is None else ep["env_step_cap"]),
                 **self._critic_arrays(chunks),
             )  # fmt: skip
         return summary

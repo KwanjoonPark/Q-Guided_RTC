@@ -216,27 +216,48 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
         card = EpisodeCard(instruction, vla_lines, task_lines, live=live is not None)
         frames, fps = _read_frames(source)
         max_steps, n_steps = int(ep["max_steps"]), int(ep["n_steps"])
+        budget = action_budget(ep)
+        if budget is not None and live:  # action-budget runs: env steps, non-hold actions / budget, holds
+            step_text = lambda k: f"env step {k} · action {live[k]['actions']} / {budget} · hold {live[k]['holds']}"  # noqa: E731
+        else:
+            step_text = lambda k: f"step {k} / {max_steps}"  # noqa: E731
         composed = []
         for k, frame in enumerate(frames):
             video = Image.fromarray(frame).resize((WIDTH, WIDTH), Image.Resampling.BICUBIC)
             canvas = Image.new("RGB", (WIDTH, card.height + WIDTH), BG)
-            canvas.paste(card.render(f"step {k} / {max_steps}", live[k] if live and k < len(live) - 1 else None), (0, 0))
+            canvas.paste(card.render(step_text(k), live[k] if live and k < len(live) - 1 else None), (0, 0))
             canvas.paste(video, (0, card.height))
             composed.append(canvas)
         success = ep["success"] == "True"
-        detail = (f"goal reached at step {n_steps}" if success
-                  else f"time limit reached ({n_steps}/{max_steps} steps)" if n_steps >= max_steps
-                  else f"episode ended at step {n_steps}")  # fmt: skip
+        if budget is not None and live:
+            a = live[-1]["actions"]
+            detail = (f"goal reached at env step {n_steps} (action {a})" if success
+                      else f"action budget used ({a}/{budget} actions, {n_steps} env steps)" if a >= budget
+                      else f"safety cap reached ({n_steps} env steps)" if n_steps >= max_steps
+                      else f"episode ended at env step {n_steps}")  # fmt: skip
+        else:
+            detail = (f"goal reached at step {n_steps}" if success
+                      else f"time limit reached ({n_steps}/{max_steps} steps)" if n_steps >= max_steps
+                      else f"episode ended at step {n_steps}")  # fmt: skip
         final_video = Image.fromarray(frames[-1]).resize((WIDTH, WIDTH), Image.Resampling.BICUBIC)
         final = Image.new("RGB", (WIDTH, card.height + WIDTH), BG)
         if live:
             live[-1]["status"] = "SUCCESS" if success else "FAILURE"
-        final.paste(card.render(f"step {n_steps} / {max_steps}", live[-1] if live else None), (0, 0))
+        final.paste(card.render(step_text(n_steps), live[-1] if live else None), (0, 0))
         final.paste(_outcome_overlay(final_video, success, detail), (0, card.height))
         composed += [final] * max(1, int(round(hold_s * fps)))
         _write_video(out, [np.asarray(img) for img in composed], fps)
         written.append(out)
     return written
+
+
+def action_budget(ep: dict) -> int | None:
+    """The episode's non-hold action budget (timeout_protocol action_steps), None for time-constrained runs."""
+    value = ep.get("action_budget")
+    try:
+        return None if value in (None, "") or float(value) != float(value) else int(float(value))
+    except (TypeError, ValueError):
+        return None
 
 
 def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
@@ -262,7 +283,7 @@ def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
         status = "INFERENCING" if k < n and src[k] < 0 else "EXECUTING"
         text = (f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · delay {int(dly[j])} steps · "
                 f"hold {holds / fps:.2f} s")
-        out.append({"status": status, "text": text})
+        out.append({"status": status, "text": text, "actions": min(k, n) - holds, "holds": holds})
     return out
 
 

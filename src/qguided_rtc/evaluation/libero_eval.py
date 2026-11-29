@@ -175,9 +175,18 @@ def videos_per_task(cfg: dict[str, Any]) -> int:
     return cfg["eval"]["n_episodes"] if value in (None, "all") else int(value)
 
 
-def termination_reason(success: bool, n_steps: int, max_steps: int) -> str:
+def termination_reason(success: bool, n_steps: int, max_steps: int, action_steps: int | None = None,
+                       action_budget: int | None = None) -> str:
+    """`max_steps` is the env-step limit in force; under timeout_protocol action_steps the timeout is the action budget
+    and reaching `max_steps` (the safety cap) is recorded separately."""
     if success:
         return "success"  # LIBERO check_success() became true; LeRobot terminates the episode
+    if action_budget is not None:
+        if action_steps is not None and action_steps >= action_budget:
+            return "timeout"  # executed the suite's non-hold action budget
+        if n_steps >= max_steps:
+            return "safety_cap"  # env-step safety cap before the action budget was used up
+        return "terminated_without_success"
     if n_steps >= max_steps:
         return "timeout"  # reached the suite's step cap
     return "terminated_without_success"
@@ -227,7 +236,8 @@ def task_episode_rows(run_dir: Path, recorder: EvalRecorder, cfg: dict[str, Any]
                 "sampling_seed": ep["sampling_seed"],
                 "success": success,
                 "success_check": ep["success_check"],
-                "termination_reason": termination_reason(success, ep["n_steps"], ep["max_steps"]),
+                "termination_reason": termination_reason(success, ep["n_steps"], ep["max_steps"], ep.get("executed_chunk_actions"),
+                                                         ep.get("action_budget")),
                 "n_steps": ep["n_steps"],
                 "max_steps": ep["max_steps"],
                 "n_policy_calls": len(chunk_calls),
@@ -258,6 +268,7 @@ SCHEDULER_FIELDS = (
     "boundary_jump_mean", "boundary_jump_max", "boundary_jump_arm_mean", "within_chunk_jump_mean", "overlap_error_mean",
     "frozen_prefix_error_mean", "obs_to_action_latency_steps", "delay_actual_mean", "delay_actual_max",
     "deadline_misses", "guided_chunks", "denoiser_calls_rtc", "vjp_calls", "request_steps_ok",
+    "timeout_protocol", "action_budget", "env_step_cap",
     "q_first_chunk", "q_chunk_mean", "q_executed_window_mean", "qgf_weight", "critic_calls", "critic_ms_total",
     "guidance_norm_mean", "base_velocity_norm_mean", "q_grad_norm_mean", "q_tweedie_gain_mean",
     "committed_grad_fraction_mean", "qgf_nonfinite_steps",

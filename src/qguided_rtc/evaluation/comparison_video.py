@@ -10,6 +10,7 @@ Panels are given as `<experiment config>:<arm>` (rows separated by `|` for a gri
 paired episodes available to every panel (see `select`), never by hand:
   success   lowest episode index (task order, then episode) in which every panel succeeded
   failure   lowest episode index in which at least one panel failed
+  recovery  lowest episode index in which the first panel failed and the last panel succeeded
   episode0  episode 0 of each task (EXP002 rendered episode 0 only)
 
 Usage:  python -m qguided_rtc.evaluation.comparison_video --name <name> --panels "<cfg>:<arm>,<cfg>:<arm>[|...]" \
@@ -68,6 +69,7 @@ def per_step(panel: dict, eid: str) -> dict:
             src, req = z["executed_source_chunk"], z["chunk_request_step"].astype(int)
             lat, dly = z["chunk_latency_ms"], z["chunk_d_actual"].astype(int)
             mode, horizon, delay, source = (z["config"][i] for i in range(4))  # what this run actually executed
+            budget = int(z["action_budget"]) if "action_budget" in z.files and int(z["action_budget"]) > 0 else None
         cfg_exec = {"mode": f"{mode} ({'measured delay' if source == 'measured' else f'fixed delay {delay}'})", "horizon": int(horizon),
                     "delay_source": str(source)}  # fmt: skip
     else:  # EXP002: LeRobot's queue; requests at 0, s, 2s, ... from latency.csv; the simulator waited (no holds)
@@ -76,15 +78,19 @@ def per_step(panel: dict, eid: str) -> dict:
         c = lt[(lt["suite"] == row["suite"]) & (lt["task_id"] == row["task_id"]) & (lt["rollout_index"] == k) & lt["chunk_generated"]]
         req, lat = c["step"].astype(int).to_numpy(), c["chunk_ms"].to_numpy(float)
         dly, src = np.zeros(len(req), int), np.zeros(n, int)
+        budget = None
         cfg_exec = {"mode": "sync (simulator paused during inference)", "horizon": int(row["execution_horizon"])}
     states = []
     for k in range(n + 1):
         j = int(np.searchsorted(req, min(k, n - 1), side="right")) - 1
+        holds = int((src[: min(k, n)] < 0).sum())
         states.append({"step": min(k, n), "status": "INFERENCING" if k < n and src[k] < 0 else "EXECUTING", "calls": j + 1,
-                       "latency": float(lat[j]), "delay": int(dly[j]), "hold": int((src[: min(k, n)] < 0).sum()) / FPS})  # fmt: skip
+                       "latency": float(lat[j]), "delay": int(dly[j]), "hold": holds / FPS, "holds": holds,
+                       "actions": min(k, n) - holds})  # fmt: skip
     return {"row": row, "run_dir": run_dir, "states": states, "n": n, "success": bool(row["success"]),
             "max_steps": int(row["max_steps"]), "mode": cfg_exec.get("mode"), "horizon": int(cfg_exec.get("horizon", row["execution_horizon"])),
-            "delay_source": cfg_exec.get("delay_source", "–"), "total_hold": int((src < 0).sum()) / FPS, "calls": len(req)}  # fmt: skip
+            "delay_source": cfg_exec.get("delay_source", "–"), "total_hold": int((src < 0).sum()) / FPS, "calls": len(req),
+            "action_budget": budget}  # fmt: skip
 
 
 def candidates(panels: list[dict]) -> list[str]:
@@ -103,7 +109,8 @@ def select(panels: list[dict], rule: str) -> dict[str, str]:
         if suite in out:
             continue
         ok = [bool(p["ep"].loc[e, "success"]) for p in panels]
-        if (rule == "success" and all(ok)) or (rule == "failure" and not all(ok)) or (rule == "episode0" and e.endswith("/0")):
+        if ((rule == "success" and all(ok)) or (rule == "failure" and not all(ok)) or (rule == "episode0" and e.endswith("/0"))
+                or (rule == "recovery" and not ok[0] and ok[-1])):  # fmt: skip
             out[suite] = e
     return out
 
@@ -138,15 +145,23 @@ def panel_image(raw: np.ndarray, label: str, info: dict, k: int) -> Image.Image:
     d.rounded_rectangle([PANEL - 10 - bw, 6, PANEL - 10, 32], radius=6, fill=color)
     d.text((PANEL - 1 - bw, 9), status, fill=(15, 15, 18), font=bf)
     t = info["n"] / FPS if ended else k / FPS
+    budget = info.get("action_budget")
+    step_line = (f"env step {st['step']} · action {st['actions']} / {budget} · hold {st['holds']}   ·   {t:6.2f} s" if budget
+                 else f"env step {st['step']} / {info['max_steps']}   ·   elapsed {t:6.2f} s")  # fmt: skip
     lines = [f"{info['mode']} · execution horizon s = {info['horizon']}",
-             f"env step {st['step']} / {info['max_steps']}   ·   elapsed {t:6.2f} s" + ("  (ended)" if ended else ""),
+             step_line + ("  (ended)" if ended else ""),
              f"policy calls {st['calls']}   ·   current latency {st['latency']:.0f} ms   ·   delay {st['delay']} steps",
              f"cumulative hold {info['total_hold'] if ended else st['hold']:.2f} s"]  # fmt: skip
     for i, txt in enumerate(lines):
         d.text((10, 40 + 20 * i), txt, fill=FG if i == 1 else DIM, font=_fit(d, txt, PANEL - 20, 15, bold=i == 1))
     video = Image.fromarray(raw).resize((PANEL, PANEL), Image.Resampling.BICUBIC)
     if ended:
-        detail = f"goal reached at step {info['n']}" if info["success"] else f"time limit ({info['n']} steps)" if info["n"] >= info["max_steps"] else f"ended at step {info['n']}"
+        a = info["states"][-1]["actions"]
+        if budget:
+            detail = (f"goal reached at env step {info['n']}" if info["success"] else f"action budget used ({a} / {budget})" if a >= budget
+                      else f"safety cap ({info['n']} env steps)" if info["n"] >= info["max_steps"] else f"ended at env step {info['n']}")  # fmt: skip
+        else:
+            detail = f"goal reached at step {info['n']}" if info["success"] else f"time limit ({info['n']} steps)" if info["n"] >= info["max_steps"] else f"ended at step {info['n']}"
         video = outcome_banner(video, info["success"], detail)
     img.paste(video, (0, STRIP_H))
     return img
@@ -203,7 +218,7 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--name", required=True)
     cli.add_argument("--panels", required=True, help='"<cfg>:<arm>,<cfg>:<arm>|<cfg>:<arm>,..." (| separates grid rows)')
     cli.add_argument("--labels", required=True)
-    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0"])
+    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery"])
     cli.add_argument("--note", default="Recorded rollouts at 20 fps; delayed-sync holds are real env steps with a zero end-effector "
                                         "delta. EXP002 sync panels: the simulator was paused during inference.")
     cli.add_argument("--out-dir", type=Path)
