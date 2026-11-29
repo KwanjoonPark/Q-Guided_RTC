@@ -22,7 +22,7 @@ output:
   demo_videos: true
   videos_per_task: all
 sweep:
-  gpus: [1, 2, 3]            # one rollout job per GPU: measured latency must not include GPU contention
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU (latency without GPU contention); GPU 0 cleared by the project lead 2026-11-30
   colocate_rendering: true
   cpu_threads_per_job: 8
   arms:
