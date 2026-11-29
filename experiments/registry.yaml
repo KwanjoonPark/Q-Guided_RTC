@@ -46,6 +46,7 @@ experiments:
   EXP006:
     name: action_budget_matched
     description: "Phase 0.5 supplement: EXP005's measured-latency delayed sync (s = 50 / 25 / 10, 40 tasks x 10 episodes) with the suite step limit counted in non-hold actions (holds on top, env-step safety cap 4x), paired with EXP002 / EXP005"
-    status: running   # verification, then 1,200 main episodes
+    status: completed   # 1,200 main + 100 verify episodes; nine-condition pairing gate passed (reports/tables/EXP006_integrity.json)
+    sweeps: {verify_budget: sweep_20261130-003025, verify_time_and_sync: sweep_20261130-005027, main: sweep_20261130-005653}
     configs: [configs/experiment/exp006_verify_time_and_sync.yaml, configs/experiment/exp006_verify_budget.yaml, configs/experiment/exp006_action_budget_matched.yaml, configs/method/delayed_sync.yaml]
     readme: experiments/EXP006_action_budget_matched/README.md

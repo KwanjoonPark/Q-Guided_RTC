@@ -6,7 +6,7 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 
 | ID | Method | Status |
 |---|---|---|
-| E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002), with measured-latency waiting (EXP005) |
+| E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002), with measured-latency waiting (EXP005, EXP006) |
 | E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003) |
 | E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004) |
 | E3 | SmolVLA + RTC + QGF | planned |
@@ -133,6 +133,11 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   With real waiting S25 is best; S10 falls from best to worst (paired −25.0 pts vs sync; about half of its lost
   episodes ran out of LIBERO's step limit, which counts holds, K32). The longer success steps are the holds:
   motion steps on common successes are unchanged (−1 to −8 on average).
+- **EXP006 (Phase 0.5 supplement): EXP005 with the step limit counted in non-hold actions** (holds on top; same
+  episodes, 1,200) — `experiments/EXP006_action_budget_matched/README.md`. Success S50 / S25 / S10: ideal sync
+  61.3 / 75.8 / 81.0, time-constrained DS 60.2 / 69.0 / 56.0, action-budget DS 60.5 / 71.5 / 78.5 % (S10: +22.5 pts vs
+  EXP005, Object 33 → 81 %; −2.5 pts vs sync, n.s.). Most of EXP005's S10 drop was the step budget; with real waiting
+  the price of S10 is time: 15.5 s mean completion of successes vs 11.0 s (S25) and 8.8 s (S50).
 
 ### Multi-arm evaluation (EXP002)
 
@@ -174,6 +179,18 @@ python -m qguided_rtc.analysis.delayed_sync_evaluation                          
 
 Tables: `reports/tables/EXP005_*`; figures: `reports/figures/EXP005_fig1–6`; demo videos:
 `outputs/EXP005/demo_videos/main/<arm>/<suite>/`; comparison videos: `outputs/EXP005/comparison_videos/<name>/`.
+
+### Action-budget-matched delayed sync (EXP006)
+
+```bash
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp006_verify_budget.yaml --gpus 1,2,3          # correctness
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp006_verify_time_and_sync.yaml --gpus 1,2,3
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp006_action_budget_matched.yaml --gpus 0,1,2,3 # 1 job / GPU
+python -m qguided_rtc.analysis.budget_matched_evaluation                                                            # tables + figures
+```
+
+Tables: `reports/tables/EXP006_*`; figures: `reports/figures/EXP006_fig1–8`; demo videos:
+`outputs/EXP006/demo_videos/main/<arm>/<suite>/`; comparison videos: `outputs/EXP006/comparison_videos/<name>/`.
 
 ## Next phases
 
