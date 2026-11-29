@@ -215,3 +215,29 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
 - Process: the first Sync-vs-DS comparison render went to `outputs/EXP002/comparison_videos/` (output defaults to
   the first panel's experiment); re-rendered with `--out-dir outputs/EXP005/comparison_videos` and the misplaced
   copy removed.
+
+## 2026-11-30 — Phase 0.5 supplement: EXP006 action-budget-matched delayed sync
+
+- Question from EXP005: how much of the short-horizon drop under measured-latency delayed sync is the step budget the
+  holds consume? EXP006 reruns EXP005's three arms (1,200 episodes) with the suite limit L counted in non-hold
+  actions (`timeout_protocol: action_steps`, holds on top, env-step safety cap 4 L; D32). EXP002 / EXP005 unchanged.
+- Found while checking internal timeouts: robosuite's horizon (1000 incl. 10 settle steps) would raise after 990
+  policy steps (K33); LeRobot's rollout loop and `LocalVectorEnv` truncate at the vector env's `_max_steps`. All three
+  are raised per rollout at runtime; nothing external is edited.
+- Correctness (`exp006_verify_*.yaml`, 100 episodes; `scratch/check_exp006_correctness.py`): d = 0 reproduces EXP002
+  sync (render-noise splits at later re-plans: 0 / 1 / 4 of 10 at S50 / S25 / S10, D33); the time-constrained mode with
+  the new code is bitwise EXP005; fixed d = 10 under both protocols is identical action for action up to the
+  time-constrained end (20 / 20); counters, budget, frames, delays: 0 violations on all 1,200 main episodes; 26 main
+  episodes ran past 990 env steps; no safety-cap endings.
+- GPUs 0–3 (GPU 0 cleared by the project lead, D34); latency 487–491 ms mean (EXP005 489–497), d 10.3 steps mean.
+- Results (400 paired episodes per condition): Sync 61.3 / 75.8 / 81.0, TC-DS (EXP005) 60.2 / 69.0 / 56.0, AB-DS
+  (EXP006) 60.5 / 71.5 / 78.5 % (S50 / S25 / S10). TC → AB: +0.2, +2.5 (n.s.), +22.5 pts (100 / 10, Holm p < 0.001);
+  Object S10 33 → 81 %, Long S10 47 → 76 %. Sync → AB: −0.8, −4.2, −2.5 pts (none significant after Holm). Under the
+  action budget S10 > S25 > S50 again (+7.0 / +11.0 pts).
+- 57 % of EXP005's S10 failures recover, 82 of 100 only after the old limit; EXP006 rollouts cut at L reproduce
+  EXP005's SR within 1 point (within-rollout view), so the change comes from the extra time, not from a different
+  latency run. Completion of successes 8.8 / 11.0 / 15.5 s (sync 7.3–7.5 s); on common successes the extra env steps
+  are holds (Δ actions ≈ 0). By available time T: S50 leads up to ≈ 10.5 s, S25 ≈ 16.5–24 s, S10 from ≈ 24 s.
+- Videos: 1,200 annotated demo videos (+ 100 verify) with env step / action budget / hold counters in
+  `outputs/EXP006/demo_videos/`; comparison videos (AB-DS S50 / S25 / S10, EXP005 vs EXP006 2 × 3, EXP002 / EXP005 /
+  EXP006 3 × 3, EXP005-failure → EXP006-success recoveries) in `outputs/EXP006/comparison_videos/`.

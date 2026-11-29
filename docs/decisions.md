@@ -321,3 +321,41 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   scope (40 tasks, 1,200 episodes) so that every EXP002 horizon has a paired delayed-sync counterpart.
   `eval.task_ids: null` in the same config; the resumable sweep skipped the finished task-0 jobs. Task 0 is also
   reported on its own (`EXP005_task0_*`).
+
+## D32 — Action-budget timeout protocol (2026-11-30, EXP006)
+
+- `execution.timeout_protocol`: `env_steps` (default; EXP002–EXP005 unchanged: the suite step limit L counts every
+  env step, holds included) or `action_steps` (EXP006: L counts only non-hold actions; holds are still real env steps
+  and simulated time but do not consume L). Hold vs action is the scheduler's state at that step, not the size of the
+  command: a policy action that happens to be zero is an action step.
+- The episode ends on success (checked on every step, holds included), on the step that executes the L-th action
+  (after that step's success check), or at an env-step safety cap of ceil(4 L) (`env_step_cap_factor: 4`, recorded as
+  `safety_cap`, separate from the timeout). 4 L leaves room for a mean delay of 3 × s steps per chunk; EXP005's
+  measured delays were 9–15 steps per chunk.
+- Three limits would end a long held episode early; none is edited in its source (rule 6):
+  LeRobot's rollout loop (`step < env.call("_max_episode_steps")`, forced done at the last step), `LocalVectorEnv`
+  truncation at `_max_steps`, and robosuite's `horizon` (K33). `instrumentation.extend_episode_limit` sets the vector
+  env's `_max_steps` and robosuite's `horizon` as runtime attributes for that rollout only and wraps the vector env's
+  `step` to return `truncated` at the budget; everything is restored after the rollout. Success detection, dynamics
+  and task conditions are untouched (robosuite reads `horizon` only for its `done` flag).
+- `max_steps` in `episodes.csv` is the env-step limit in force (the safety cap under `action_steps`);
+  `action_budget` / `env_step_cap` / `timeout_protocol` are separate columns.
+
+## D33 — EXP006 verification design and the render-noise rule (2026-11-30)
+
+- Two verify configs (sweep suites are per config): `exp006_verify_time_and_sync.yaml` (libero_spatial task 0:
+  d = 0 under `action_steps` vs EXP002 sync; `env_steps` with fixed d = 10 vs EXP005's verify run, bitwise) and
+  `exp006_verify_budget.yaml` (task 0 of libero_object and libero_10: fixed d = 10, s = 10 under both protocols, and
+  the main-run settings). libero_10 at s = 10 runs past robosuite's horizon, so the K33 fix is exercised.
+- Rule applied to mismatches: as in EXP002 / EXP005 (D16, D21), a split counts as rendering nondeterminism (K24) when
+  the initial observation and first chunk match and the trajectories are identical up to a later re-plan whose chunk
+  differs slightly; such splits are reported, not treated as failures of the check.
+
+## D34 — Four GPUs for EXP006 (2026-11-30)
+
+- The project lead cleared GPU 0 (the other user's process had exited; idle at launch). EXP006 runs one job per GPU on
+  GPUs 0–3 (EXP005: GPUs 1–3). Four simultaneous simulators add CPU load; chunk latency is CPU-launch-bound on this
+  machine (K2), so EXP006's measured delays are compared with EXP005's before attributing any outcome difference to
+  the protocol.
+- Result: EXP006 chunk latency 487–491 ms mean / 541–542 ms p95 vs EXP005's 489–497 / 556–565 ms; d = 10.3 vs 10.4–10.5
+  steps mean. No inflation from the fourth job.
