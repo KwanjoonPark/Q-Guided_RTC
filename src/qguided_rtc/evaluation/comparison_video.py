@@ -11,6 +11,8 @@ paired episodes available to every panel (see `select`), never by hand:
   success   lowest episode index (task order, then episode) in which every panel succeeded
   failure   lowest episode index in which at least one panel failed
   recovery  lowest episode index in which the first panel failed and the last panel succeeded
+  recovery_after_limit  as recovery, and the last panel succeeded only after the first panel's episode had ended
+            (more env steps than the first panel was given: a success the first panel's time limit cut off)
   episode0  episode 0 of each task (EXP002 rendered episode 0 only)
 
 Usage:  python -m qguided_rtc.evaluation.comparison_video --name <name> --panels "<cfg>:<arm>,<cfg>:<arm>[|...]" \
@@ -110,7 +112,9 @@ def select(panels: list[dict], rule: str) -> dict[str, str]:
             continue
         ok = [bool(p["ep"].loc[e, "success"]) for p in panels]
         if ((rule == "success" and all(ok)) or (rule == "failure" and not all(ok)) or (rule == "episode0" and e.endswith("/0"))
-                or (rule == "recovery" and not ok[0] and ok[-1])):  # fmt: skip
+                or (rule == "recovery" and not ok[0] and ok[-1])
+                or (rule == "recovery_after_limit" and not ok[0] and ok[-1]
+                    and int(panels[-1]["ep"].loc[e, "n_steps"]) > int(panels[0]["ep"].loc[e, "n_steps"]))):  # fmt: skip
             out[suite] = e
     return out
 
@@ -218,7 +222,7 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--name", required=True)
     cli.add_argument("--panels", required=True, help='"<cfg>:<arm>,<cfg>:<arm>|<cfg>:<arm>,..." (| separates grid rows)')
     cli.add_argument("--labels", required=True)
-    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery"])
+    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "recovery_after_limit"])
     cli.add_argument("--note", default="Recorded rollouts at 20 fps; delayed-sync holds are real env steps with a zero end-effector "
                                         "delta. EXP002 sync panels: the simulator was paused during inference.")
     cli.add_argument("--out-dir", type=Path)
