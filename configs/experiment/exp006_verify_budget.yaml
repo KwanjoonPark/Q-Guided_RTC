@@ -1,0 +1,31 @@
+# EXP006 correctness checks, part 2 (task 0 of libero_object and libero_10, 10 episodes per arm, before the main run):
+#   ds_s10_d10_fixed_time     fixed d = 10, s = 10, timeout_protocol env_steps (the EXP005 time-constrained rule)
+#   ds_s10_d10_fixed_budget   same, timeout_protocol action_steps: must reproduce the _time arm action for action up to
+#                             its end (then continue until the action budget); libero_10 runs past robosuite's
+#                             1000-step horizon (> 990 env steps after LeRobot's 10 settle steps)
+#   ds_s10_measured_budget    main-run settings (measured latency, first chunk held): counters, budget, frames
+experiment_id: EXP006
+run_tag: verify
+defaults: {policy: smolvla, benchmark: libero, method: delayed_sync}
+seed: 42
+eval:
+  suites: [libero_object, libero_10]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]            # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: ds_s10_d10_fixed_time, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 10, method.execution.timeout_protocol: env_steps}}
+    - {name: ds_s10_d10_fixed_budget, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 10, method.execution.timeout_protocol: action_steps}}
+    - {name: ds_s10_measured_budget, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}

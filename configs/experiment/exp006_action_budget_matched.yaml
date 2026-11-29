@@ -1,0 +1,31 @@
+# EXP006: action-budget-matched delayed sync. EXP005's measured-latency delayed sync (holds = real env steps with a
+# zero end-effector delta, d = ceil(latency x 20 Hz), first chunk held, 2 warm-up calls) with one change: the suite's
+# step limit (Spatial / Object 280, Goal 300, Long 520) counts only non-hold actions (timeout_protocol action_steps);
+# holds come on top and still count as env steps / simulated time. Env-step safety cap = 4 x budget (safety_cap).
+# Same checkpoint / episodes / seeds / reset order as EXP002 and EXP005.
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 1,2,3  (one job per GPU; resumable)
+experiment_id: EXP006
+run_tag: main
+defaults: {policy: smolvla, benchmark: libero, method: delayed_sync}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null             # all 40 tasks, 1,200 episodes
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [1, 2, 3]            # one rollout job per GPU: measured latency must not include GPU contention
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: ds_s50_action_budget, method: delayed_sync, set: {method.execution.horizon: 50, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: ds_s25_action_budget, method: delayed_sync, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: ds_s10_action_budget, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}

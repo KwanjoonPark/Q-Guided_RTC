@@ -11,6 +11,9 @@ execution:                 # qguided_rtc.execution.chunk_scheduler (definitions 
   initial_delay: null      # measured mode: first estimate (null -> delay)
   first_chunk_delay: false # true: the robot also holds while the episode's first chunk is computed (EXP005)
   warmup_calls: 0          # untimed predictions before the job's first timed chunk (measured latency, EXP005)
+  timeout_protocol: env_steps  # env_steps: the step limit counts holds (EXP003/EXP005) | action_steps: it counts
+                           # only non-hold actions, holds on top (action-budget-matched, EXP006)
+  env_step_cap_factor: 4.0 # action_steps: safety cap on env steps = ceil(4 x action budget), recorded as safety_cap
 rtc:
   enabled: false
 guidance:
