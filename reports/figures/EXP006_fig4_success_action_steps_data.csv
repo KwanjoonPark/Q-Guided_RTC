@@ -1,0 +1,10 @@
+method,label,success_action_steps_mean,success_action_steps_median
+base_s50,Sync-S50,145.38367346938776,124.0
+base_s25,Sync-S25,149.5742574257426,127.0
+base_s10,Sync-S10,150.79012345679013,128.0
+ds_s50_measured,TC-DS-S50,142.2448132780083,125.0
+ds_s25_measured,TC-DS-S25,142.7391304347826,125.0
+ds_s10_measured,TC-DS-S10,123.91071428571429,114.0
+ds_s50_action_budget,AB-DS-S50,142.30165289256198,125.0
+ds_s25_action_budget,AB-DS-S25,153.03496503496504,125.0
+ds_s10_action_budget,AB-DS-S10,150.34713375796179,128.0
