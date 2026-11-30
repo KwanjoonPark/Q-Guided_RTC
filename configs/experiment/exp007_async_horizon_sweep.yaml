@@ -1,0 +1,34 @@
+# EXP007: naive async and RTC-Identity (LeRobot RTCProcessor as shipped, EXP003's weights / mask) at s = 50 / 25 / 10
+# with the measured chunk latency only (d = ceil(latency x 20 Hz), no added delay), first chunk held, and EXP006's
+# action-budget rule (the suite limit counts non-hold actions; actions executed while a chunk is computed count; holds
+# happen only while the first chunk is computed and on buffer underflow). RTC at s = 50 is not run (no overlap).
+# d_est for RTC = max of the last 10 measured delays, starting from 10 (as EXP003 E). Same checkpoint / episodes /
+# seeds / reset order as EXP002, EXP005, EXP006.
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3  (one job per GPU; resumable)
+experiment_id: EXP007
+run_tag: main
+defaults: {policy: smolvla, benchmark: libero, method: naive_async}
+seed: 42
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null             # all 40 tasks: 5 arms x 400 = 2,000 episodes
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU (latency without GPU contention)
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: naive_s50_action_budget, method: naive_async, set: {method.execution.horizon: 50, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 10, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: naive_s25_action_budget, method: naive_async, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 10, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: naive_s10_action_budget, method: naive_async, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 10, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtcid_s25_action_budget, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 10, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtcid_s10_action_budget, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 10, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}

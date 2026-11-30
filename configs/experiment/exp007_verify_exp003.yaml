@@ -1,0 +1,28 @@
+# EXP007 correctness check 1 (libero_spatial task 0, 10 episodes per arm): the asynchronous scheduler and RTC-Identity
+# with the EXP007 code reproduce EXP003 Experiment A bitwise (fixed d = 10, s = 25, first chunk at t = 0, step limit in
+# env steps, i.e. every new option off):
+#   naive_s25_d10   -> EXP003 A naive_s25_d10        rtcid_s25_d10 -> EXP003 A rtcid_s25_d10
+experiment_id: EXP007
+run_tag: verify
+defaults: {policy: smolvla, benchmark: libero, method: naive_async}
+seed: 42
+eval:
+  suites: [libero_spatial]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 1           # as EXP003 A (fixed delays: latency does not change the rollout)
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: naive_s25_d10, method: naive_async, set: {}}
+    - {name: rtcid_s25_d10, method: rtc_identity, set: {}}

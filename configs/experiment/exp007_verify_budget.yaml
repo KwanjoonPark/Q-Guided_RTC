@@ -1,0 +1,33 @@
+# EXP007 correctness check 2 (task 0 of libero_object and libero_10, 10 episodes per arm, before the main run):
+#   {naive,rtcid}_s10_d10_fixed_{time,budget}  fixed d = 10, s = 10, first chunk held, step limit in env steps (time,
+#       EXP005 rule) vs non-hold actions (budget, EXP006 rule): identical action for action up to the time run's end
+#   naive_s50_measured_budget   main-run settings at s = H: no overlap, a buffer underflow every chunk
+#   rtcid_s10_measured_budget   main-run settings at s = 10: measured d > s (late chunks), deadline misses (d > d_est)
+experiment_id: EXP007
+run_tag: verify
+defaults: {policy: smolvla, benchmark: libero, method: naive_async}
+seed: 42
+eval:
+  suites: [libero_object, libero_10]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: naive_s10_d10_fixed_time, method: naive_async, set: {method.execution.horizon: 10, method.execution.delay: 10, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: env_steps}}
+    - {name: naive_s10_d10_fixed_budget, method: naive_async, set: {method.execution.horizon: 10, method.execution.delay: 10, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
+    - {name: rtcid_s10_d10_fixed_time, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 10, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: env_steps}}
+    - {name: rtcid_s10_d10_fixed_budget, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 10, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
+    - {name: naive_s50_measured_budget, method: naive_async, set: {method.execution.horizon: 50, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 10, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtcid_s10_measured_budget, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 10, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}

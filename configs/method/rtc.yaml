@@ -10,6 +10,10 @@ execution:                 # qguided_rtc.execution.chunk_scheduler (definitions 
   control_hz: 20           # LIBERO env.fps (robosuite control_timestep 0.05 s)
   delay_buffer: 10         # measured mode: RTC guides with d_est = max of the last 10 delays (paper Alg. 1, b = 10)
   initial_delay: null      # measured mode: first estimate (null -> delay)
+  first_chunk_delay: false # true: the robot holds while the episode's first chunk is computed, then runs it from index 0
+  warmup_calls: 0          # untimed predictions before the job's first timed chunk (measured latency)
+  timeout_protocol: env_steps  # env_steps: the step limit counts holds | action_steps: only non-hold actions (EXP006+)
+  env_step_cap_factor: 4.0 # action_steps: safety cap on env steps = ceil(4 x action budget)
 rtc:
   enabled: true
   jacobian: full           # full (paper / official) | identity (LeRobot v0.7.0 RTCProcessor as shipped)
