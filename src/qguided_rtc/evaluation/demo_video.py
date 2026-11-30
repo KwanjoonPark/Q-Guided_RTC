@@ -45,8 +45,10 @@ WIDTH = 720  # LeRobot renders 360x360; upscaled 2x so the text stays readable
 BG, FG, DIM = (18, 18, 22), (240, 240, 240), (150, 155, 165)
 VLA_COLOR, TASK_COLOR = (120, 200, 255), (255, 200, 110)
 SUCCESS_COLOR, FAILURE_COLOR = (40, 190, 90), (220, 60, 60)
-STATUS_COLORS = {"INFERENCING": (245, 170, 40), "EXECUTING": (70, 150, 255), "SUCCESS": SUCCESS_COLOR, "FAILURE": FAILURE_COLOR}
+STATUS_COLORS = {"INFERENCING": (245, 170, 40), "EXECUTING": (70, 150, 255), "SUCCESS": SUCCESS_COLOR, "FAILURE": FAILURE_COLOR,
+                 "HOLD": (235, 110, 70), "IDLE": (120, 120, 130), "DEADLINE MISS": (220, 60, 60)}
 LIVE_H = 34
+LIVE_H_ASYNC = 60  # asynchronous runs: execution and inference badges + a second line (buffer, deadline)
 
 
 def _font(size: int, bold: bool = False) -> ImageFont.FreeTypeFont:
@@ -78,7 +80,7 @@ def _write_video(path: Path, frames: list[np.ndarray], fps: int) -> None:
 class EpisodeCard:
     """Static header for one episode; only the step counter changes per frame."""
 
-    def __init__(self, instruction: str, vla_lines: list[str], task_lines: list[str], live: bool = False):
+    def __init__(self, instruction: str, vla_lines: list[str], task_lines: list[str], live: bool = False, live_async: bool = False):
         probe = ImageDraw.Draw(Image.new("RGB", (WIDTH, 10)))
         wrapped = textwrap.wrap(f'"{instruction}"', width=56) or [""]
         self.title = [(line, _fit(probe, line, WIDTH - 24, 24, bold=True)) for line in wrapped]
@@ -89,7 +91,7 @@ class EpisodeCard:
         self.vla_lines, self.task_lines = vla_lines, task_lines
         self.info_h = self.title_h + 10 + 24 + self.line_h * max(len(vla_lines), len(task_lines) + 1) + 10
         self.live = live
-        self.height = self.info_h + (LIVE_H if live else 0)
+        self.height = self.info_h + ((LIVE_H_ASYNC if live_async else LIVE_H) if live else 0)
         self.height += self.height % 2  # yuv420p needs even dimensions
 
     def render(self, step_text: str, live: dict | None = None) -> Image.Image:
@@ -115,13 +117,18 @@ class EpisodeCard:
             font = _fit(draw, line, half, 16, bold=is_step)
             x = WIDTH - 14 - draw.textlength(line, font=font)
             draw.text((x, y + i * self.line_h), line, fill=FG if i == 0 or is_step else DIM, font=font)
-        if self.live and live is not None:  # live scheduler state: status badge + current inference / hold numbers
+        if self.live and live is not None:  # live scheduler state: status badge(s) + current inference / hold numbers
             y0 = self.info_h - 4
             badge = _font(17, bold=True)
-            bw = draw.textlength(live["status"], font=badge) + 18
-            draw.rounded_rectangle([14, y0, 14 + bw, y0 + 26], radius=6, fill=STATUS_COLORS[live["status"]])
-            draw.text((23, y0 + 3), live["status"], fill=(15, 15, 18), font=badge)
-            draw.text((26 + bw, y0 + 4), live["text"], fill=FG, font=_fit(draw, live["text"], WIDTH - 40 - bw, 15))
+            x = 14
+            for name in [live["status"], *live.get("badges", [])]:  # async: execution, inference, deadline miss
+                bw = draw.textlength(name, font=badge) + 18
+                draw.rounded_rectangle([x, y0, x + bw, y0 + 26], radius=6, fill=STATUS_COLORS[name])
+                draw.text((x + 9, y0 + 3), name, fill=(15, 15, 18), font=badge)
+                x += bw + 8
+            draw.text((x + 4, y0 + 4), live["text"], fill=FG, font=_fit(draw, live["text"], WIDTH - 20 - x, 15))
+            if live.get("text2"):
+                draw.text((14, y0 + 31), live["text2"], fill=FG, font=_fit(draw, live["text2"], WIDTH - 28, 15))
         return img
 
 
@@ -213,7 +220,7 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
         ]
         instruction = ep["task_description"] or descriptions.get(f"{suite}_{task_id}") or ""
         live = live_states(run_dir, ep, fps=20.0)
-        card = EpisodeCard(instruction, vla_lines, task_lines, live=live is not None)
+        card = EpisodeCard(instruction, vla_lines, task_lines, live=live is not None, live_async=bool(live and "badges" in live[0]))
         frames, fps = _read_frames(source)
         max_steps, n_steps = int(ep["max_steps"]), int(ep["n_steps"])
         budget = action_budget(ep)
@@ -243,6 +250,7 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
         final = Image.new("RGB", (WIDTH, card.height + WIDTH), BG)
         if live:
             live[-1]["status"] = "SUCCESS" if success else "FAILURE"
+            live[-1].pop("badges", None)  # the episode is over: no execution / inference state any more
         final.paste(card.render(step_text(n_steps), live[-1] if live else None), (0, 0))
         final.paste(_outcome_overlay(final_video, success, detail), (0, card.height))
         composed += [final] * max(1, int(round(hold_s * fps)))
@@ -275,6 +283,9 @@ def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
             return None
         src, req = z["executed_source_chunk"], z["chunk_request_step"].astype(int)
         lat, dly = z["chunk_latency_ms"], z["chunk_d_actual"]
+        mode, horizon = str(z["config"][0]), int(z["config"][1])
+        if mode in ("naive_async", "rtc"):
+            return _live_states_async(z, fps, mode, horizon)
     n = len(src)
     out = []
     for k in range(n + 1):
@@ -284,6 +295,39 @@ def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
         text = (f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · delay {int(dly[j])} steps · "
                 f"hold {holds / fps:.2f} s")
         out.append({"status": status, "text": text, "actions": min(k, n) - holds, "holds": holds})
+    return out
+
+
+def _live_states_async(z, fps: float, mode: str, s: int) -> list[dict]:
+    """Asynchronous runs: execution (EXECUTING / HOLD) and inference (INFERENCING / IDLE) shown independently, the
+    current chunk, index and remaining buffer, the chunk's measured delay vs the estimate RTC guided with, and a
+    DEADLINE MISS badge while a guided chunk that arrived later than estimated (d > d_est) is executing."""
+    src, idx = z["executed_source_chunk"], z["executed_chunk_index"]
+    req, rel = z["chunk_request_step"].astype(int), z["chunk_release_step"].astype(int)
+    lat, dly, dest = z["chunk_latency_ms"], z["chunk_d_actual"].astype(int), z["chunk_d_est"]
+    guided, H = z["chunk_guided"].astype(bool), int(z["chunks_norm"].shape[1])
+    n, out, last = len(src), [], -1
+    for k in range(n + 1):
+        kk = min(k, n - 1)
+        j = int(np.searchsorted(req, kk, side="right")) - 1  # latest chunk requested so far
+        holds = int((src[: min(k, n)] < 0).sum())
+        executing = k < n and src[k] >= 0
+        c = int(src[k]) if executing else last
+        last = c if executing else last
+        inferring = bool(((req <= kk) & (kk < rel)).any())
+        miss = c >= 0 and bool(guided[c]) and dly[c] > dest[c]
+        est = "–" if np.isnan(dest[j]) else f"{int(dest[j])}"
+        text = f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · d {int(dly[j])} (est {est})"
+        if c >= 0:
+            buf = H - int(idx[k]) - 1 if executing else 0
+            text2 = (f"executing chunk #{c} index {int(idx[k]) if executing else '–'} · buffer left {buf} · "
+                     f"switched in at d {int(dly[c])}" + (f" > s {s} (late)" if c > 0 and dly[c] > s else "") +
+                     f" · hold {holds / fps:.2f} s" + ("" if executing or k >= n else " · buffer empty" if c >= 0 else ""))  # fmt: skip
+        else:
+            text2 = f"waiting for the first chunk · hold {holds / fps:.2f} s"
+        badges = ["INFERENCING" if inferring else "IDLE"] + (["DEADLINE MISS"] if miss and k < n else [])
+        out.append({"status": "EXECUTING" if executing else "HOLD", "badges": badges, "text": text, "text2": text2,
+                    "actions": min(k, n) - holds, "holds": holds})  # fmt: skip
     return out
 
 

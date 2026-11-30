@@ -174,9 +174,64 @@ def test_delayed_sync_without_delay_equals_sync_and_warmup_keeps_rng():
     assert len(warm) == 2 and [c["t"] for c in pol.calls if "noise" not in c] == list(range(0, 90, 10))
 
 
-def test_first_chunk_delay_needs_delayed_sync():
+def test_first_chunk_delay_needs_an_inference_delay():
     with pytest.raises(ValueError):
-        cs.ExecutionConfig(mode="naive_async", horizon=25, delay=5, first_chunk_delay=True).validate(H)
+        cs.ExecutionConfig(mode="sync", horizon=25, first_chunk_delay=True).validate(H)
+    for mode in ("delayed_sync", "naive_async", "rtc"):
+        cs.ExecutionConfig(mode=mode, horizon=25, delay=5, first_chunk_delay=True).validate(H)
+
+
+@pytest.mark.parametrize("mode", ["naive_async", "rtc"])
+def test_async_first_chunk_delay_holds_then_starts_at_index_0(mode):
+    s, d, n = 25, 10, 200
+    cfg = cs.ExecutionConfig(mode=mode, horizon=s, delay=d, first_chunk_delay=True)
+    executed, source, policy, summary = run(cfg, n)
+    assert (source[:d] == -1).all() and source[d] == 0  # held while the first chunk is computed
+    assert np.array_equal(executed[d:d + s], np.arange(s))  # then the first chunk from index 0 (planned at t = 0)
+    assert [c["t"] for c in policy.calls] == cs.expected_request_steps(cfg, n) == [0, *range(d + s, n, s)]
+    assert np.array_equal(executed[d + s + d:], np.arange(d + s + d, n))  # later chunks time-aligned (index d)
+    assert summary["first_chunk_hold_steps"] == summary["hold_steps"] == d and summary["underflow_steps"] == 0
+    assert summary["request_steps_ok"] and summary["late_chunks"] == 0 and summary["replan_interval_mean"] == pytest.approx(
+        np.mean(np.diff([0, *range(d + s, n, s)])))  # fmt: skip
+    if mode == "rtc":  # the first guided chunk sees the unexecuted rest of the first chunk
+        prefix = policy.calls[1]["prev_chunk_left_over"][0]
+        assert prefix.shape == (H - s, 7) and torch.equal(prefix[:, 0], torch.arange(s, H, dtype=torch.float32))
+
+
+@pytest.mark.parametrize("mode", ["naive_async", "rtc"])
+def test_measured_late_chunks_are_requested_at_release(monkeypatch, mode):
+    clock = {"now": 0.0}
+    monkeypatch.setattr(cs.time, "perf_counter", lambda: clock["now"])
+    cfg = cs.ExecutionConfig(mode=mode, horizon=10, delay=0, delay_source="measured", initial_delay=10)
+    policy = FakePolicy(clock=clock, latency_s=0.6)  # d = 12 > s = 10 (but <= H - s = 40: no underflow)
+    executed, source, policy, summary = run(cfg, 120, policy)
+    requests = [c["t"] for c in policy.calls]
+    assert requests == [0, 10, *range(22, 120, 12)]  # each late chunk starts at index 12 >= s: next request at release
+    assert np.array_equal(executed, np.arange(120)) and summary["underflow_steps"] == 0  # still time-aligned
+    assert summary["late_chunks"] == len(requests) - 1 and summary["replan_interval_mean"] == pytest.approx(np.mean(np.diff(requests)))
+    assert summary["action_age_mean"] > 10
+    if mode == "rtc":
+        assert policy.calls[2]["prev_chunk_left_over"].shape[1] == H - 12 == policy.calls[2]["execution_horizon"]
+        assert policy.calls[2]["inference_delay"] == 12  # d_est = max of measured delays so far
+
+
+def test_naive_async_at_s_equal_h_underflows_and_stays_time_aligned(monkeypatch):
+    clock = {"now": 0.0}
+    monkeypatch.setattr(cs.time, "perf_counter", lambda: clock["now"])
+    cfg = cs.ExecutionConfig(mode="naive_async", horizon=H, delay=0, delay_source="measured", initial_delay=10)
+    policy = FakePolicy(clock=clock, latency_s=0.5)  # d = 10, no overlap at s = H
+    executed, source, policy, summary = run(cfg, 160, policy)
+    assert [c["t"] for c in policy.calls] == [0, 50, 100, 150]  # request when the chunk is used up
+    assert (source[50:60] == -1).all() and (source[100:110] == -1).all()  # underflow: hold while computing
+    assert executed[60] == 60 and executed[99] == 99  # new chunk from index d = 10: 40 actions per later chunk
+    assert summary["underflow_steps"] == 10 + 10 + 10 and summary["first_chunk_hold_steps"] == 0
+
+
+def test_expected_request_steps_with_first_chunk_delay_for_delayed_sync():
+    cfg = cs.ExecutionConfig(mode="delayed_sync", horizon=25, delay=10, first_chunk_delay=True)
+    _, source, policy, summary = run(cfg, 150)
+    assert [c["t"] for c in policy.calls] == cs.expected_request_steps(cfg, 150) == [0, 35, 70, 105, 140]
+    assert summary["request_steps_ok"] and summary["first_chunk_hold_steps"] == 10
 
 
 def test_action_budget_counters_and_exhaustion():

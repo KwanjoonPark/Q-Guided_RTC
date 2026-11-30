@@ -17,8 +17,13 @@ mode, like the paper's A_init):
   rtc           as naive_async, and the new chunk is sampled with RTC guidance towards the unexecuted rest of the
                 current chunk A_cur[s:] (prefix, length H - s; LeRobot RTCConfig.execution_horizon = H - s is the end
                 of the guided region, i.e. the paper's H - s, NOT the paper's execution horizon s).
-  first_chunk_delay (delayed_sync only): the first chunk is not ready at t = 0; the robot holds while it is computed
-                (a synchronous robot that waits for every chunk, including the first).
+  first_chunk_delay: the first chunk is not ready at t = 0; the robot holds while it is computed and then executes it
+                from index 0 in every mode (the paper's A_init, computed before the robot starts moving). Later chunks
+                follow the mode (delayed_sync: hold, index 0; naive_async / rtc: index d, holds only on underflow).
+  Late chunks (async): if d > s, the new chunk starts at index d >= s, so the next request is made at once; the
+                effective re-planning interval is then d, not s. Underflow (async): the current chunk runs out before
+                the new one is released (always at s = H): the controller holds and the new chunk still starts at
+                index d (time alignment as in EXP003; the robot did not execute those d steps).
 Timeout protocol (what the suite's step limit L counts):
   env_steps     every env step, holds included: the episode ends at L env steps (time-constrained; EXP002-EXP005).
   action_steps  only non-hold steps (chunk actions; a policy action that happens to be zero still counts): the episode
@@ -78,8 +83,8 @@ class ExecutionConfig:
             raise ValueError(f"execution.timeout_protocol must be env_steps or action_steps, got {self.timeout_protocol!r}")
         if self.env_step_cap_factor < 1:
             raise ValueError(f"execution.env_step_cap_factor must be >= 1, got {self.env_step_cap_factor}")
-        if self.first_chunk_delay and self.mode != "delayed_sync":
-            raise ValueError("first_chunk_delay needs mode delayed_sync (the other modes have no chunk to execute meanwhile)")
+        if self.first_chunk_delay and self.mode == "sync":
+            raise ValueError("first_chunk_delay needs an inference delay (delayed_sync, naive_async or rtc), not sync")
         if self.mode in ("naive_async", "rtc") and self.delay_source == "fixed":
             if not 0 <= self.delay <= self.horizon:
                 raise ValueError(f"asynchronous execution needs d <= s (got d={self.delay}, s={self.horizon})")
@@ -91,13 +96,14 @@ def expected_request_steps(cfg: ExecutionConfig, n_steps: int) -> list[int] | No
     """Analytic chunk-request schedule for fixed delays (None for measured delays)."""
     if cfg.delay_source != "fixed":
         return None
+    first = cfg.delay if (cfg.first_chunk_delay and cfg.mode != "sync") else 0  # the first chunk is held, then index 0
     if cfg.mode == "delayed_sync":
-        steps, t = [0], cfg.horizon
+        steps, t = [0], first + cfg.horizon
         while t < n_steps:
             steps.append(t)
             t += cfg.horizon + cfg.delay
         return steps
-    return list(range(0, n_steps, cfg.horizon))
+    return [0, *range(first + cfg.horizon, n_steps, cfg.horizon)] if first else list(range(0, n_steps, cfg.horizon))
 
 
 class ChunkScheduler:
@@ -129,6 +135,7 @@ class ChunkScheduler:
             raise RuntimeError("action statistics not set (needed for hold actions)")
         self.episode = {"t": 0, "chunks": [], "current": None, "cur_index": 0, "pending": None,
                         "action_steps": 0, "hold_steps": 0, "action_budget": action_budget, "env_step_cap": env_step_cap,
+                        "first_hold_steps": 0,
                         "executed": [], "source": [], "index": [], "last_gripper_env": -1.0,  # LIBERO no-op: open
                         "delays": [], "underflow_steps": 0,
                         "proc0": (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0),
@@ -225,8 +232,9 @@ class ChunkScheduler:
         if ep["pending"] is None and (ep["current"] is None or ep["cur_index"] >= cfg.horizon):
             self._request(policy, batch)
         hold = False
-        if ep["pending"] is not None and cfg.mode == "delayed_sync":
-            action, source, index, hold = self._hold(), -1, -1, True
+        if ep["pending"] is not None and (cfg.mode == "delayed_sync" or ep["current"] is None):
+            action, source, index, hold = self._hold(), -1, -1, True  # delayed sync, or the first chunk is computed
+            ep["first_hold_steps"] += ep["current"] is None
         else:
             cur = ep["chunks"][ep["current"]]
             if ep["cur_index"] < self.H:
@@ -281,6 +289,9 @@ class ChunkScheduler:
         later = chunks[1:]
         expected = expected_request_steps(cfg, n_steps)
         holds = int((source < 0).sum())
+        requested = [c["request_step"] for c in chunks if c["request_step"] < n_steps]
+        act = np.flatnonzero(source >= 0)
+        req_of = np.array([c["request_step"] for c in chunks], dtype=float)
         proc_now = (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0)
         guided = [c for c in later if c["guided"]]
         summary = {
@@ -302,6 +313,10 @@ class ChunkScheduler:
             "denoiser_calls_rtc": proc_now[0] - ep["proc0"][0], "vjp_calls": proc_now[1] - ep["proc0"][1],
             "request_steps_ok": None if expected is None else [c["request_step"] for c in chunks] == expected,
             "timeout_protocol": cfg.timeout_protocol, "action_budget": ep["action_budget"], "env_step_cap": ep["env_step_cap"],
+            "first_chunk_hold_steps": int(ep["first_hold_steps"]),
+            "late_chunks": int(sum(c["d_actual"] > cfg.horizon for c in later)),  # d > s (async: re-plan every d steps)
+            "replan_interval_mean": float(np.mean(np.diff(requested))) if len(requested) > 1 else np.nan,
+            "action_age_mean": float(np.mean(act - req_of[source[act]])) if act.size else np.nan,  # steps since the chunk's obs
             **self._critic_summary(chunks),
         }  # fmt: skip
         if save_path is not None:

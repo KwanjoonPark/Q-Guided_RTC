@@ -13,6 +13,8 @@ paired episodes available to every panel (see `select`), never by hand:
   recovery  lowest episode index in which the first panel failed and the last panel succeeded
   recovery_after_limit  as recovery, and the last panel succeeded only after the first panel's episode had ended
             (more env steps than the first panel was given: a success the first panel's time limit cut off)
+  deadline_miss  lowest episode index in which some panel executed a guided chunk later than estimated (d > d_est)
+  underflow lowest episode index in which some panel held because its chunk ran out (buffer underflow)
   episode0  episode 0 of each task (EXP002 rendered episode 0 only)
 
 Usage:  python -m qguided_rtc.evaluation.comparison_video --name <name> --panels "<cfg>:<arm>,<cfg>:<arm>[|...]" \
@@ -29,12 +31,12 @@ import numpy as np
 import pandas as pd
 from PIL import Image, ImageDraw
 
-from qguided_rtc.evaluation.demo_video import (BG, DIM, FAILURE_COLOR, FG, SUCCESS_COLOR, SUITE_NAMES, _fit, _font,
-                                               _read_frames, _run_context, demo_paths)  # fmt: skip
+from qguided_rtc.evaluation.demo_video import (BG, DIM, FAILURE_COLOR, FG, STATUS_COLORS, SUCCESS_COLOR, SUITE_NAMES, _fit, _font,
+                                               _live_states_async, _read_frames, _run_context, demo_paths)  # fmt: skip
 from qguided_rtc.evaluation.stop_and_go_video import EXEC_COLOR, GAP, INFER_COLOR, PANEL, StreamWriter, header
 
 FPS = 20
-STRIP_H = 124
+STRIP_H = 144
 import qguided_rtc
 
 REPO_ROOT = Path(qguided_rtc.__file__).resolve().parents[2]
@@ -72,6 +74,7 @@ def per_step(panel: dict, eid: str) -> dict:
             lat, dly = z["chunk_latency_ms"], z["chunk_d_actual"].astype(int)
             mode, horizon, delay, source = (z["config"][i] for i in range(4))  # what this run actually executed
             budget = int(z["action_budget"]) if "action_budget" in z.files and int(z["action_budget"]) > 0 else None
+            async_states = _live_states_async(z, FPS, str(mode), int(horizon)) if str(mode) in ("naive_async", "rtc") else None
         cfg_exec = {"mode": f"{mode} ({'measured delay' if source == 'measured' else f'fixed delay {delay}'})", "horizon": int(horizon),
                     "delay_source": str(source)}  # fmt: skip
     else:  # EXP002: LeRobot's queue; requests at 0, s, 2s, ... from latency.csv; the simulator waited (no holds)
@@ -80,7 +83,7 @@ def per_step(panel: dict, eid: str) -> dict:
         c = lt[(lt["suite"] == row["suite"]) & (lt["task_id"] == row["task_id"]) & (lt["rollout_index"] == k) & lt["chunk_generated"]]
         req, lat = c["step"].astype(int).to_numpy(), c["chunk_ms"].to_numpy(float)
         dly, src = np.zeros(len(req), int), np.zeros(n, int)
-        budget = None
+        budget = async_states = None
         cfg_exec = {"mode": "sync (simulator paused during inference)", "horizon": int(row["execution_horizon"])}
     states = []
     for k in range(n + 1):
@@ -89,6 +92,9 @@ def per_step(panel: dict, eid: str) -> dict:
         states.append({"step": min(k, n), "status": "INFERENCING" if k < n and src[k] < 0 else "EXECUTING", "calls": j + 1,
                        "latency": float(lat[j]), "delay": int(dly[j]), "hold": holds / FPS, "holds": holds,
                        "actions": min(k, n) - holds})  # fmt: skip
+        if async_states is not None:  # asynchronous: execution and inference state shown separately
+            a = async_states[k]
+            states[-1].update(status=a["status"], badges=a["badges"], text2=a["text2"])
     return {"row": row, "run_dir": run_dir, "states": states, "n": n, "success": bool(row["success"]),
             "max_steps": int(row["max_steps"]), "mode": cfg_exec.get("mode"), "horizon": int(cfg_exec.get("horizon", row["execution_horizon"])),
             "delay_source": cfg_exec.get("delay_source", "–"), "total_hold": int((src < 0).sum()) / FPS, "calls": len(req),
@@ -103,6 +109,14 @@ def candidates(panels: list[dict]) -> list[str]:
     return sorted(rendered, key=key)
 
 
+RULE_COLUMN = {"deadline_miss": "deadline_misses", "underflow": "underflow_steps"}
+
+
+def _count(row, col: str) -> float:
+    v = pd.to_numeric(pd.Series([row.get(col)]), errors="coerce").iloc[0]
+    return 0.0 if pd.isna(v) else float(v)
+
+
 def select(panels: list[dict], rule: str) -> dict[str, str]:
     """suite -> episode id chosen by `rule` among the episodes every panel has (rendered)."""
     out = {}
@@ -114,7 +128,8 @@ def select(panels: list[dict], rule: str) -> dict[str, str]:
         if ((rule == "success" and all(ok)) or (rule == "failure" and not all(ok)) or (rule == "episode0" and e.endswith("/0"))
                 or (rule == "recovery" and not ok[0] and ok[-1])
                 or (rule == "recovery_after_limit" and not ok[0] and ok[-1]
-                    and int(panels[-1]["ep"].loc[e, "n_steps"]) > int(panels[0]["ep"].loc[e, "n_steps"]))):  # fmt: skip
+                    and int(panels[-1]["ep"].loc[e, "n_steps"]) > int(panels[0]["ep"].loc[e, "n_steps"]))
+                or (rule in ("deadline_miss", "underflow") and any(_count(p["ep"].loc[e], RULE_COLUMN[rule]) > 0 for p in panels))):  # fmt: skip
             out[suite] = e
     return out
 
@@ -141,13 +156,16 @@ def panel_image(raw: np.ndarray, label: str, info: dict, k: int) -> Image.Image:
     st = info["states"][min(k, info["n"])]
     img = Image.new("RGB", (PANEL, STRIP_H + PANEL), BG)
     d = ImageDraw.Draw(img)
-    d.text((10, 6), label, fill=FG, font=_fit(d, label, PANEL - 150, 19, bold=True))
     status = ("SUCCESS" if info["success"] else "FAILURE") if ended else st["status"]
-    color = {"SUCCESS": SUCCESS_COLOR, "FAILURE": FAILURE_COLOR, "INFERENCING": INFER_COLOR, "EXECUTING": EXEC_COLOR}[status]
-    bf = _font(17, bold=True)
-    bw = d.textlength(status, font=bf) + 18
-    d.rounded_rectangle([PANEL - 10 - bw, 6, PANEL - 10, 32], radius=6, fill=color)
-    d.text((PANEL - 1 - bw, 9), status, fill=(15, 15, 18), font=bf)
+    colors = {**STATUS_COLORS, "INFERENCING": INFER_COLOR, "EXECUTING": EXEC_COLOR}
+    bf = _font(15, bold=True)
+    x = PANEL - 10
+    for name in [status, *([] if ended else st.get("badges", []))]:  # right to left: execution, inference, miss
+        bw = d.textlength(name, font=bf) + 14
+        d.rounded_rectangle([x - bw, 7, x, 31], radius=6, fill=colors[name])
+        d.text((x - bw + 7, 10), name, fill=(15, 15, 18), font=bf)
+        x -= bw + 6
+    d.text((10, 6), label, fill=FG, font=_fit(d, label, x - 16, 19, bold=True))
     t = info["n"] / FPS if ended else k / FPS
     budget = info.get("action_budget")
     step_line = (f"env step {st['step']} · action {st['actions']} / {budget} · hold {st['holds']}   ·   {t:6.2f} s" if budget
@@ -156,6 +174,8 @@ def panel_image(raw: np.ndarray, label: str, info: dict, k: int) -> Image.Image:
              step_line + ("  (ended)" if ended else ""),
              f"policy calls {st['calls']}   ·   current latency {st['latency']:.0f} ms   ·   delay {st['delay']} steps",
              f"cumulative hold {info['total_hold'] if ended else st['hold']:.2f} s"]  # fmt: skip
+    if st.get("text2") and not ended:
+        lines.append(st["text2"])
     for i, txt in enumerate(lines):
         d.text((10, 40 + 20 * i), txt, fill=FG if i == 1 else DIM, font=_fit(d, txt, PANEL - 20, 15, bold=i == 1))
     video = Image.fromarray(raw).resize((PANEL, PANEL), Image.Resampling.BICUBIC)
@@ -222,7 +242,7 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--name", required=True)
     cli.add_argument("--panels", required=True, help='"<cfg>:<arm>,<cfg>:<arm>|<cfg>:<arm>,..." (| separates grid rows)')
     cli.add_argument("--labels", required=True)
-    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "recovery_after_limit"])
+    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "recovery_after_limit", "deadline_miss", "underflow"])
     cli.add_argument("--note", default="Recorded rollouts at 20 fps; delayed-sync holds are real env steps with a zero end-effector "
                                         "delta. EXP002 sync panels: the simulator was paused during inference.")
     cli.add_argument("--out-dir", type=Path)
