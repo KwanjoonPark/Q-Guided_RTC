@@ -68,6 +68,7 @@ experiments:
   EXP009:
     name: official_guidance_benchmark
     description: "Controlled benchmark of the official QGF and AGF M=4 on the official AGF base policy (HuggingFaceVLA/smolvla_libero) in our pipeline: 40 tasks x 10 episodes x {vanilla, QGF, AGF M=4}, ideal sync s = 10, EXP002 protocol (init state = episode index, limits 280 / 280 / 300 / 520), Table 10 weights"
-    status: running
+    status: completed   # 1,200 main + 64 verify episodes; gate passed (reports/tables/EXP009_integrity.json)
+    sweeps: {verify: sweep_20261201-182259, verify_reruns: sweep_20261201-184336, main: sweep_20261201-185212}
     configs: [configs/experiment/exp009_verify.yaml, configs/experiment/exp009_official_guidance.yaml, configs/policy/smolvla_hf_libero.yaml, configs/method/official_qgf.yaml, configs/method/official_agf.yaml]
     readme: experiments/EXP009_official_guidance_benchmark/README.md
