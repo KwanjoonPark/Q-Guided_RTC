@@ -270,3 +270,39 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   `outputs/EXP007/comparison_videos/`.
 - Session note: the Claude Code session restarted while the main sweep ran. The sweep (`setsid`) was unaffected:
   20 / 20 jobs, exit 0, finished 05:22.
+
+## 2026-12-01 — EXP008 official AGF code and checkpoints: 4-task reproduction, audit, latency
+
+- Official AGF repository (`09ed9a9`) run unmodified in its own environment (lerobot 0.5.2, torch 2.8) on its own base
+  policy `HuggingFaceVLA/smolvla_libero`: Vanilla / QGF / AGF M=1 / AGF M=4 × task 0 of each suite × 50 episodes = 800
+  rollouts with the official defaults (300 steps for every suite, 10 executed actions, ideal sync) and the paper's
+  Table 10 weights (D37). Integrity gate 17 / 17 (`reports/tables/EXP008_integrity.json`).
+- Checkpoint audit: the official base policy and ours are different models (K36): 605 M vs 450 M parameters, 32 vs 16
+  VLM layers, action expert × 0.5 vs × 0.75; normalisation statistics equal. All 120 released SmolVLA-LIBERO critic /
+  guidance checkpoints load strictly and match the manifest; they belong to the official policy, not to ours.
+- Results (4 tasks, 200 episodes per method): Vanilla 63.0 %, QGF 65.5 %, AGF M=1 62.5 %, AGF M=4 63.5 %.
+  - Paired against Vanilla: +2.5 [−3.0, +8.0], −0.5 [−5.5, +5.0], +0.5 [−5.5, +6.5] points; McNemar p 0.49 / 1.00 /
+    1.00, Holm 1.00; 29–37 discordant pairs per comparison. Nothing is significant, pooled or per task.
+  - The sample (about ±5.5 points) cannot detect the paper's +3.6 points (2,000 pairs over 40 tasks): the results
+    neither confirm nor contradict it. Task 0 of a suite is not the suite mean the paper reports.
+  - Episodes that succeed under both methods finish a median 2 steps earlier with guidance (Wilcoxon p ≤ 0.006).
+- Pairing (D38): the official env advances the init state after every success, so equal seeds share the init state in
+  only 44–68 % of pairs (all four methods: 1–24 of 50 episodes); the seed also moves the fixtures of the Spatial / Goal
+  scenes by up to 15 mm (K37, K38). Every paired statistic is reported by seed and on strictly paired episodes.
+- Paper vs released code: guidance is not normalised by the flow velocity (‖g‖ ≈ 1 % of ‖v‖; clip and clamp never
+  active in the reference chunks, K40); the released QGF loops over the critic ensemble while the paper times a vmap
+  version (K41); LIBERO-10 is evaluated with 300 steps, and all 26 Long successes arrive after step 250 (K39).
+- Latency (V100, batch 1, same batch and noise for every mode, D39):
+  - Chunk: Vanilla 1004 ms, AGF 1028–1032 (+2.4–2.8 %), QGF with a vmap critic 1082 (+7.8 %), released QGF 1242
+    (+23.7 %). Peak GPU memory 1.34 GB → 1.38–1.40 GB.
+  - One guidance step: AGF 2.47 ms, released QGF 20.78 ms (8.4×), vmap QGF 6.39 ms (2.6×). Paper Fig. 4b: 0.65 vs
+    2.31 ms (3.6×). This is a per-step figure; per chunk released QGF is 1.20× AGF.
+  - d = 21 control steps per chunk with this policy on this GPU.
+- Integration: our adapter reproduces the official guidance on identical step inputs (|ΔQ| ≤ 4.5e-8, |Δg| ≤ 1.2e-7).
+  End to end, our LeRobot v0.7.0 pipeline differs from the official one by 0.009–0.041 in the chunk already without
+  guidance (K42).
+- Videos: 800 annotated demo videos in `outputs/EXP008/demo_videos/official/` and 12 four-panel comparison videos of
+  strictly paired episodes in `outputs/EXP008/comparison_videos/official/`, all made from the recorded rollouts.
+- Not done: 40 tasks, weight sweeps, RTC + AGF, any run beyond 300 steps, any AGF run on `lerobot/smolvla_libero`.
+- Session note: the Claude Code session was restarted (connection errors) after the rollouts had finished at 13:37;
+  all 16 jobs were complete and none was re-run. Process finding: K43.

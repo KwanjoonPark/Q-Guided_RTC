@@ -380,3 +380,61 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   env steps, and SR(T) comes from the recorded success times. This is valid because execution before the end does not
   depend on the timeout rule: verified identical action for action for delayed sync (EXP006 check 3) and for naive async
   / RTC-Identity (EXP007, 40 / 40 episodes, fixed d = 10, s = 10, Object / Long task 0).
+
+## D37 — EXP008: the official AGF code runs unmodified, in its own environment, on its own base policy (2026-12-01)
+
+- The official repository (`third_party/reference_impl/agf` @ `09ed9a9`) is executed read-only in a separate
+  environment (`envs/agf_lerobot`: python 3.12.9, torch 2.8.0+cu126, lerobot 0.5.2, the repository's pip freeze) with
+  its own base policy `HuggingFaceVLA/smolvla_libero` @ `6721902` and the released checkpoints
+  (`checkpoints/agf_official`, md5 = `MANIFEST.tsv`). Nothing of our LeRobot v0.7.0 pipeline enters the rollouts; our
+  repository only queues the jobs and records provenance (`scripts/evaluation/run_agf_official.sh`). Reason: a
+  reproduction must not depend on our pipeline or on our checkpoint, which is a different model (K36).
+- Scope: task 0 of each suite × {Vanilla, QGF, AGF M=1, AGF M=4} × 50 episodes, i.e. the defaults of
+  `evaluate.py --vla smolvla --env libero` (300 env steps for every suite, 10 executed actions per chunk, seed 0) with
+  the paper's Table 10 suite-level weights. No weight sweep, no 40-task run and no RTC + AGF run: full-benchmark
+  evaluations need the project lead's approval, and the paper's own numbers are 10-task suite means.
+- One method per GPU (the paper runs all methods of a task on one GPU). Checked afterwards: the first-chunk guidance
+  log of episode 0 of every guided rollout (GPUs 1–3) equals a reference recorded on one GPU to the last digit (12 / 12).
+
+## D38 — EXP008 pairing: by episode index and by shared init state (2026-12-01)
+
+- The official `LiberoEnv` advances its init-state index on every reset, including the reset it performs itself after a
+  success, so episode k starts from init state (k + successes before k) mod 50 (K37). Runs of two methods share the
+  init state only while their success counts agree.
+- Every paired statistic is therefore reported twice: by episode index (all 50 pairs: same seed, same initial noise,
+  same fixture placement; what the paper's protocol yields with this code) and on the pairs that also share the init
+  state ("strictly paired"). Comparison videos use strictly paired episodes only.
+- The rule is derived from the code and checked against the first frame of all 800 raw videos; it is not logged by the
+  official evaluation. We do not re-run with fixed init states: that would change the official protocol.
+- Multiplicity: Holm within two families, the pooled tests of the four comparisons (Vanilla vs QGF / AGF M=1 / AGF M=4,
+  QGF vs AGF M=4) and the 16 task-level tests. Interval for ΔSR: paired bootstrap over episodes within task (20,000).
+
+## D39 — EXP008 latency protocol: three quantities, one GPU, same batch and noise (2026-12-01)
+
+- The official rollouts are ideal sync and record no latency, so latency is a separate benchmark
+  (`scripts/evaluation/benchmark_agf_official_latency.py`): one otherwise idle V100, batch size 1, the recorded policy
+  batch of the first observation of task 0 of each suite, the same initial noise for every call and mode
+  (`set_seed` before each call, outside the timed region), CUDA synchronisation, 2 rounds × (5 warm-up + 50 timed).
+- Three quantities are kept apart: (1) end-to-end chunk latency (prefix + 10 flow steps, uninstrumented), (2) the
+  latency of one guidance step (the official `qgf_velocity` / `guidance_net_velocity` call, timed in a separate
+  instrumented pass), (3) guidance overhead = chunk latency − Vanilla chunk latency. The paper's "3.6× faster" is (2),
+  against a vectorised QGF on the authors' hardware (Fig. 4b; the paper's other timings use an RTX 4090); it is never
+  compared with (1).
+- `qgf_vmap`: the released code evaluates the 10-member critic in a Python loop, the paper times a vmap version. The
+  benchmark adds a `torch.func.vmap` wrapper around the official critic as a latency-only reference (same parameters;
+  equality with the loop is checked on the benchmark inputs). It is used in no rollout and carries no success rate.
+- No rollout and no video encoding ran on the machine during the benchmark. Short single-process jobs did (analysis
+  test runs, the adapter comparison and the env-seed probe on other GPUs); the two rounds per batch and mode are reported
+  separately so that drift would be visible.
+
+## D40 — EXP008 verification scripts are versioned; existing outputs are never overwritten (2026-12-01)
+
+- The first asset check, reference recording and adapter comparison were run from `scratch/` (unversioned). The same
+  checks now live in `scripts/evaluation/` (`verify_agf_official_assets.py`, `record_agf_official_reference.py`,
+  `compare_agf_adapter_with_official.py`, plus `compare_smolvla_checkpoints.py` and
+  `benchmark_agf_official_latency.py`), committed before they were run again.
+- New runs write new files next to the old ones (`official_reference_4suites.pt`,
+  `adapter_vs_official_4suites.json`); the first outputs (`official_reference.pt`, `adapter_vs_official.json`, Goal and
+  Long only) are kept. The new reference reproduces the first one bit for bit on the two shared suites.
+- `asset_check/official_checkpoints.json` is still the file written by the scratch version (same checks); it was read
+  and audited, not regenerated.
