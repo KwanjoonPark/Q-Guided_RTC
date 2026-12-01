@@ -151,18 +151,30 @@ def _outcome_overlay(frame: Image.Image, success: bool, detail: str) -> Image.Im
 RTC_VARIANT = {"full": "RTC on (full VJP)", "identity": "RTC on (LeRobot, no Jacobian)"}
 
 
-def _method_lines(method: dict, checked: dict) -> dict[str, str]:
+OFFICIAL_GUIDANCE = {"official_qgf": "QGF (official)", "official_agf": "AGF M={m} (official)"}
+
+
+def guidance_text(method: dict, suite: str | None = None) -> str:
+    """Guidance of a method; official QGF / AGF with the weight of `suite` (Table 10 weights are per suite)."""
+    g = method["guidance"]
+    if g["type"] in OFFICIAL_GUIDANCE:
+        w = (g.get("weights") or {}).get(suite)
+        return OFFICIAL_GUIDANCE[g["type"]].format(m=g.get("m")) + (f" · w {w:g}" if w is not None else "")
+    return f"guidance {g['type']}"
+
+
+def _method_lines(method: dict, checked: dict, suite: str | None = None) -> dict[str, str]:
     """Method and horizon lines; with a chunk scheduler (EXP003+) s / d come from method.execution, not n_action_steps."""
     execution = method.get("execution")
     rtc = method["rtc"]
     rtc_text = RTC_VARIANT.get(rtc.get("jacobian"), "RTC on") if rtc["enabled"] else "RTC off"
     if not execution:
-        return {"method_line": f"method: {method['name']} · {rtc_text} · guidance {method['guidance']['type']}",
+        return {"method_line": f"method: {method['name']} · {rtc_text} · {guidance_text(method, suite)}",
                 "chunk_line": f"chunk {checked.get('chunk_size', '?')} · execute {checked.get('n_action_steps', '?')} · "
                               f"{checked.get('num_steps', '?')} flow steps"}  # fmt: skip
     delay = ("delay measured" if execution["delay_source"] == "measured" else f"delay {execution['delay']}") \
         if execution["mode"] != "sync" else "no delay"  # fmt: skip
-    return {"method_line": f"{method['name']} · {execution['mode']} · {rtc_text} · guidance {method['guidance']['type']}",
+    return {"method_line": f"{method['name']} · {execution['mode']} · {rtc_text} · {guidance_text(method, suite)}",
             "chunk_line": f"chunk {checked.get('chunk_size', '?')} · execute {execution['horizon']} · {delay} · "
                           f"{checked.get('num_steps', '?')} flow steps"}  # fmt: skip
 
@@ -177,6 +189,7 @@ def _run_context(run_dir: Path) -> dict:
     gpu = (metadata.get("gpu") or [{}])[0].get("name", "GPU")
     return {
         "exp": exp,
+        "checked": checked,
         "metadata": metadata,
         "summary": summary,
         "policy_line": f"SmolVLA · {summary['model_load']['n_parameters'] / 1e6:.0f}M params",
@@ -209,7 +222,7 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
         vla_lines = [
             ctx["policy_line"],
             ctx["ckpt_line"],
-            ctx["method_line"],
+            _method_lines(ctx["exp"]["method"], ctx["checked"], suite)["method_line"],  # with the suite's guidance weight
             ctx["chunk_line"],
             f"chunk inference {latency:.0f} ms ({ctx['gpu_short']})" if latency else "chunk inference n/a",
         ]
@@ -286,6 +299,7 @@ def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
         mode, horizon = str(z["config"][0]), int(z["config"][1])
         if mode in ("naive_async", "rtc"):
             return _live_states_async(z, fps, mode, horizon)
+        guide = guidance_per_chunk(z)
     n = len(src)
     out = []
     for k in range(n + 1):
@@ -293,9 +307,19 @@ def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
         holds = int((src[: min(k, n)] < 0).sum())  # hold steps completed before this frame's step (<= elapsed t)
         status = "INFERENCING" if k < n and src[k] < 0 else "EXECUTING"
         text = (f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · delay {int(dly[j])} steps · "
-                f"hold {holds / fps:.2f} s")
+                f"hold {holds / fps:.2f} s") if guide is None else (
+            f"t {min(k, n) / fps:5.2f} s · chunk {j + 1} · latency {lat[j]:.0f} ms · {guide[j]}")  # ideal sync: no delay, no hold
         out.append({"status": status, "text": text, "actions": min(k, n) - holds, "holds": holds})
     return out
+
+
+def guidance_per_chunk(z) -> list[str] | None:
+    """Per-chunk text of the official QGF / AGF guidance log (None when the trajectory has none)."""
+    if "chunk_guidance_velocity_ratio" not in z.files or not np.isfinite(z["chunk_guidance_velocity_ratio"]).any():
+        return None
+    ratio, q = z["chunk_guidance_velocity_ratio"], z["chunk_q_tweedie_last"]
+    return [f"|g|/|v| {100 * r:.2f} %" + (f" · critic Q {v:.3f}" if np.isfinite(v) else "") if np.isfinite(r) else "no guidance"
+            for r, v in zip(ratio, q, strict=True)]  # fmt: skip
 
 
 def _live_states_async(z, fps: float, mode: str, s: int) -> list[dict]:

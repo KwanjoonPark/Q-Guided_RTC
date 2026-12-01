@@ -11,6 +11,7 @@ paired episodes available to every panel (see `select`), never by hand:
   success   lowest episode index (task order, then episode) in which every panel succeeded
   failure   lowest episode index in which at least one panel failed
   recovery  lowest episode index in which the first panel failed and the last panel succeeded
+  regression  lowest episode index in which the first panel succeeded and the last panel failed
   recovery_after_limit  as recovery, and the last panel succeeded only after the first panel's episode had ended
             (more env steps than the first panel was given: a success the first panel's time limit cut off)
   deadline_miss  lowest episode index in which some panel executed a guided chunk later than estimated (d > d_est)
@@ -32,7 +33,8 @@ import pandas as pd
 from PIL import Image, ImageDraw
 
 from qguided_rtc.evaluation.demo_video import (BG, DIM, FAILURE_COLOR, FG, STATUS_COLORS, SUCCESS_COLOR, SUITE_NAMES, _fit, _font,
-                                               _live_states_async, _read_frames, _run_context, demo_paths)  # fmt: skip
+                                               _live_states_async, _read_frames, _run_context, demo_paths, guidance_per_chunk,
+                                               guidance_text)  # fmt: skip
 from qguided_rtc.evaluation.stop_and_go_video import EXEC_COLOR, GAP, INFER_COLOR, PANEL, StreamWriter, header
 
 FPS = 20
@@ -75,6 +77,7 @@ def per_step(panel: dict, eid: str) -> dict:
             mode, horizon, delay, source = (z["config"][i] for i in range(4))  # what this run actually executed
             budget = int(z["action_budget"]) if "action_budget" in z.files and int(z["action_budget"]) > 0 else None
             async_states = _live_states_async(z, FPS, str(mode), int(horizon)) if str(mode) in ("naive_async", "rtc") else None
+            guide = guidance_per_chunk(z)
         cfg_exec = {"mode": f"{mode} ({'measured delay' if source == 'measured' else f'fixed delay {delay}'})", "horizon": int(horizon),
                     "delay_source": str(source)}  # fmt: skip
     else:  # EXP002: LeRobot's queue; requests at 0, s, 2s, ... from latency.csv; the simulator waited (no holds)
@@ -83,8 +86,11 @@ def per_step(panel: dict, eid: str) -> dict:
         c = lt[(lt["suite"] == row["suite"]) & (lt["task_id"] == row["task_id"]) & (lt["rollout_index"] == k) & lt["chunk_generated"]]
         req, lat = c["step"].astype(int).to_numpy(), c["chunk_ms"].to_numpy(float)
         dly, src = np.zeros(len(req), int), np.zeros(n, int)
-        budget = async_states = None
+        budget = async_states = guide = None
         cfg_exec = {"mode": "sync (simulator paused during inference)", "horizon": int(row["execution_horizon"])}
+    method = _run_context(run_dir)["exp"]["method"]
+    label = guidance_text(method, row["suite"]) if (guide is not None or str(method["guidance"]["type"]).startswith("official")) else (
+        "no guidance" if panel.get("show_guidance") else None)
     states = []
     for k in range(n + 1):
         j = int(np.searchsorted(req, min(k, n - 1), side="right")) - 1
@@ -95,6 +101,8 @@ def per_step(panel: dict, eid: str) -> dict:
         if async_states is not None:  # asynchronous: execution and inference state shown separately
             a = async_states[k]
             states[-1].update(status=a["status"], badges=a["badges"], text2=a["text2"])
+        elif label is not None:  # official QGF / AGF (or its unguided baseline): method, weight and the chunk's guidance log
+            states[-1]["text2"] = label + ("" if guide is None else f" · {guide[j]}")
     return {"row": row, "run_dir": run_dir, "states": states, "n": n, "success": bool(row["success"]),
             "max_steps": int(row["max_steps"]), "mode": cfg_exec.get("mode"), "horizon": int(cfg_exec.get("horizon", row["execution_horizon"])),
             "delay_source": cfg_exec.get("delay_source", "–"), "total_hold": int((src < 0).sum()) / FPS, "calls": len(req),
@@ -126,7 +134,7 @@ def select(panels: list[dict], rule: str) -> dict[str, str]:
             continue
         ok = [bool(p["ep"].loc[e, "success"]) for p in panels]
         if ((rule == "success" and all(ok)) or (rule == "failure" and not all(ok)) or (rule == "episode0" and e.endswith("/0"))
-                or (rule == "recovery" and not ok[0] and ok[-1])
+                or (rule == "recovery" and not ok[0] and ok[-1]) or (rule == "regression" and ok[0] and not ok[-1])
                 or (rule == "recovery_after_limit" and not ok[0] and ok[-1]
                     and int(panels[-1]["ep"].loc[e, "n_steps"]) > int(panels[0]["ep"].loc[e, "n_steps"]))
                 or (rule in ("deadline_miss", "underflow") and any(_count(p["ep"].loc[e], RULE_COLUMN[rule]) > 0 for p in panels))):  # fmt: skip
@@ -204,7 +212,9 @@ def render(rows: list[list[dict]], labels: list[list[str]], eid: str, out: Path,
     cols = max(len(r) for r in rows)
     width = cols * PANEL + (cols - 1) * GAP
     head = header(width, r0["task_description"],
-                  [ctx["policy_line"], ctx["ckpt_line"], "chunk 50 · 10 flow steps · base policy (no guidance)",
+                  [ctx["policy_line"], ctx["ckpt_line"],
+                   "chunk 50 · 10 flow steps · guidance: see each panel" if any(i["states"][0].get("text2") for row in infos for i in row)
+                   and not any("badges" in i["states"][0] for row in infos for i in row) else "chunk 50 · 10 flow steps · base policy (no guidance)",
                    "real rollouts: 1 frame per env step, 20 fps, nothing inserted or re-timed"],
                   [f"{SUITE_NAMES.get(r0['suite'], r0['suite'])} · task {r0['task_id']}",
                    f"episode {int(r0['episode_index']) + 1} · seed {r0['seed']} · init state {r0['init_state_index']}",
@@ -242,7 +252,7 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--name", required=True)
     cli.add_argument("--panels", required=True, help='"<cfg>:<arm>,<cfg>:<arm>|<cfg>:<arm>,..." (| separates grid rows)')
     cli.add_argument("--labels", required=True)
-    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "recovery_after_limit", "deadline_miss", "underflow"])
+    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "regression", "recovery_after_limit", "deadline_miss", "underflow"])
     cli.add_argument("--note", default="Recorded rollouts at 20 fps; delayed-sync holds are real env steps with a zero end-effector "
                                         "delta. EXP002 sync panels: the simulator was paused during inference.")
     cli.add_argument("--out-dir", type=Path)
@@ -251,6 +261,9 @@ def main(argv: list[str] | None = None) -> None:
     rows = [[load_panel(s) for s in row.split(",")] for row in args.panels.split("|")]
     labels = [row.split(",") for row in args.labels.split("|")]
     flat = [p for row in rows for p in row]
+    guided = any(str(_run_context(Path(p["ep"]["run_dir"].iloc[0]))["exp"]["method"]["guidance"]["type"]).startswith("official") for p in flat)
+    for p in flat:  # official QGF / AGF comparisons: every panel names its guidance (the baseline says "no guidance")
+        p["show_guidance"] = guided
     out_dir = (args.out_dir or Path(flat[0]["cfg"]["output"]["root"]) / flat[0]["cfg"]["experiment_id"] / "comparison_videos") / args.name
     index = []
     for rule in args.select:
