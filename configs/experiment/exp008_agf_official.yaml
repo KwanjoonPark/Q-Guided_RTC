@@ -1,0 +1,18 @@
+# EXP008: official AGF reproduction on 4 representative tasks (task 0 of each suite) with the official code
+# (third_party/reference_impl/agf @ 09ed9a9, unmodified), the official checkpoints (checkpoints/agf_official) and its base
+# policy HuggingFaceVLA/smolvla_libero, in the separate AGF environment (envs/agf_lerobot).
+# Evaluation = the official `evaluate.py --vla smolvla --env libero` defaults: 50 episodes per task, 300 steps for every
+# suite, n_action_steps (execution horizon) 10, ideal sync, seed 0 (episode seed = task_id * 10000 + episode).
+# Guidance weights = the paper's suite-level selection (Table 10); QGF max norm 1.0 (code default).
+# Run: python scripts/evaluation/run_exp008_official.py --config configs/experiment/exp008_agf_official.yaml
+experiment_id: EXP008
+run_tag: official
+output_root: ${QRTC_OUTPUT_ROOT}/EXP008/official
+n_episodes: 50
+tasks: [[libero_10, 0], [libero_spatial, 0], [libero_goal, 0], [libero_object, 0]]   # longest suite first
+methods: [none, qgf, agf_m1, agf_m4]
+weights:                     # AGF paper Table 10 (suite-level calibration, sweep [0.25, 4.0])
+  qgf:    {libero_goal: 4.0, libero_object: 1.0, libero_spatial: 2.0, libero_10: 1.0}
+  agf_m1: {libero_goal: 4.0, libero_object: 2.0, libero_spatial: 2.0, libero_10: 2.0}
+  agf_m4: {libero_goal: 4.0, libero_object: 2.0, libero_spatial: 4.0, libero_10: 4.0}
+gpus: [0, 1, 2, 3]           # GPU i runs method i over all tasks (one job per GPU)

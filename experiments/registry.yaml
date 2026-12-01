@@ -57,3 +57,9 @@ experiments:
     sweeps: {verify_budget: sweep_20261201-002645, verify_exp003: sweep_20261201-005231, main: sweep_20261201-005642}
     configs: [configs/experiment/exp007_verify_exp003.yaml, configs/experiment/exp007_verify_budget.yaml, configs/experiment/exp007_async_horizon_sweep.yaml, configs/method/naive_async.yaml, configs/method/rtc_identity.yaml]
     readme: experiments/EXP007_async_horizon_sweep/README.md
+  EXP008:
+    name: agf_official
+    description: "Phase 2 supplement: official AGF code + checkpoints (SmolVLA LIBERO): asset integrity, compatibility audit, official reproduction (vanilla / QGF / AGF M=1 / AGF M=4, 4 tasks x 50 episodes, s = 10 ideal sync), integration adapter"
+    status: running
+    configs: [configs/experiment/exp008_agf_official.yaml]
+    readme: experiments/EXP008_agf_official/README.md
