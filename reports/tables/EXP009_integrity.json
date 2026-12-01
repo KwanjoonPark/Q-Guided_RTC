@@ -1,0 +1,170 @@
+{
+  "config": "exp009_official_guidance",
+  "passed": true,
+  "integrity": {
+    "expected_episodes_per_method": 400,
+    "per_method": {
+      "vanilla_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 273,
+          "timeout": 127
+        },
+        "passed": true
+      },
+      "qgf_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 282,
+          "timeout": 118
+        },
+        "passed": true
+      },
+      "agf_m4_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 283,
+          "timeout": 117
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [
+      "libero_10/8/9"
+    ],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "sampling_seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_state_index": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 399,
+        "of": 400
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 400
+      },
+      "init_state_vector": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 400,
+        "of": 400,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.011800000007497147
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/agf_m4_s10/seed_42/run_20261201-185215_main_9a0ded",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/agf_m4_s10/seed_42/run_20261201-202801_main_e45783",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/agf_m4_s10/seed_42/run_20261201-212859_main_522866",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/agf_m4_s10/seed_42/run_20261201-212951_main_aef926",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/qgf_s10/seed_42/run_20261201-185215_main_b92d93",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/qgf_s10/seed_42/run_20261201-193644_main_9c9443",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/qgf_s10/seed_42/run_20261201-210115_main_8f6822",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/qgf_s10/seed_42/run_20261201-211342_main_87ace8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/vanilla_s10/seed_42/run_20261201-185215_main_223a42",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/vanilla_s10/seed_42/run_20261201-185215_main_dc6d25",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/vanilla_s10/seed_42/run_20261201-203817_main_9ad987",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP009/libero/vanilla_s10/seed_42/run_20261201-204421_main_6d9d54"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "b34c08a1e20eced8f86b1a9c033bd46f02e8752a"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "protocol": {
+    "passed": true,
+    "checks": {
+      "step_limits_280_280_300_520": true,
+      "ends_at_success_or_exactly_at_limit": true,
+      "termination_reasons_success_or_timeout": true,
+      "ideal_sync_no_holds": true,
+      "one_chunk_per_10_actions": true,
+      "actions_finite": true,
+      "guidance_weight_is_the_suite_weight": true,
+      "ten_guided_flow_steps_per_chunk": true,
+      "guidance_vectors_finite": true,
+      "official_checkpoints_match_manifest": true,
+      "vanilla_has_no_guidance_calls": true
+    },
+    "run_to_run": [],
+    "clip_or_clamp_active_steps": {
+      "agf_m4_s10": 0,
+      "qgf_s10": 9
+    },
+    "guided_flow_steps": {
+      "agf_m4_s10": 86460,
+      "qgf_s10": 88290
+    },
+    "commits_used": [
+      "b34c08a1e20eced8f86b1a9c033bd46f02e8752a"
+    ]
+  },
+  "success": {
+    "vanilla_s10": "273/400",
+    "qgf_s10": "282/400",
+    "agf_m4_s10": "283/400"
+  }
+}

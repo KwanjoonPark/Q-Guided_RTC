@@ -1,0 +1,13 @@
+suite,method,exp008_successes,exp008_episodes,exp008_pct,exp009_successes,exp009_episodes,exp009_pct,exp009_successes_by_300_steps
+libero_spatial,vanilla_s10,36,50,72.0,7,10,70.0,7
+libero_spatial,qgf_s10,37,50,74.0,9,10,90.0,9
+libero_spatial,agf_m4_s10,36,50,72.0,9,10,90.0,9
+libero_object,vanilla_s10,44,50,88.0,9,10,90.0,9
+libero_object,qgf_s10,46,50,92.0,8,10,80.0,8
+libero_object,agf_m4_s10,43,50,86.0,8,10,80.0,8
+libero_goal,vanilla_s10,39,50,78.0,8,10,80.0,8
+libero_goal,qgf_s10,42,50,84.0,8,10,80.0,8
+libero_goal,agf_m4_s10,42,50,84.0,7,10,70.0,7
+libero_10,vanilla_s10,7,50,14.000000000000002,2,10,20.0,1
+libero_10,qgf_s10,6,50,12.0,2,10,20.0,1
+libero_10,agf_m4_s10,6,50,12.0,3,10,30.0,1
