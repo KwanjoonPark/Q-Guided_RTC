@@ -42,9 +42,12 @@ def _import_official():
     root = str(official_root())
     if root not in sys.path:
         sys.path.append(root)  # appended: never shadows our own or installed packages
-    from critics.libero import load_critic  # noqa: PLC0415
-    from guidance.networks_libero import image_encoders_from_critic, load_guidance_checkpoint  # noqa: PLC0415
-
+    previous, sys.dont_write_bytecode = sys.dont_write_bytecode, True  # no __pycache__ in the read-only official repository
+    try:
+        from critics.libero import load_critic  # noqa: PLC0415
+        from guidance.networks_libero import image_encoders_from_critic, load_guidance_checkpoint  # noqa: PLC0415
+    finally:
+        sys.dont_write_bytecode = previous
     return load_critic, image_encoders_from_critic, load_guidance_checkpoint
 
 
