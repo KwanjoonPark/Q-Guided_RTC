@@ -340,6 +340,16 @@ def exp008_table(ep: pd.DataFrame) -> pd.DataFrame | None:
     return pd.DataFrame(rows)
 
 
+def budget_paired(ep: pd.DataFrame, suite: str = "libero_10") -> pd.DataFrame:
+    """Paired outcomes of one suite with success counted only up to an action budget T (the same rollouts, cut at T)."""
+    data = ep[ep["suite"] == suite]
+    frames = []
+    for b in sorted({OFFICIAL_LIMIT, 400, STEP_LIMITS[suite]}):
+        cut = data.assign(success=data["success"].astype(bool) & (data["n_steps"] <= b))
+        frames.append(paired_table(cut, PAIRS).drop(columns=["mcnemar_p_holm"]).assign(suite=suite, budget=b))
+    return pd.concat(frames, ignore_index=True)
+
+
 # ---------------------------------------------------------------------------------------------- figures
 def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd.DataFrame, curve: pd.DataFrame, roll: pd.DataFrame,
             bench: pd.DataFrame | None, chunks: pd.DataFrame, tasks: pd.DataFrame) -> list[str]:  # fmt: skip
@@ -367,9 +377,8 @@ def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd
     plt.close(fig)
     out.append("fig1_suite_success")
 
-    fig, axes = plt.subplots(1, len(PAIRS), figsize=(9.6, 3.0), sharey=True)  # fig 2: discordant pairs
-    lim = max(pr["improved"].max(), pr["regressed"].max()) + 4
-    right = lim + max(18, 0.5 * lim)
+    fig, axes = plt.subplots(1, len(PAIRS), figsize=(10.2, 3.0), sharey=True, gridspec_kw={"wspace": 0.42})  # fig 2: discordant pairs
+    lim = max(pr["improved"].max(), pr["regressed"].max()) + 9  # room for the count next to the longest bar
     for ax, (a, b) in zip(axes, PAIRS, strict=True):
         sub = pr[(pr["from"] == a) & (pr["to"] == b)].set_index("scope").reindex(scopes)
         y = np.arange(len(scopes))[::-1]
@@ -378,9 +387,9 @@ def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd
         for yy, (_, r) in zip(y, sub.iterrows(), strict=True):
             ax.annotate(f"{int(r['improved'])}", (r["improved"], yy), xytext=(3, 0), textcoords="offset points", va="center", fontsize=7.5, color=INK)
             ax.annotate(f"{int(r['regressed'])}", (-r["regressed"], yy), xytext=(-3, 0), textcoords="offset points", va="center", ha="right", fontsize=7.5, color=INK)
-            ax.annotate(f"p = {r['mcnemar_p']:.2f}", (right - 0.5, yy), ha="right", va="center", fontsize=7, color=INK_2)
+            ax.annotate(f"p = {r['mcnemar_p']:.2f}", (1.03, yy), xycoords=("axes fraction", "data"), ha="left", va="center", fontsize=7, color=INK_2, annotation_clip=False)
         ax.axvline(0, color=INK_2, linewidth=0.8)
-        ax.set_xlim(-lim, right)
+        ax.set_xlim(-lim, lim)
         ax.set_yticks(y, [scope_label(s) for s in scopes])
         ax.grid(axis="x", color="#e6e6e6", linewidth=0.8)
         ax.grid(axis="y", visible=False)
@@ -399,30 +408,21 @@ def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd
 
     fig, axes = plt.subplots(1, 4, figsize=(11.0, 3.0), sharey=True)  # fig 3: success within an action budget
     for ax, s in zip(axes, SUITES, strict=True):
-        ends = {}
+        top = STEP_LIMITS[s]
         for m in METHODS:
             g = curve[(curve["scope"] == s) & (curve["method"] == m)]
-            ax.plot(g["budget"], 100 * g["success_rate"], color=COLOR[m], linewidth=1.8, label=LABEL[m])
-            ends[m] = 100 * g["success_rate"].iloc[-1]
-        order = sorted(METHODS, key=lambda m: ends[m])
-        pos = [ends[order[0]]]
-        for m in order[1:]:
-            pos.append(max(ends[m], pos[-1] + 7))
-        shift = min(0.0, 104 - pos[-1])
-        top = STEP_LIMITS[s]
-        for m, y in zip(order, pos, strict=True):
-            ax.annotate(f"{LABEL[m]} {ends[m]:.0f}", (top, ends[m]), xytext=(top * 1.09, y + shift), fontsize=6.5, color=INK, va="center",
-                        arrowprops={"arrowstyle": "-", "color": COLOR[m], "linewidth": 1.0, "shrinkA": 0, "shrinkB": 3})  # fmt: skip
+            ax.plot(g["budget"], 100 * g["success_rate"], color=COLOR[m], linewidth=1.8, label=f"{LABEL[m]}: {100 * g['success_rate'].iloc[-1]:.0f} % at {top}")
         if top > OFFICIAL_LIMIT:
-            ax.axvline(OFFICIAL_LIMIT, color=INK_2, linewidth=0.8, linestyle=(0, (2, 2)))
-            ax.annotate("official limit 300", (OFFICIAL_LIMIT, 3), xytext=(-3, 0), textcoords="offset points", ha="right", fontsize=6.5, color=INK_2)
+            ax.plot([OFFICIAL_LIMIT] * 2, [0, 100], color=INK_2, linewidth=0.8, linestyle=(0, (2, 2)))  # stops below the legend
+            ax.annotate("official limit 300", (OFFICIAL_LIMIT, 74), xytext=(4, 0), textcoords="offset points", ha="left", fontsize=6.5, color=INK_2)
         ax.set_title(f"{metrics.SUITE_LABELS[s]} (limit {top})", fontsize=8.5)
-        ax.set_xlim(0, top * 1.48)
-        ax.set_xticks([t for t in (0, 100, 200, 300, 400, 500) if t <= top])
+        ax.set_xlim(0, top * 1.03)
+        ax.set_xticks([t for t in ((0, 100, 200, 300, 400, 500) if top > 300 else (0, 50, 100, 150, 200, 250, 300)) if t <= top])
         ax.set_xlabel("Action budget T (env steps)")
-    axes[0].set_ylim(0, 108)
+        ax.legend(loc="upper left", fontsize=6.5, handlelength=1.4)
+    axes[0].set_ylim(0, 128)
+    axes[0].set_yticks([0, 20, 40, 60, 80, 100])
     axes[0].set_ylabel("Episodes succeeded within T (%)")
-    axes[0].legend(loc="upper left", fontsize=7)
     fig.suptitle("Success within an action budget (recorded rollouts cut at T; ideal sync: one action per env step)", fontsize=9, y=1.03)
     save(fig, prefix, "fig3_success_vs_action_budget", curve)
     plt.close(fig)
@@ -476,7 +476,7 @@ def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd
         ax.annotate(f"{LABEL[m]}\n{yv:.1f} % · {xv:.0f} ms", (xv, yv), xytext=(dx, dy), textcoords="offset points", fontsize=7.5, color=INK, ha=ha)
         data.append({"method": m, "chunk_mean_ms": xv, "success_rate_pct": yv, "ci_low": lo, "ci_high": hi})
     xs = [d["chunk_mean_ms"] for d in data]
-    ax.set_xlim(min(xs) - 130, max(xs) + 120)
+    ax.set_xlim(min(xs) - 150, max(xs) + 170)
     ax.set_ylim(max(0, min(d["ci_low"] for d in data) - 6), min(100, max(d["ci_high"] for d in data) + 6))
     ax.set_xlabel("Chunk generation latency on a V100 (ms, mean)")
     ax.set_ylabel("Success rate, 40 tasks x 10 episodes (%)")
@@ -492,15 +492,16 @@ def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd
             r = np.sort(chunks[(chunks["method"] == m) & (chunks["suite"] == s)]["guidance_velocity_ratio"].dropna().to_numpy())
             r = r[r > 0]
             y = np.arange(1, len(r) + 1) / len(r)
-            ax.plot(100 * r, y, color=COLOR[m], linewidth=1.8, label=LABEL[m])
+            ax.plot(100 * r, y, color=COLOR[m], linewidth=1.8, label=f"{LABEL[m]}: median {100 * np.median(r):.2f} %")
             for q in (0.05, 0.25, 0.5, 0.75, 0.95, 0.99, 1.0):
                 rows6.append({"suite": s, "method": m, "quantile": q, "ratio_pct": 100 * float(np.quantile(r, q))})
-            ax.annotate(f"{LABEL[m]}: median {100 * np.median(r):.2f} %", (0.97, 0.06 if m == QGF else 0.15), xycoords="axes fraction", ha="right", fontsize=6.5, color=INK)
         ax.set_xscale("log")
         ax.set_title(metrics.SUITE_LABELS[s], fontsize=8.5)
         ax.set_xlabel("|g| / |v| on the guided region (%)")
+        ax.legend(loc="upper left", fontsize=6.5, handlelength=1.4)
+    axes[0].set_ylim(0, 1.3)
+    axes[0].set_yticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
     axes[0].set_ylabel("Share of chunks")
-    axes[0].legend(loc="upper left", fontsize=7)
     fig.suptitle("Guidance norm relative to the base velocity norm, per chunk (mean over its 10 flow steps; before the weight w)", fontsize=9, y=1.03)
     save(fig, prefix, "fig6_guidance_velocity_ratio", pd.DataFrame(rows6))
     plt.close(fig)
@@ -517,7 +518,7 @@ def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd
         ax.set_xlabel("Task id")
     axes[0].set_ylabel("Successes of 10 episodes")
     axes[0].set_ylim(0, 10.5)
-    axes[0].legend(loc="lower left", fontsize=7)
+    fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=3, fontsize=8, bbox_to_anchor=(0.5, -0.12))
     fig.suptitle("Task-level success (10 episodes per task and method)", fontsize=9, y=1.03)
     save(fig, prefix, "fig7_task_success", tasks)
     plt.close(fig)
@@ -553,14 +554,15 @@ def main(argv: list[str] | None = None) -> None:
     _, _, sources = load_sweep(cfg)
     mt = metrics.write_metric_tables(tp, ep, tk, METHODS, control_hz=CONTROL_HZ, num_steps=FLOW_STEPS)  # master / suite / task metrics, paired success steps
     overall_m, suite_m, steps_p = mt["overall"], mt["suite"], mt["paired"]
-    pr, tasks, curve, budgets = paired(ep), task_table(ep), budget_curve(ep), budget_table(ep)
+    pr, tasks, curve, budgets, long_cut = paired(ep), task_table(ep), budget_curve(ep), budget_table(ep), budget_paired(ep)
     chunks = chunk_table(ep)
     roll = rollout_latency(chunks, sources)
     bench, bench_meta = benchmark_latency(cfg)
     ratio = guidance_ratio(chunks, ep)
     paper, e8 = paper_table(suite_m, budgets), exp008_table(ep)
     ep.drop(columns=[c for c in ("init_obs_fingerprint", "first_chunk_fingerprint") if c in ep]).to_csv(f"{tp}_episodes.csv", index=False)
-    for name, df in (("paired", pr), ("task_success", tasks), ("success_vs_action_budget", budgets), ("latency_rollout", roll), ("latency_benchmark", bench),
+    for name, df in (("paired", pr), ("task_success", tasks), ("success_vs_action_budget", budgets), ("long_paired_within_budget", long_cut),
+                     ("latency_rollout", roll), ("latency_benchmark", bench),
                      ("guidance_velocity_ratio", ratio), ("paper_comparison", paper), ("exp008_comparison", e8)):  # fmt: skip
         if df is not None:
             df.to_csv(f"{tp}_{name}.csv", index=False, na_rep="N/A")
@@ -586,13 +588,18 @@ def main(argv: list[str] | None = None) -> None:
     ps_md = _md_table(["Comparison", "Both succeed", "Steps from → to (mean)", "Δ mean [95% CI]", "Δ median", "Faster / slower / equal", "Wilcoxon p"],
                       [[f"{LABEL[r['from']]} → {LABEL[r['to']]}", str(r["common_success_n"]), f"{F(r['steps_from_mean'], '.1f')} → {F(r['steps_to_mean'], '.1f')}",
                         f"{F(r['diff_mean'], '+.1f')} [{F(r['diff_ci95_low'], '+.1f')}, {F(r['diff_ci95_high'], '+.1f')}]", F(r["diff_median"], "+.1f"),
-                        f"{r['to_faster_n']} / {r['to_slower_n']} / {r['equal_n']}", F(r["wilcoxon_p"], ".3f")] for _, r in so.iterrows()], ["l"] + ["r"] * 6)  # fmt: skip
+                        f"{r['to_faster_n']} / {r['to_slower_n']} / {r['equal_n']}", "< 0.001" if r["wilcoxon_p"] < 1e-3 else F(r["wilcoxon_p"], ".3f")]
+                       for _, r in so.iterrows()], ["l"] + ["r"] * 6)  # fmt: skip
     bw = budgets.pivot_table(index=["suite", "budget"], columns="method", values="successes", aggfunc="first").reindex(columns=METHODS).reset_index()
     bw["order"] = bw["suite"].map({s: i for i, s in enumerate(SUITES)})
     bud_md = _md_table(["Suite", "Action budget T", *[f"{LABEL[m]}: successes within T (of 100)" for m in METHODS]],
                        [[metrics.SUITE_LABELS[r["suite"]], f"{int(r['budget'])}" + (" (suite limit)" if r["budget"] == STEP_LIMITS[r["suite"]] else "")
                          + (" (official limit)" if r["budget"] == OFFICIAL_LIMIT and STEP_LIMITS[r["suite"]] != OFFICIAL_LIMIT else ""),
                          *[str(int(r[m])) for m in METHODS]] for _, r in bw.sort_values(["order", "budget"]).iterrows()], ["l", "l"] + ["r"] * 3)  # fmt: skip
+    cut_md = _md_table(["Action budget T", "Comparison", "Successes within T from → to (of 100)", "Only-to / only-from succeeds", "McNemar p (unadjusted)"],
+                       [[f"{int(r['budget'])}" + (" (suite limit)" if r["budget"] == STEP_LIMITS["libero_10"] else " (official limit)" if r["budget"] == OFFICIAL_LIMIT else ""),
+                         f"{LABEL[r['from']]} → {LABEL[r['to']]}", f"{r['both_success'] + r['regressed']} → {r['both_success'] + r['improved']}",
+                         f"{r['improved']} / {r['regressed']}", f"{r['mcnemar_p']:.3f}"] for _, r in long_cut.iterrows()], ["l", "l", "r", "r", "r"])  # fmt: skip
 
     def lat_md(df: pd.DataFrame, extra: bool) -> str:
         head = ["Method", "Chunk mean / median / p95 ms", "d = ceil(mean x 20 Hz)", "Overhead vs Vanilla per chunk",
@@ -623,9 +630,9 @@ def main(argv: list[str] | None = None) -> None:
     task_md = _md_table(["Suite", "Task", "Instruction", *[LABEL[m] for m in METHODS], "QGF − Vanilla", "AGF − Vanilla"],
                         [[metrics.SUITE_LABELS[r["suite"]], str(r["task_id"]), str(r["task_description"]), *[str(int(r[m])) for m in METHODS],
                           f"{int(r[f'{QGF}_minus_vanilla']):+d}", f"{int(r[f'{AGF}_minus_vanilla']):+d}"] for _, r in tasks.iterrows()], ["l", "r", "l"] + ["r"] * 5)  # fmt: skip
-    paper_md = _md_table(["Suite", "Method", "Paper: 10 tasks x 50 episodes, 300 steps (Δ vs Base)", "Here: 10 tasks x 10 episodes, suite limit [95% CI] (Δ vs Vanilla)", "Here, cut at 300 steps"],
+    paper_md = _md_table(["Suite", "Method", "Paper Table 2: 10 tasks x 50 episodes; released code: 300 steps (Δ vs Base)", "Here: 10 tasks x 10 episodes, suite limit [95% CI] (Δ vs Vanilla)", "Here, cut at 300 steps"],
                          [[metrics.SUITE_LABELS[r["suite"]], LABEL[r["method"]], f"{r['paper_pct']:.1f} ({r['paper_delta_vs_base_pts']:+.1f})",
-                           f"{r['ours_pct']:.0f} [{r['ours_ci_low']:.0f}, {r['ours_ci_high']:.0f}] ({r['ours_delta_vs_vanilla_pts']:+.0f})", f"{r['ours_at_300_steps_pct']:.0f}"]
+                           f"{r['ours_pct']:.0f} [{r['ours_ci_low']:.0f}, {r['ours_ci_high']:.0f}] ({r['ours_delta_vs_vanilla_pts']:+.0f})", "– (limit 280)" if pd.isna(r["ours_at_300_steps_pct"]) else f"{r['ours_at_300_steps_pct']:.0f}"]
                           for _, r in paper.iterrows()], ["l", "l", "r", "r", "r"])  # fmt: skip
     pp_rows = []
     for (a, b), by in PAPER_PAIRED.items():
@@ -659,7 +666,10 @@ def main(argv: list[str] | None = None) -> None:
           + "\nExact McNemar test on the discordant pairs; Holm within two families (the 3 pooled tests, the 12 suite-level tests); CI of ΔSR: bootstrap over tasks (10,000 resamples).\n"
           + "\n## 4. Success steps (successful episodes only)\n\n" + st_md + "\nEpisodes that succeed under both methods of a pair:\n\n" + ps_md
           + "\n## 5. Success within an action budget (recorded rollouts cut at T)\n\n" + bud_md
+          + "\nLong, paired, with success counted only up to T:\n\n" + cut_md
           + "\n## 6. Latency recorded in the rollouts (one job per GPU, four jobs on the machine)\n\n" + lat_md(roll, False)
+          + "\nTimer: the scheduler's, around one chunk request (pre-processing, prefix, 10 flow steps, guidance). Section 13 uses the runner's timer inside the policy "
+          "call, a few ms shorter. Ideal sync: none of this time reaches the simulator.\n"
           + "\n## 7. Latency in the separate benchmark (one GPU, same inputs and noise for every method)\n\n" + bench_md
           + "\n## 8. Inference cost in the rollouts\n\n" + cost_md
           + "\n## 9. Guidance norm relative to the base velocity norm (guided region: chunk indices 0-9, action dims 0-6)\n\n" + ratio_md
@@ -671,7 +681,7 @@ def main(argv: list[str] | None = None) -> None:
     written = figures(fp, suite_m, overall_m, pr, curve, roll, bench, chunks, tasks)
     Path(f"{tp}_analysis.json").write_text(json.dumps({
         "gate": report, "overall": overall_m.to_dict("records"), "suite": suite_m.to_dict("records"), "paired": pr.to_dict("records"),
-        "paired_success_steps": so.to_dict("records"), "success_vs_action_budget": budgets.to_dict("records"), "latency_rollout": roll.to_dict("records"),
+        "paired_success_steps": so.to_dict("records"), "success_vs_action_budget": budgets.to_dict("records"), "long_paired_within_budget": long_cut.to_dict("records"), "latency_rollout": roll.to_dict("records"),
         "latency_benchmark": None if bench is None else bench.to_dict("records"), "latency_benchmark_settings": bench_meta,
         "guidance_velocity_ratio": ratio.to_dict("records"), "paper_comparison": paper.to_dict("records"), "paper": {"table2": PAPER_SUITE, "table9": {f"{a}->{b}": v for (a, b), v in PAPER_PAIRED.items()}},
         "exp008_comparison": None if e8 is None else e8.to_dict("records"), "step_limits": STEP_LIMITS}, indent=2, default=str))  # fmt: skip
