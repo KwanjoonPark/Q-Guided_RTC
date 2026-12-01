@@ -306,3 +306,45 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
 - Not done: 40 tasks, weight sweeps, RTC + AGF, any run beyond 300 steps, any AGF run on `lerobot/smolvla_libero`.
 - Session note: the Claude Code session was restarted (connection errors) after the rollouts had finished at 13:37;
   all 16 jobs were complete and none was re-run. Process finding: K43.
+
+## 2026-12-01 — EXP009 official QGF and AGF M=4 in our pipeline: 40 tasks, controlled comparison
+
+- 1,200 episodes: Vanilla / QGF / AGF M=4 × 40 LIBERO tasks × 10 episodes on the official base policy
+  `HuggingFaceVLA/smolvla_libero` with the official critics and M=4 guidance networks (frozen), inside our LeRobot
+  v0.7.0 pipeline (D41). EXP002's protocol: episode k = init state k, the same reset and sampling seed for every
+  method, limits 280 / 280 / 300 / 520, ideal sync, 10 of 50 actions executed, Table 10 weights, released bounds (D42).
+- Verification (D43):
+  - Pre-flight, 10 checks passed: 40 / 40 task definitions equal in both LIBERO installs, 80 checkpoints = manifest,
+    policy batch at reset bit-identical to the official pipeline's, Q / gradient / AGF output within 2.4e-7 of the
+    official sampler, flow times and sign, weight 0 bit-identical to plain sampling.
+  - Verify run (64 episodes): weight-0 arms equal Vanilla for whole episodes (8 / 8 each); identical configurations
+    split in 2 of 24 repeated episodes (render noise, K24 / K44).
+  - Gate of the main run passed: pairing 400 / 400, all 12 jobs on `b34c08a` clean, exit 0, 18:52–22:20.
+- Results (400 paired episodes per comparison):
+  - Success: Vanilla 68.2 %, QGF 70.5 %, AGF M=4 70.8 %. By suite (Spatial / Object / Goal / Long): 64 / 86 / 75 / 48,
+    68 / 87 / 76 / 51, 68 / 90 / 76 / 49.
+  - Paired vs Vanilla: QGF +2.2 [−1.2, +6.0] pts (35 : 26 discordant, McNemar p 0.31), AGF M=4 +2.5 [−1.5, +6.5]
+    (41 : 31, p 0.29); QGF → AGF +0.3 [−3.0, +3.5] (27 : 26). Nothing is significant, pooled or per suite (Holm ≥ 0.87).
+  - The intervals contain zero and the paper's +3.6 pts (2,000 pairs): about 40 % power here; neither confirmed nor
+    contradicted. The three methods agree in 307 of 400 episodes.
+  - Episodes that succeed under both: AGF finishes a mean 4.2 steps earlier than Vanilla (CI [−8.4, −0.2]), QGF +0.8.
+- LIBERO-Long and the step budget: successes after step 300 are 8 of 48 (Vanilla), 16 of 51 (QGF), 9 of 49 (AGF).
+  Cut at the official 300 steps the suite reads 40 / 35 / 40 instead of 48 / 51 / 49: the sign of QGF's difference
+  depends on the limit (neither significant).
+- Guidance magnitude over 17,475 guided chunks: ‖g‖ / ‖v‖ per chunk 0.90 % (QGF) and 0.69 % (AGF M=4) on average,
+  1.6 % and 2.4 % after the weight; the QGF clip acted in 9 of 88,290 flow steps, the AGF clamp never (K40 confirmed).
+- Latency in the rollouts (V100, four jobs): Vanilla 885 ms per chunk, AGF M=4 994 (+108, +12 %), QGF 1,199 (+313,
+  +35 %); one guidance step 2.78 ms (AGF) vs 20.50 ms (QGF), 7.4×; d = 18 / 20 / 24 control steps.
+- Separate benchmark (one idle V100, same inputs and noise): Vanilla 850 ms, AGF M=4 964 (+114), QGF 1,167 (+316); one
+  guidance step 2.64 vs 19.72 ms (7.5×), a whole chunk only 1.21×. 82 ms of each overhead is our guided sampling path
+  (`no_grad` instead of inference mode), not guidance (K45): guidance alone costs +31 ms (AGF) and +234 ms (QGF).
+  Peak GPU memory 1.41 → 1.45 GB.
+- Ideal sync: none of the success rates contains inference time. A chunk takes longer than the 10 executed actions and
+  than the guided indices 0–9, so the result says nothing yet about guidance under real delay (K41).
+- Not checkable: whether the critics' training rollouts started from the evaluation init states (K46).
+- Videos: 1,200 annotated demo videos in `outputs/EXP009/demo_videos/main/` and three-panel comparison videos
+  (Vanilla / QGF / AGF M=4, same task and init state) in `outputs/EXP009/comparison_videos/`.
+- Not done: AGF M=1, RTC, async, `lerobot/smolvla_libero`, vmap critic, norm matching, weight sweep, second seed, a
+  repeated Vanilla arm.
+- Session note: the session restarted during verification; a surviving process of the old session made one commit and
+  one verify job recorded a dirty tree (K47). The main sweep ran detached and was not affected.

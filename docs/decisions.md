@@ -438,3 +438,72 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   Long only) are kept. The new reference reproduces the first one bit for bit on the two shared suites.
 - `asset_check/official_checkpoints.json` is still the file written by the scratch version (same checks); it was read
   and audited, not regenerated.
+
+## D41 — EXP009: the official guidance runs inside our pipeline as the scheduler's extra-guidance hook (2026-12-01)
+
+- EXP009 measures guidance alone, so everything else is ours and equal for the three methods: LeRobot v0.7.0,
+  `libero_eval`, the synchronous `ChunkScheduler`, EXP002's episode protocol. The official parts are loaded, not
+  re-implemented: base policy `HuggingFaceVLA/smolvla_libero` @ `6721902` (`configs/policy/smolvla_hf_libero.yaml`), the
+  official critic and AGF M=4 network of each task with the official loaders, and the official guidance rule through
+  `qguided_rtc.guidance.agf_official` (verified step by step against the official sampler in EXP008).
+- Guidance types `official_qgf` / `official_agf` (`configs/method/official_{qgf,agf}.yaml`) install the adapter on the
+  hook that `GuidedRTCProcessor` already offers (`extra_guidance(x_t, v_t, time)`), with RTC off. The checkpoints are
+  loaded per task when the task starts; path, md5 and weight go into `summary.json`.
+- Vanilla is `method: sync` on the pipeline's plain sampling path, as every earlier baseline. The guided path differs
+  only in its autograd context and the hook; at weight 0 it returns bit-identical chunks, which the pre-flight and the
+  verify run check. A consequence for latency is K45.
+- The official repository and checkpoints are never written: the adapter imports with `sys.dont_write_bytecode`.
+
+## D42 — EXP009 protocol: EXP002's episodes, the official render size, Table 10 weights, released bounds (2026-12-01)
+
+- Episodes: fresh env per task, episode k = LIBERO init state k (k = 0–9), reset seed 42 + k, one sampling seed per
+  episode, batch size 1; identical for the three methods. LeRobot v0.7.0's `LiberoEnv` does not reset after a success,
+  so the init state cannot depend on earlier outcomes (the problem of K37 does not exist in this pipeline).
+- Step limits 280 / 280 / 300 / 520 as in EXP002–EXP007, not the official evaluation's 300 for every suite (K39).
+  Success within 300 steps is derived from the same rollouts.
+- Observations are rendered at 256 × 256 (`benchmark.env.observation_height/width`), the official evaluation's size,
+  instead of v0.7.0's default 360: with it the policy batch at reset is bit-identical to the official pipeline's.
+- Weights: the paper's Table 10 suite-level values (QGF 2 / 1 / 4 / 1, AGF M=4 4 / 2 / 4 / 4). The released QGF clip
+  (region norm ≤ 1.0, absolute) and AGF clamp (min(1, ‖v‖ / ‖g‖)) stay. No vmap critic, no norm matching, no weight
+  sweep, no AGF M=1, no RTC, no asynchronous execution, no run on `lerobot/smolvla_libero`.
+- Vanilla is evaluated anew: EXP002's baseline is a different model (K36).
+
+## D43 — EXP009 verification: pre-flight on recorded official inputs, weight-0 arms, repeated arms (2026-12-01)
+
+- Pre-flight (`scripts/evaluation/verify_exp009_integration.py`): task definitions of both LIBERO installs, checkpoint
+  md5, the policy batch at reset against the batch recorded from the official pipeline (EXP008), action statistics,
+  Q / gradient / AGF output on the official sampler's recorded step inputs, flow times, sign, weight 0, determinism.
+- Verify run (`exp009_verify.yaml`, task 0 of each suite × 2 episodes): the three methods, both guided paths at
+  weight 0, and a second run of Vanilla and of both weight-0 arms.
+- Gate rule for weight 0: two runs of one configuration can split in mid-episode when a rendered frame differs by a
+  pixel level (K24), so an exact-equality gate on single runs fails at random (it did: one episode, step 90). An episode
+  passes when some weight-0 run equals some Vanilla run for its whole length; every run-to-run split is listed in
+  `EXP009_verify_integrity.json`. The repeated arms measure how often identical runs split (2 of 24).
+- The main run has no repeated arm: its scope was fixed at 1,200 episodes. The noise floor of its paired counts is
+  therefore not measured in the main run itself (K44).
+
+## D44 — EXP009 statistics (2026-12-01)
+
+- Three paired comparisons (Vanilla → QGF, Vanilla → AGF M=4, QGF → AGF M=4) on episodes that share task, init state,
+  reset seed and sampling seed. Exact McNemar test; Holm within two families (the 3 pooled tests; the 12 suite-level
+  tests). Interval for ΔSR: bootstrap over the 40 tasks (10,000 resamples), because episodes of a task are not
+  independent. No task-level tests: 10 episodes per task.
+- Success steps on episodes that succeed under both methods (mean difference with task-bootstrap interval, Wilcoxon).
+- Success within an action budget T: the recorded rollouts cut at T (exact under ideal sync). For LIBERO-Long the
+  paired outcome is also reported at T = 300 and 400 (`EXP009_long_paired_within_budget.csv`).
+- No method's improvement is assumed: every difference is reported with its interval, and "not significant" is stated
+  where it applies.
+
+## D45 — EXP009 latency: rollout record and a separate benchmark, guidance separated from integration (2026-12-01)
+
+- Two sources, never mixed. (1) The rollouts: every chunk's latency and the adapter's own timer around each guidance
+  call, with four jobs on the machine. (2) `evaluation.latency_benchmark`: one idle V100, the first observation of
+  task 0 of each suite, the same noise for every variant, 5 warm-up + 50 timed chunks per input and variant, variant
+  order rotated per input, CUDA-synchronised.
+- Three quantities as in D39: chunk latency, the latency of one guidance step, overhead per chunk.
+- Benchmark variants `base_inference_mode` (Vanilla as in the rollouts), `base_no_grad` and `hook_no_guidance` (the
+  guided arms' sampling path with no guidance), `official_qgf`, `official_agf`. Overhead is reported against Vanilla
+  (what the rollouts paid) and against `hook_no_guidance` (what the guidance itself costs); the difference is our
+  integration (K45).
+- Ideal sync: latency never reaches the simulator. Success rates and latency are reported side by side, and the report
+  says so wherever both appear.

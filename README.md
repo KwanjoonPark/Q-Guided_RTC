@@ -8,9 +8,9 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 |---|---|---|
 | E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002), with measured-latency waiting (EXP005, EXP006) |
 | E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003); measured-latency horizon sweep vs naive async (EXP007) |
-| E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004) |
+| E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004); official QGF on the official base policy, 40 tasks in our pipeline (EXP009) |
 | E3 | SmolVLA + RTC + QGF | planned |
-| E4 | SmolVLA + AGF | official code and checkpoints audited and reproduced on 4 tasks with their own base policy (EXP008); not yet on our checkpoint |
+| E4 | SmolVLA + AGF | official code and checkpoints audited and reproduced on 4 tasks with their own base policy (EXP008); official AGF M=4 on that policy, 40 tasks in our pipeline (EXP009); not yet on our checkpoint |
 | E5 | SmolVLA + RTC + AGF | planned |
 
 References and BibTeX: `references/README.md`.
@@ -151,6 +151,14 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   That base policy is a different model from ours, so the released critics and guidance networks cannot be reused as
   they are. One AGF guidance step is 8.4× faster than the released QGF (2.6× against a vectorised critic), a whole
   chunk only 1.20× (1.03 s vs 1.24 s on a V100). Not comparable with EXP002–EXP007 (checkpoint, 300-step limit).
+- **EXP009 (Phase 2): controlled benchmark of the official QGF and AGF M=4 in our pipeline**, 1,200 episodes —
+  `experiments/EXP009_official_guidance_benchmark/README.md`. Official base policy, critics and M=4 guidance networks
+  (frozen) × 40 tasks × 10 episodes, the same init state and seeds for every method, limits 280 / 280 / 300 / 520,
+  ideal sync, Table 10 weights. Success: Vanilla 68.2 %, QGF 70.5 %, AGF M=4 70.8 %; paired +2.2 [−1.2, +6.0] and
+  +2.5 [−1.5, +6.5] pts, not significant (McNemar p 0.31 / 0.29) and compatible with the paper's +3.6 pts as well as
+  with zero. LIBERO-Long: 48 / 51 / 49 % at 520 steps but 40 / 35 / 40 % when cut at the official 300. Guidance is
+  about 1 % of the flow velocity. Chunk latency 850 / 1,167 / 964 ms (Vanilla / QGF / AGF M=4, V100); ideal-sync
+  success contains no effect of that latency.
 
 ### Multi-arm evaluation (EXP002)
 
@@ -228,10 +236,22 @@ Verification, latency and video commands: `experiments/EXP008_agf_official/READM
 Tables: `reports/tables/EXP008_*`; figures: `reports/figures/EXP008_fig1–6`; demo videos:
 `outputs/EXP008/demo_videos/official/<method>/<suite>/`; comparison videos: `outputs/EXP008/comparison_videos/official/`.
 
+### Official QGF / AGF in our pipeline (EXP009)
+
+```bash
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp009_verify.yaml --gpus 0,1,2,3              # 64-episode verify run
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp009_official_guidance.yaml --gpus 0,1,2,3   # 1,200 episodes, 1 job / GPU
+python -m qguided_rtc.analysis.official_guidance_evaluation                                                       # gate, tables, figures
+```
+
+Pre-flight, latency benchmark and video commands: `experiments/EXP009_official_guidance_benchmark/README.md`
+("Reproduction"). Tables: `reports/tables/EXP009_*`; figures: `reports/figures/EXP009_fig1–7`; demo videos:
+`outputs/EXP009/demo_videos/main/<method>/<suite>/`; comparison videos: `outputs/EXP009/comparison_videos/<name>/`.
+
 ## Next phases
 
 1. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; official code audited in EXP008, its checkpoints
-   belong to a different base policy); report gains
-   against s = 25 / 10, not only the checkpoint default.
+   belong to a different base policy; EXP009 is the ideal-sync reference on that policy for RTC + guidance); report
+   gains against s = 25 / 10, not only the checkpoint default.
 2. Additional seeds for E0 if per-suite differences of a few points matter; LIBERO-Plus
    (`lerobot/smolvla_libero_plus`); then SO-101 real-robot validation.
