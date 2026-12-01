@@ -50,7 +50,7 @@ PAPER_SUITE_LEVEL = {  # AGF paper Table 2, suite-level calibration, SmolVLA LIB
     "libero_spatial": {"none": 71.6, "qgf": 73.0, "agf_m1": 72.2, "agf_m4": 74.6},
     "libero_10": {"none": 33.6, "qgf": 36.0, "agf_m1": 36.2, "agf_m4": 36.8},
 }
-PAPER_GUIDANCE_STEP = {"speedup_vs_vectorised_qgf": 3.6, "agf_ms_fig4b_rtx4090": 0.65, "real_robot_agf_ms_per_flow_step": 1.12,
+PAPER_GUIDANCE_STEP = {"speedup_vs_vectorised_qgf": 3.6, "agf_ms_fig4b_rtx4090": 0.65, "qgf_vmap_ms_fig4b_rtx4090": 2.31, "real_robot_agf_ms_per_flow_step": 1.12,
                        "real_robot_qgf_ms_per_flow_step": 3.12, "parameter_ratio": 7.0}  # fmt: skip
 STEP_LIMITS = {  # env-step limits per suite: this run, the official code's other path, our EXP002-EXP007 benchmark config
     "official_libero_default": {s: 300 for s in SUITES},
@@ -757,7 +757,7 @@ def main(argv: list[str] | None = None) -> None:
           + "\nEXP002 `base_s10` uses a different base checkpoint (`lerobot/smolvla_libero`) and 10 episodes per task; the cut at 300 steps is exact for those synchronous rollouts "
           "(an episode's first 300 steps do not depend on the limit).\n"
           + "\n## 10. Latency (official sampler, separate benchmark, not measured during the rollouts)\n\n" + lat_md
-          + f"\nPaper: AGF {PAPER_GUIDANCE_STEP['speedup_vs_vectorised_qgf']}x faster per guidance step than *vectorized* QGF (Fig. 4b, RTX 4090, AGF {PAPER_GUIDANCE_STEP['agf_ms_fig4b_rtx4090']} ms), "
+          + f"\nPaper: AGF {PAPER_GUIDANCE_STEP['speedup_vs_vectorised_qgf']}x faster per guidance step than *vectorized* QGF (Fig. 4b, RTX 4090: AGF {PAPER_GUIDANCE_STEP['agf_ms_fig4b_rtx4090']} ms, QGF {PAPER_GUIDANCE_STEP['qgf_vmap_ms_fig4b_rtx4090']} ms), "
           f"{PAPER_GUIDANCE_STEP['parameter_ratio']}x fewer parameters; real robot (MolmoAct2) {PAPER_GUIDANCE_STEP['real_robot_agf_ms_per_flow_step']} vs {PAPER_GUIDANCE_STEP['real_robot_qgf_ms_per_flow_step']} ms per flow step. "
           "These are per-guidance-step figures, not chunk latencies.\n"
           + "\n## 11. Integration: our adapter vs the official sampler (identical batch and noise)\n\n" + int_md
