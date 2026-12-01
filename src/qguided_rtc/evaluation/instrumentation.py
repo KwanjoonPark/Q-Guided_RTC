@@ -224,6 +224,9 @@ class EvalRecorder:
                 self._processor = processor
                 if self.scheduler is not None:
                     self.scheduler.rtc_processor = processor
+                    processor.collect = True  # per-chunk norms of the RTC / value corrections (does not change the chunk)
+                    if self.official_guidance is not None:
+                        processor.region = (int(self.official_guidance["horizon"]), 7)
             return policy
 
         return make_policy

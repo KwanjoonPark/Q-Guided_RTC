@@ -69,7 +69,7 @@ def test_committed_prefix_fraction_is_logged():
     assert 0.0 < frac < 1.0
 
 
-def test_processor_applies_extra_guidance_without_prefix_and_refuses_identity_with_prefix():
+def test_processor_applies_extra_guidance_without_prefix_and_adds_it_to_identity_rtc_with_prefix():
     g, _ = make_guidance(weight=1.0)
     cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=5.0, execution_horizon=25)
     x_t = torch.randn(1, H, D)
@@ -80,8 +80,9 @@ def test_processor_applies_extra_guidance_without_prefix_and_refuses_identity_wi
     proc.extra_guidance = g
     guided = proc.denoise_step(x_t, None, 0, 0.5, denoise)
     torch.testing.assert_close(guided, denoise(x_t) + g(x_t=x_t, v_t=denoise(x_t), time=0.5))
-    with pytest.raises(NotImplementedError):
-        proc.denoise_step(x_t, torch.randn(1, 25, 7), 10, 0.5, denoise, 25)
+    prev = torch.randn(1, 25, 7)  # with a prefix: RTC result + the value term evaluated on the base velocity (EXP010)
+    rtc_only = GuidedRTCProcessor(cfg, jacobian="identity").denoise_step(x_t, prev, 10, 0.5, denoise, 25)
+    torch.testing.assert_close(proc.denoise_step(x_t, prev, 10, 0.5, denoise, 25), rtc_only + g(x_t=x_t, v_t=denoise(x_t), time=0.5))
     g0, _ = make_guidance(weight=0.0)
     proc.extra_guidance = g0
     assert torch.equal(proc.denoise_step(x_t, None, 0, 0.5, denoise), denoise(x_t))  # w = 0: bitwise base velocity

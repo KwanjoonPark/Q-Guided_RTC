@@ -274,6 +274,10 @@ SCHEDULER_FIELDS = (
     "guidance_norm_mean", "base_velocity_norm_mean", "q_grad_norm_mean", "q_tweedie_gain_mean",
     "committed_grad_fraction_mean", "qgf_nonfinite_steps",
     "guidance_velocity_ratio_mean", "guidance_velocity_ratio_max", "clip_active_steps",
+    "rtc_corr_norm_mean", "rtc_corr_norm_region_mean", "rtc_velocity_ratio_mean", "value_corr_norm_mean",
+    "rtc_value_cosine_mean", "rtc_value_disp_cosine_mean", "value_corr_outside_max",
+    "guided_region_generated", "guided_region_executed", "value_disp_executed_fraction",
+    "guided_region_generated_later", "guided_region_executed_later", "value_disp_executed_fraction_later",
 )  # fmt: skip
 OFFICIAL_GUIDANCE = {"official_qgf": "qgf", "official_agf": "agf"}  # guidance.type -> mode of guidance.agf_official
 
@@ -476,8 +480,10 @@ def main(argv: list[str] | None = None) -> Path:
     if guidance["type"] not in ("none", "qgf", *OFFICIAL_GUIDANCE):
         raise NotImplementedError(f"guidance type {guidance['type']!r} is not implemented (none | qgf | official_qgf | official_agf)")
     execution = cfg["method"].get("execution")
-    if guidance["type"] in OFFICIAL_GUIDANCE and (not execution or cfg["method"]["rtc"]["enabled"] or (critic or {}).get("checkpoint_dir")):
-        raise ValueError("official QGF / AGF guidance needs method.execution, no RTC and no critic.checkpoint_dir (it loads the official checkpoints)")
+    if guidance["type"] in OFFICIAL_GUIDANCE and (not execution or (critic or {}).get("checkpoint_dir")):
+        raise ValueError("official QGF / AGF guidance needs method.execution and no critic.checkpoint_dir (it loads the official checkpoints)")
+    if guidance["type"] in OFFICIAL_GUIDANCE and cfg["method"]["rtc"]["enabled"] and cfg["method"]["rtc"]["jacobian"] != "identity":
+        raise NotImplementedError("official QGF / AGF with RTC is evaluated with the identity RTC variant only (EXP010)")
     if (guidance["type"] == "qgf" or (critic or {}).get("checkpoint_dir")) and not execution:
         raise ValueError("critic scoring / QGF need method.execution (chunk scheduler)")
     if guidance["type"] == "qgf" and not (critic or {}).get("checkpoint_dir"):

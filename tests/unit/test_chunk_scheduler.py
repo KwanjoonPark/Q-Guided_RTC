@@ -96,11 +96,117 @@ def test_measured_delay_deadline_miss_and_underflow(monkeypatch):
 
 def test_invalid_horizon_delay_combinations_are_rejected():
     with pytest.raises(ValueError):
-        cs.ExecutionConfig(mode="rtc", horizon=10, delay=15).validate(H)  # d > s
-    with pytest.raises(ValueError):
-        cs.ExecutionConfig(mode="naive_async", horizon=40, delay=15).validate(H)  # d > H - s
+        cs.ExecutionConfig(mode="rtc", horizon=10, delay=H).validate(H)  # a chunk starts at its index d: d < H
     with pytest.raises(ValueError):
         cs.ExecutionConfig(mode="sync", horizon=25, delay=5).validate(H)
+    cs.ExecutionConfig(mode="rtc", horizon=10, delay=15).validate(H)  # d > s: late chunks (EXP010)
+    cs.ExecutionConfig(mode="naive_async", horizon=40, delay=15).validate(H)  # d > H - s: underflow
+
+
+@pytest.mark.parametrize("mode", ["naive_async", "rtc"])
+def test_fixed_late_chunks_replan_every_d_steps_and_stay_time_aligned(mode):
+    cfg = cs.ExecutionConfig(mode=mode, horizon=10, delay=18, first_chunk_delay=True)  # d > s, max(s, d) + d <= H
+    executed, source, policy, summary = run(cfg, 150)
+    assert [c["t"] for c in policy.calls] == [0, 28, *range(46, 150, 18)] and summary["request_steps_ok"]
+    assert (source[:18] == -1).all() and summary["first_chunk_hold_steps"] == 18 and summary["underflow_steps"] == 0
+    assert np.array_equal(executed[18:46], np.arange(28))  # first chunk from index 0: executed until the second arrives
+    assert np.array_equal(executed[46:], np.arange(46, 150))  # later chunks from their index d: time-aligned
+    assert summary["late_chunks"] == len(policy.calls) - 1 and summary["deadline_misses"] == 0
+    if mode == "rtc":  # prefix = the rest of the current chunk; the estimate is the fixed delay
+        assert policy.calls[1]["prev_chunk_left_over"].shape[1] == H - 10 and policy.calls[2]["prev_chunk_left_over"].shape[1] == H - 18
+        assert policy.calls[2]["inference_delay"] == 18 == policy.calls[1]["inference_delay"]
+
+
+def test_fixed_delay_beyond_the_rest_of_the_chunk_underflows_on_every_chunk():
+    cfg = cs.ExecutionConfig(mode="rtc", horizon=25, delay=27, first_chunk_delay=True)  # s + d = 52 > H
+    executed, source, policy, summary = run(cfg, 27 + 52 + 54)
+    assert [c["t"] for c in policy.calls] == [0, 52, 79, 106]  # request at index 25, then at every release (d > s)
+    assert (source[77:79] == -1).all() and (source[102:106] == -1).all()  # chunk 0 ends 2 steps early, later chunks 4 (23 actions left)
+    assert summary["underflow_steps"] == 2 + 4 + 4
+    assert executed[79] == 79 and policy.calls[2]["inference_delay"] == H - 27  # d_est is capped by the prefix that is left
+
+
+class FakeProcessor:
+    """Stands in for GuidedRTCProcessor: one unit of value displacement on each of the 10 guided chunk indices."""
+
+    denoiser_calls = vjp_calls = 0
+
+    def begin_chunk(self):
+        pass
+
+    def end_chunk(self):
+        return {"steps": 10, "rtc_steps": 0, "rtc_corr_norm": 0.0, "rtc_corr_norm_region": 0.0, "value_corr_norm": 1.0,
+                "value_corr_outside_max": 0.0, "rtc_velocity_ratio": 0.0, "rtc_velocity_ratio_region": 0.0,
+                "value_velocity_ratio_region": 0.1, "rtc_value_cosine": np.nan, "rtc_value_cosine_min": np.nan, "disp_cosine": np.nan,
+                "rtc_disp_by_index": np.zeros(H), "value_disp_by_index": np.arange(1.0, 11.0), "net_disp_by_index": np.arange(1.0, 11.0)}
+
+
+def _run_with_processor(cfg, n_steps, tmp_path=None):
+    sched = cs.ChunkScheduler(cfg, chunk_size=H)
+    sched.set_action_stats(torch.zeros(7), torch.ones(7))
+    sched.rtc_processor = FakeProcessor()
+    policy = FakePolicy()
+    sched.start_episode()
+    for t in range(n_steps):
+        sched.select_action(policy, {"t": t})
+    path = None if tmp_path is None else tmp_path / "episode.npz"
+    return sched.end_episode(n_steps, None, path), path
+
+
+def test_guided_region_is_fully_executed_by_synchronous_chunks(tmp_path):
+    summary, path = _run_with_processor(cs.ExecutionConfig(mode="delayed_sync", horizon=10, delay=18, first_chunk_delay=True), 28 * 4, tmp_path)
+    assert summary["guided_region_generated"] == 40 and summary["guided_region_executed"] == 40
+    assert summary["value_disp_executed_fraction"] == 1.0 == summary["value_disp_executed_fraction_later"]
+    z = np.load(path, allow_pickle=True)
+    assert z["chunk_value_disp_by_index"].shape == (4, 10) and z["chunk_rtc_disp_by_index"].shape == (4, H)
+    assert np.isnan(z["chunk_prefix_len"]).all()
+
+
+def test_guided_region_of_late_asynchronous_chunks_is_skipped():
+    cfg = cs.ExecutionConfig(mode="naive_async", horizon=10, delay=18, first_chunk_delay=True)
+    summary, _ = _run_with_processor(cfg, 18 + 28 + 18 * 3)  # chunks requested at 0, 28, 46, 64, 82: the last one never starts
+    assert summary["guided_region_generated"] == 50 and summary["guided_region_executed"] == 10  # only the first chunk's indices 0-9
+    assert summary["guided_region_generated_later"] == 40 and summary["guided_region_executed_later"] == 0
+    assert summary["value_disp_executed_fraction"] == pytest.approx(1 / 5) and summary["value_disp_executed_fraction_later"] == 0.0
+
+
+def test_partly_executed_guided_region_counts_the_displacement_on_executed_indices():
+    cfg = cs.ExecutionConfig(mode="naive_async", horizon=25, delay=6, first_chunk_delay=True)  # later chunks start at index 6
+    summary, _ = _run_with_processor(cfg, 6 + 25 + 6 + 19)  # two chunks: indices 0-30, then 6-24 of the second
+    assert summary["guided_region_executed_later"] == 4 and summary["guided_region_generated_later"] == 10
+    assert summary["value_disp_executed_fraction_later"] == pytest.approx((7 + 8 + 9 + 10) / 55)
+
+
+class NoisyPolicy(FakePolicy):
+    """Chunk = global-RNG noise + the guidance weight (so a guidance at weight 0 returns the noise alone)."""
+
+    def __init__(self, guidance):
+        super().__init__()
+        self.guidance = guidance
+
+    def predict_action_chunk(self, batch, **kwargs):
+        self.calls.append({"t": batch["t"]})
+        return torch.randn(1, H, 7) + self.guidance.weight
+
+
+def test_shadow_sample_uses_the_same_noise_and_leaves_rng_and_counters_untouched():
+    def rollout(shadow):
+        torch.manual_seed(7)
+        sched = cs.ChunkScheduler(cs.ExecutionConfig(mode="sync", horizon=10, shadow_unguided=shadow), chunk_size=H)
+        sched.set_action_stats(torch.zeros(7), torch.ones(7))
+        sched.guidance = FakeGuidance()
+        sched.guidance.critic_calls = 0
+        policy = NoisyPolicy(sched.guidance)
+        sched.start_episode()
+        actions = torch.cat([sched.select_action(policy, {"t": t}) for t in range(30)])
+        return actions, sched, policy
+
+    plain, _, policy_plain = rollout(False)
+    probed, sched, policy = rollout(True)
+    assert torch.equal(plain, probed) and sched.guidance.weight == 1.0  # executed actions and the weight are unchanged
+    assert len(policy.calls) == 2 * len(policy_plain.calls) == 6
+    for chunk in sched.episode["chunks"]:
+        np.testing.assert_allclose(chunk["actions"] - chunk["shadow"], 1.0, atol=1e-6)  # same noise, guidance weight 0
 
 
 class FakeGuidance:

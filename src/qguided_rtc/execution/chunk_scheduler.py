@@ -13,7 +13,8 @@ mode, like the paper's A_init):
                 step limit is the timeout protocol (below). A hold is the cost of synchronous inference.
   naive_async   request at index s of the current chunk (RTC paper Algorithm 1 with s_min = s); for d steps the
                 controller keeps executing the current chunk (indices s .. s+d-1); the new chunk is released at
-                t_request + d and executed from its index d (time-aligned); no guidance. Needs d <= s and d <= H - s.
+                t_request + d and executed from its index d (time-aligned); no guidance. The regular regime is d <= s
+                and d <= H - s; outside it the late-chunk and underflow rules below apply (measured or fixed delay).
   rtc           as naive_async, and the new chunk is sampled with RTC guidance towards the unexecuted rest of the
                 current chunk A_cur[s:] (prefix, length H - s; LeRobot RTCConfig.execution_horizon = H - s is the end
                 of the guided region, i.e. the paper's H - s, NOT the paper's execution horizon s).
@@ -32,7 +33,9 @@ Timeout protocol (what the suite's step limit L counts):
                 (evaluation.instrumentation.extend_episode_limit). Hold / action is the scheduler's state, not the
                 size of the command.
 Delay source:
-  fixed         d is a constant number of steps (structurally no deadline miss / underflow).
+  fixed         d is a constant number of steps: no deadline miss; an identical delay schedule for every run, which
+                is what equality checks between methods need. d > s gives late chunks (re-plan every d steps) and
+                max(s, d) + d > H gives a buffer underflow on every chunk, exactly as with a measured delay.
   measured      d = ceil(measured chunk latency x control_hz) for every chunk; RTC guides with the estimate
                 max(last b delays) (paper Algorithm 1); a deadline miss is d_actual > d_estimate; if the current chunk
                 runs out before the new one is released the controller holds (buffer underflow).
@@ -48,6 +51,16 @@ import numpy as np
 import torch
 
 MODES = ("sync", "delayed_sync", "naive_async", "rtc")
+
+
+def _rng_state() -> tuple:
+    return torch.get_rng_state(), torch.cuda.get_rng_state_all() if torch.cuda.is_available() else None
+
+
+def _set_rng_state(state: tuple) -> None:
+    torch.set_rng_state(state[0])
+    if state[1] is not None:
+        torch.cuda.set_rng_state_all(state[1])
 
 
 def delay_steps(latency_ms: float, control_hz: float) -> int:
@@ -69,6 +82,7 @@ class ExecutionConfig:
     warmup_calls: int = 0  # untimed predictions (fixed noise, own generator) before the process's first timed chunk
     timeout_protocol: str = "env_steps"  # env_steps | action_steps (see module docstring)
     env_step_cap_factor: float = 4.0  # action_steps: safety cap on env steps = ceil(factor x action budget)
+    shadow_unguided: bool = False  # probe: re-sample every guided chunk from the same noise at guidance weight 0 (untimed)
 
     def validate(self, chunk_size: int) -> None:
         if self.mode not in MODES:
@@ -85,11 +99,8 @@ class ExecutionConfig:
             raise ValueError(f"execution.env_step_cap_factor must be >= 1, got {self.env_step_cap_factor}")
         if self.first_chunk_delay and self.mode == "sync":
             raise ValueError("first_chunk_delay needs an inference delay (delayed_sync, naive_async or rtc), not sync")
-        if self.mode in ("naive_async", "rtc") and self.delay_source == "fixed":
-            if not 0 <= self.delay <= self.horizon:
-                raise ValueError(f"asynchronous execution needs d <= s (got d={self.delay}, s={self.horizon})")
-            if self.horizon + self.delay > chunk_size:
-                raise ValueError(f"asynchronous execution needs d <= H - s (got d={self.delay}, H-s={chunk_size - self.horizon})")
+        if self.mode in ("naive_async", "rtc") and self.delay_source == "fixed" and not 0 <= self.delay < chunk_size:
+            raise ValueError(f"asynchronous execution needs 0 <= d < H: a chunk starts at its index d (got d={self.delay}, H={chunk_size})")
 
 
 def expected_request_steps(cfg: ExecutionConfig, n_steps: int) -> list[int] | None:
@@ -103,6 +114,8 @@ def expected_request_steps(cfg: ExecutionConfig, n_steps: int) -> list[int] | No
             steps.append(t)
             t += cfg.horizon + cfg.delay
         return steps
+    if cfg.mode in ("naive_async", "rtc") and cfg.delay > cfg.horizon:  # late chunks: the next request is made at release
+        return [0, *range(first + cfg.horizon, n_steps, cfg.delay)]
     return [0, *range(first + cfg.horizon, n_steps, cfg.horizon)] if first else list(range(0, n_steps, cfg.horizon))
 
 
@@ -141,7 +154,9 @@ class ChunkScheduler:
                         "proc0": (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0),
                         "nonfinite0": self.guidance.nonfinite_grads if self.guidance is not None else 0}  # fmt: skip
 
-    def _generate(self, policy, batch, prefix: np.ndarray | None, d_est: int) -> tuple[np.ndarray, float]:
+    def _generate(self, policy, batch, prefix: np.ndarray | None, d_est: int) -> tuple[np.ndarray, float, dict]:
+        """(chunk, latency in ms, extras). extras: `corr` = the processor's correction statistics of this chunk, `qgf` =
+        the guidance log, `shadow` = the chunk sampled again from the same noise at guidance weight 0 (probe only)."""
         device = next(policy.parameters()).device
         if torch.cuda.is_available():
             torch.cuda.synchronize()
@@ -161,6 +176,10 @@ class ChunkScheduler:
         if self.cfg.first_chunk_noise_seed is not None and self.episode["current"] is None:
             g = torch.Generator().manual_seed(int(self.cfg.first_chunk_noise_seed))
             kwargs["noise"] = torch.randn(1, self.H, policy.config.max_action_dim, generator=g)  # global RNG untouched
+        shadow = self.cfg.shadow_unguided and self.guidance is not None
+        rng_before = _rng_state() if shadow else None
+        if self.rtc_processor is not None:
+            self.rtc_processor.begin_chunk()
         start = time.perf_counter()
         if self.cfg.mode == "rtc" or self.guidance is not None:
             # Guided sampling needs autograd: leave the rollout's inference_mode (LeRobot's own RTC path does the same,
@@ -179,7 +198,27 @@ class ChunkScheduler:
         latency_ms = (time.perf_counter() - start) * 1e3
         if actions.shape[0] != 1:
             raise ValueError("ChunkScheduler supports batch_size=1 only")
-        return actions[0].detach().float().cpu().numpy(), latency_ms
+        extras: dict[str, Any] = {}
+        if self.rtc_processor is not None and (corr := self.rtc_processor.end_chunk()) is not None:
+            extras["corr"] = corr
+        if self.guidance is not None:
+            extras["qgf"] = self.guidance.end_chunk()
+        if shadow:  # same observation, noise and RTC prefix, value guidance at weight 0; counters and RNG are restored
+            rng_after, weight, calls = _rng_state(), self.guidance.weight, self.guidance.critic_calls
+            proc = self.rtc_processor
+            proc_calls = (proc.denoiser_calls, proc.vjp_calls) if proc is not None else None
+            _set_rng_state(rng_before)
+            self.guidance.weight = 0.0
+            with torch.inference_mode(False), torch.no_grad():
+                self.guidance.begin_chunk(batch)
+                plain = policy.predict_action_chunk(batch, **kwargs)
+            self.guidance.end_chunk()
+            self.guidance.weight, self.guidance.critic_calls = weight, calls
+            if proc is not None:
+                proc.denoiser_calls, proc.vjp_calls = proc_calls
+            _set_rng_state(rng_after)
+            extras["shadow"] = plain[0].detach().float().cpu().numpy()
+        return actions[0].detach().float().cpu().numpy(), latency_ms, extras
 
     def _request(self, policy, batch) -> None:
         ep, cfg = self.episode, self.cfg
@@ -192,7 +231,7 @@ class ChunkScheduler:
             d_est = max(ep["delays"][-cfg.delay_buffer:] or [init])
         if prefix is not None:
             d_est = min(d_est, len(prefix))
-        actions, latency_ms = self._generate(policy, batch, prefix, d_est)
+        actions, latency_ms, extras = self._generate(policy, batch, prefix, d_est)
         first = cur is None
         if cfg.mode == "sync" or (first and not cfg.first_chunk_delay):
             d_actual = 0
@@ -206,9 +245,7 @@ class ChunkScheduler:
         chunk = {"id": len(ep["chunks"]), "actions": actions, "request_step": ep["t"], "release_step": ep["t"] + d_actual,
                  "request_index": None if first else ep["cur_index"], "start_index": start_index if not first else 0,
                  "d_est": None if first else d_est, "d_actual": d_actual, "latency_ms": latency_ms,
-                 "guided": prefix is not None}  # fmt: skip
-        if self.guidance is not None:
-            chunk["qgf"] = self.guidance.end_chunk()
+                 "guided": prefix is not None, "prefix_len": None if prefix is None else len(prefix), **extras}  # fmt: skip
         if self.scorer is not None:  # after timing: scoring is logging, not part of the policy's latency
             h = self.scorer.h
             starts = (0,) if (chunk["start_index"] == 0 or chunk["start_index"] + h > self.H) else (0, chunk["start_index"])
@@ -319,7 +356,7 @@ class ChunkScheduler:
             "late_chunks": int(sum(c["d_actual"] > cfg.horizon for c in later)),  # d > s (async: re-plan every d steps)
             "replan_interval_mean": float(np.mean(np.diff(requested))) if len(requested) > 1 else np.nan,
             "action_age_mean": float(np.mean(act - req_of[source[act]])) if act.size else np.nan,  # steps since the chunk's obs
-            **self._critic_summary(chunks),
+            **self._critic_summary(chunks), **self._correction_summary(chunks, source, index),
         }  # fmt: skip
         if save_path is not None:
             save_path.parent.mkdir(parents=True, exist_ok=True)
@@ -331,15 +368,61 @@ class ChunkScheduler:
                 chunk_request_step=pad("request_step"), chunk_release_step=pad("release_step"),
                 chunk_request_index=pad("request_index"), chunk_start_index=pad("start_index"),
                 chunk_d_est=pad("d_est"), chunk_d_actual=pad("d_actual"), chunk_latency_ms=pad("latency_ms"),
-                chunk_guided=np.array([c["guided"] for c in chunks]),
+                chunk_guided=np.array([c["guided"] for c in chunks]), chunk_prefix_len=pad("prefix_len"),
                 action_mean=self.action_mean.numpy(), action_std=self.action_std.numpy(),
                 config=np.array([cfg.mode, cfg.horizon, cfg.delay, cfg.delay_source, cfg.control_hz], dtype=object),
                 timeout_protocol=np.array(cfg.timeout_protocol),
                 action_budget=np.array(-1 if ep["action_budget"] is None else ep["action_budget"]),
                 env_step_cap=np.array(-1 if ep["env_step_cap"] is None else ep["env_step_cap"]),
-                **self._critic_arrays(chunks),
+                **self._critic_arrays(chunks), **self._correction_arrays(chunks),
             )  # fmt: skip
         return summary
+
+    def _correction_summary(self, chunks: list[dict], source: np.ndarray, index: np.ndarray) -> dict[str, Any]:
+        """RTC / value correction norms, and how much of the value-guided region (chunk indices < h) was executed.
+
+        `value_disp_executed_fraction`: share of the direct value-guidance displacement (norm per chunk index, summed
+        over the chunks) that lies on actions the robot executed; `_later` excludes the episode's first chunk.
+        """
+        corr = [(c, c["corr"]) for c in chunks if "corr" in c]
+        if not corr:
+            return {}
+        mean = lambda key, rows: float(np.nanmean([x[key] for _, x in rows])) if rows else np.nan  # noqa: E731
+        with_rtc = [(c, x) for c, x in corr if x["rtc_steps"]]
+        valued = [(c, x) for c, x in corr if x["value_disp_by_index"].sum() > 0]
+        both = [(c, x) for c, x in valued if x["rtc_steps"] and np.isfinite(x["rtc_value_cosine"])]
+        out = {"rtc_corr_norm_mean": mean("rtc_corr_norm", with_rtc), "rtc_corr_norm_region_mean": mean("rtc_corr_norm_region", with_rtc),
+               "rtc_velocity_ratio_mean": mean("rtc_velocity_ratio", with_rtc), "value_corr_norm_mean": mean("value_corr_norm", valued),
+               "rtc_value_cosine_mean": mean("rtc_value_cosine", both), "rtc_value_disp_cosine_mean": mean("disp_cosine", both),
+               "value_corr_outside_max": float(max(x["value_corr_outside_max"] for _, x in corr))}  # fmt: skip
+        for suffix, rows in (("", valued), ("_later", [(c, x) for c, x in valued if c["id"] > 0])):
+            generated = executed = 0
+            disp_all = disp_exec = 0.0
+            for c, x in rows:
+                disp = x["value_disp_by_index"]
+                done = np.zeros(len(disp), bool)
+                idx = index[source == c["id"]]
+                done[idx[idx < len(disp)]] = True
+                generated, executed = generated + len(disp), executed + int(done.sum())
+                disp_all, disp_exec = disp_all + float(disp.sum()), disp_exec + float(disp[done].sum())
+            out.update({f"guided_region_generated{suffix}": generated, f"guided_region_executed{suffix}": executed,
+                        f"value_disp_executed_fraction{suffix}": disp_exec / disp_all if disp_all > 0 else np.nan})  # fmt: skip
+        return out
+
+    def _correction_arrays(self, chunks: list[dict]) -> dict[str, np.ndarray]:
+        out: dict[str, np.ndarray] = {}
+        if any("corr" in c for c in chunks):
+            h = next(len(c["corr"]["value_disp_by_index"]) for c in chunks if "corr" in c)
+            for key in ("rtc_steps", "rtc_corr_norm", "rtc_corr_norm_region", "value_corr_norm", "value_corr_outside_max",
+                        "rtc_velocity_ratio", "rtc_velocity_ratio_region", "value_velocity_ratio_region", "rtc_value_cosine",
+                        "rtc_value_cosine_min", "disp_cosine"):  # fmt: skip
+                out[f"chunk_{key}"] = np.array([c.get("corr", {}).get(key, np.nan) for c in chunks], dtype=float)
+            for key, width in (("rtc_disp_by_index", self.H), ("value_disp_by_index", h), ("net_disp_by_index", h)):
+                out[f"chunk_{key}"] = np.stack([c["corr"][key] if "corr" in c else np.full(width, np.nan) for c in chunks])
+        if any("shadow" in c for c in chunks):  # probe: |guided chunk - chunk at guidance weight 0| per chunk index
+            out["chunk_shadow_delta_by_index"] = np.stack([
+                np.linalg.norm(c["actions"] - c["shadow"], axis=1) if "shadow" in c else np.full(self.H, np.nan) for c in chunks])  # fmt: skip
+        return out
 
     def _critic_summary(self, chunks: list[dict]) -> dict[str, Any]:
         out: dict[str, Any] = {}

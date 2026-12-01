@@ -11,8 +11,14 @@ padding of the previous chunk, debug tracking) and only selects how the correcti
   jacobian="full"      paper / official: correction = (∂x̂₁/∂x_t)ᵀ err  (one backward pass through the expert per step)
   jacobian="identity"  LeRobot as shipped: correction = err
 Flow-time convention: LeRobot uses NOISE_AT_ONE (time 1 → 0); the paper's τ = 1 − time (handled by the parent formula).
-Critic guidance (QGF, `guidance/qgf.py`; later AGF) is added through `extra_guidance` at this same point of the
-Euler loop, also when no RTC prefix is given.
+Critic guidance (QGF, `guidance/qgf.py`; official QGF / AGF, `guidance/agf_official.py`) is added through
+`extra_guidance` at this same point of the Euler loop, also when no RTC prefix is given.
+
+RTC + value guidance (EXP010): both corrections are computed from the same noisy action x_t and the same base velocity
+v_base, and added:  v = v_base + c_rtc + c_value.  `extra_guidance` always receives v_base (the velocity before the RTC
+correction), so QGF's Tweedie estimate and AGF's velocity-norm clamp do not see the RTC term. With `collect` set the
+processor also accumulates, per chunk, the norms of the two corrections, their cosine on the value-guided region and
+the direct displacement each puts on every chunk index (`end_chunk`); nothing of this changes the sampled chunk.
 """
 
 from collections.abc import Callable
@@ -34,21 +40,90 @@ class GuidedRTCProcessor(RTCProcessor):
         # Additive velocity term (QGF / AGF): extra_guidance(x_t=, v_t=, time=) with v_t the *base* velocity; it is
         # applied with and without an RTC prefix (first chunk, or RTC not used: sync / naive async + guidance).
         self.extra_guidance: Callable[..., Tensor] | None = None
+        self.collect = False  # accumulate correction statistics per chunk (begin_chunk / end_chunk)
+        self.region = (10, 7)  # value-guided region: chunk indices < h, action dims < a (official critic horizon / action dim)
+        self._acc: dict | None = None
+
+    # ------------------------------------------------------------------ per-chunk correction statistics
+    def begin_chunk(self) -> None:
+        self._acc = {"rtc_steps": 0, "scalars": [], "sum_rtc": None, "sum_val": None} if self.collect else None
+
+    def _log(self, v_base: Tensor, c_rtc: Tensor | None, c_val: Tensor | None) -> None:
+        """One flow step: base velocity and the two additive corrections (None: not applied). Tensors stay on device."""
+        acc = self._acc
+        if acc is None:
+            return
+        h, a = self.region
+        v = v_base.detach().float().reshape(-1, *v_base.shape[-2:])[0]
+        zero = torch.zeros_like(v)
+        r = zero if c_rtc is None else c_rtc.detach().float().reshape(-1, *v.shape)[0]
+        g = zero if c_val is None else c_val.detach().float().reshape(-1, *v.shape)[0]
+        rr, gr, vr = r[:h, :a], g[:h, :a], v[:h, :a]
+        acc["scalars"].append(torch.stack([
+            r[:, :a].norm(), rr.norm(), gr.norm(), (g[h:].square().sum() + g[:h, a:].square().sum()).sqrt(),  # value term outside its region
+            (rr * gr).sum(), v[:, :a].norm(), vr.norm()]))  # fmt: skip
+        acc["sum_rtc"] = r[:, :a].clone() if acc["sum_rtc"] is None else acc["sum_rtc"] + r[:, :a]
+        acc["sum_val"] = gr.clone() if acc["sum_val"] is None else acc["sum_val"] + gr
+        acc["rtc_steps"] += c_rtc is not None
+
+    def end_chunk(self) -> dict | None:
+        """Statistics of the chunk sampled since `begin_chunk` (None if nothing was collected).
+
+        Norms are means over the chunk's flow steps. `*_disp_by_index`: norm, per chunk index, of the mean correction
+        over the flow steps = the direct displacement the correction puts on that action (the flow covers unit time).
+        `rtc_value_cosine`: cosine of the two corrections on the value-guided region, averaged over the flow steps in
+        which both are non-zero; `disp_cosine`: the same for the two accumulated displacements.
+        """
+        acc, self._acc = self._acc, None
+        if not acc or not acc["scalars"]:
+            return None
+        s = torch.stack(acc["scalars"]).double().cpu()
+        n = s.shape[0]
+        rtc_all, rtc_reg, val_reg, val_out, dot, v_all, v_reg = s.unbind(1)
+        both = (rtc_reg > 0) & (val_reg > 0)
+        cos = dot[both] / (rtc_reg[both] * val_reg[both])
+        mean_rtc, mean_val = (acc["sum_rtc"] / n).double().cpu(), (acc["sum_val"] / n).double().cpu()
+        h = mean_val.shape[0]
+        dr, dv = mean_rtc[:h].flatten(), mean_val.flatten()
+        nan = float("nan")
+        return {
+            "steps": n, "rtc_steps": int(acc["rtc_steps"]),
+            "rtc_corr_norm": float(rtc_all.mean()), "rtc_corr_norm_region": float(rtc_reg.mean()),
+            "value_corr_norm": float(val_reg.mean()), "value_corr_outside_max": float(val_out.max()),
+            "rtc_velocity_ratio": float((rtc_all / v_all).mean()), "rtc_velocity_ratio_region": float((rtc_reg / v_reg).mean()),
+            "value_velocity_ratio_region": float((val_reg / v_reg).mean()),
+            "rtc_value_cosine": float(cos.mean()) if len(cos) else nan, "rtc_value_cosine_min": float(cos.min()) if len(cos) else nan,
+            "disp_cosine": float(dr @ dv / (dr.norm() * dv.norm())) if (dr.norm() > 0 and dv.norm() > 0) else nan,
+            "rtc_disp_by_index": mean_rtc.norm(dim=1).numpy(), "value_disp_by_index": mean_val.norm(dim=1).numpy(),
+            "net_disp_by_index": (mean_rtc[:h] + mean_val).norm(dim=1).numpy(),
+        }  # fmt: skip
 
     def denoise_step(self, x_t, prev_chunk_left_over, inference_delay, time, original_denoise_step_partial,
                      execution_horizon=None) -> Tensor:  # fmt: skip
         if prev_chunk_left_over is None:
             self.denoiser_calls += 1
             v_t = original_denoise_step_partial(x_t)  # what RTCProcessor returns without a prefix
-            if self.extra_guidance is not None:
-                v_t = v_t + self.extra_guidance(x_t=x_t, v_t=v_t, time=time)
-            return v_t
+            extra = self.extra_guidance(x_t=x_t, v_t=v_t, time=time) if self.extra_guidance is not None else None
+            self._log(v_t, None, extra)
+            return v_t if extra is None else v_t + extra
         if self.jacobian == "identity":
-            if self.extra_guidance is not None:  # LeRobot's processor does not expose the base velocity
-                raise NotImplementedError("extra guidance with the identity RTC variant and a prefix (RTC+QGF: next phase)")
             self.denoiser_calls += 1
-            return super().denoise_step(x_t, prev_chunk_left_over, inference_delay, time,
-                                        original_denoise_step_partial, execution_horizon)  # fmt: skip
+            if self.extra_guidance is None and self._acc is None:  # LeRobot's processor as shipped (EXP003 / EXP007)
+                return super().denoise_step(x_t, prev_chunk_left_over, inference_delay, time,
+                                            original_denoise_step_partial, execution_horizon)  # fmt: skip
+            # The same call, with the base velocity kept: LeRobot's processor does not return it. The wrapper only
+            # stores what the denoiser returned, so the RTC result is the shipped one bit for bit.
+            base: dict[str, Tensor] = {}
+
+            def keep_base(x: Tensor) -> Tensor:
+                base["v"] = original_denoise_step_partial(x)
+                return base["v"]
+
+            result = super().denoise_step(x_t, prev_chunk_left_over, inference_delay, time, keep_base, execution_horizon)
+            v_base = base["v"].detach().reshape(result.shape)
+            extra = self.extra_guidance(x_t=x_t.detach(), v_t=v_base, time=time) if self.extra_guidance is not None else None
+            self._log(v_base, result.detach() - v_base, extra)
+            return result if extra is None else result + extra  # v_base + c_rtc + c_value
         # --- identical to RTCProcessor.denoise_step except that v_t is computed with x_t requiring grad ---
         tau = 1 - time
         x_t = x_t.clone().detach()
@@ -81,8 +156,10 @@ class GuidedRTCProcessor(RTCProcessor):
         c = torch.nan_to_num((1 - tau_t) / tau_t, posinf=max_w)
         guidance_weight = torch.minimum(torch.nan_to_num(c * inv_r2, posinf=max_w), max_w)
         result = v_t - guidance_weight * correction
-        if self.extra_guidance is not None:
-            result = result + self.extra_guidance(x_t=x_t.detach(), v_t=v_t, time=time)
+        extra = self.extra_guidance(x_t=x_t.detach(), v_t=v_t, time=time) if self.extra_guidance is not None else None
+        self._log(v_t, result - v_t, extra)
+        if extra is not None:
+            result = result + extra
         if squeezed:
             result, correction, x1_t, err = (t.squeeze(0) for t in (result, correction, x1_t, err))
         self.track(time=time, x1_t=x1_t, correction=correction, err=err, weights=weights,

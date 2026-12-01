@@ -93,3 +93,91 @@ def test_no_prefix_means_no_guidance():
     out = proc.denoise_step(x, None, 0, 0.5, lambda z: z @ mat.T)
     torch.testing.assert_close(out, x @ mat.T)
     assert proc.vjp_calls == 0
+
+
+def _value_term(scale=0.25):
+    seen = {}
+
+    def value(x_t, v_t, time):
+        seen["x"], seen["v"] = x_t.clone(), v_t.clone()
+        out = torch.zeros_like(v_t)
+        out[:, :10, :7] = scale  # the official guidance acts on chunk indices 0-9, action dims 0-6
+        return out
+
+    return value, seen
+
+
+def test_identity_rtc_plus_value_guidance_adds_both_corrections_to_the_base_velocity():
+    mat, x, prev = _toy(3)
+    cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=5.0, execution_horizon=25)
+    denoise = lambda z: z @ mat.T  # noqa: E731
+    v = denoise(x)
+    rtc_only = RTCProcessor(cfg).denoise_step(x, prev, 10, 0.5, denoise, 25)
+    proc = GuidedRTCProcessor(cfg, jacobian="identity")
+    proc.extra_guidance, seen = _value_term()
+    proc.collect = True
+    proc.begin_chunk()
+    out = proc.denoise_step(x, prev, 10, 0.5, denoise, 25)
+    assert torch.equal(seen["v"], v) and torch.equal(seen["x"], x)  # value guidance sees the base velocity, not the RTC result
+    c_rtc, c_val = rtc_only - v, proc.extra_guidance(x_t=x, v_t=v, time=0.5)
+    assert torch.equal(out, rtc_only + c_val)  # v_base + c_rtc + c_value
+    stats = proc.end_chunk()
+    assert stats["steps"] == 1 and stats["rtc_steps"] == 1 and stats["value_corr_outside_max"] == 0.0
+    assert stats["rtc_corr_norm"] == pytest.approx(float(c_rtc[0, :, :7].norm()), rel=1e-5)
+    assert stats["value_corr_norm"] == pytest.approx(0.25 * math.sqrt(70), rel=1e-6)
+    cos = float((c_rtc[0, :10, :7] * c_val[0, :10, :7]).sum() / (c_rtc[0, :10, :7].norm() * c_val[0, :10, :7].norm()))
+    assert stats["rtc_value_cosine"] == pytest.approx(cos, abs=1e-5) == pytest.approx(stats["disp_cosine"], abs=1e-5)
+    np.testing.assert_allclose(stats["value_disp_by_index"], np.full(10, 0.25 * math.sqrt(7)), rtol=1e-6)
+    np.testing.assert_allclose(stats["rtc_disp_by_index"], c_rtc[0, :, :7].norm(dim=1).numpy(), rtol=1e-5, atol=1e-7)
+    np.testing.assert_allclose(stats["net_disp_by_index"], (c_rtc + c_val)[0, :10, :7].norm(dim=1).numpy(), rtol=1e-5)
+
+
+def test_collecting_statistics_or_zero_value_guidance_leaves_identity_rtc_bit_identical():
+    mat, x, prev = _toy(4)
+    cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=5.0, execution_horizon=25)
+    denoise = lambda z: z @ mat.T  # noqa: E731
+    shipped = RTCProcessor(cfg).denoise_step(x, prev, 10, 0.5, denoise, 25)
+    proc = GuidedRTCProcessor(cfg, jacobian="identity")
+    proc.collect = True
+    proc.begin_chunk()
+    assert torch.equal(proc.denoise_step(x, prev, 10, 0.5, denoise, 25), shipped)
+    stats = proc.end_chunk()
+    assert stats["rtc_steps"] == 1 and stats["value_corr_norm"] == 0.0 and math.isnan(stats["rtc_value_cosine"])
+    proc.extra_guidance = lambda x_t, v_t, time: torch.zeros_like(v_t)  # value guidance at weight 0
+    assert torch.equal(proc.denoise_step(x, prev, 10, 0.5, denoise, 25), shipped)
+    assert proc.end_chunk() is None  # nothing collected without begin_chunk
+
+
+def test_full_jacobian_value_guidance_also_receives_the_base_velocity():
+    mat, x, prev = _toy(5)
+    cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=5.0, execution_horizon=25)
+    denoise = lambda z: z @ mat.T  # noqa: E731
+    rtc_only = GuidedRTCProcessor(cfg, jacobian="full").denoise_step(x, prev, 10, 0.5, denoise, 25)
+    proc = GuidedRTCProcessor(cfg, jacobian="full")
+    proc.extra_guidance, seen = _value_term()
+    out = proc.denoise_step(x, prev, 10, 0.5, denoise, 25)
+    torch.testing.assert_close(seen["v"], denoise(x))
+    torch.testing.assert_close(out - rtc_only, proc.extra_guidance(x_t=x, v_t=seen["v"], time=0.5))
+
+
+def test_value_statistics_without_a_prefix_and_displacement_is_the_mean_over_flow_steps():
+    mat, x, _ = _toy(6)
+    proc = GuidedRTCProcessor(RTCConfig(), jacobian="identity")
+    proc.collect = True
+    signs = iter([1.0, -1.0, 1.0, 1.0])
+
+    def value(x_t, v_t, time):
+        out = torch.zeros_like(v_t)
+        out[:, :10, :7] = 0.5 * next(signs)
+        return out
+
+    proc.extra_guidance = value
+    proc.begin_chunk()
+    for _ in range(4):  # first chunk of an episode / naive async: no prefix, the value term still acts
+        out = proc.denoise_step(x, None, 0, 0.5, lambda z: z @ mat.T)
+        assert not torch.equal(out, x @ mat.T)
+    stats = proc.end_chunk()
+    assert stats["steps"] == 4 and stats["rtc_steps"] == 0 and stats["rtc_corr_norm"] == 0.0
+    assert stats["value_corr_norm"] == pytest.approx(0.5 * math.sqrt(70), rel=1e-6)  # mean norm over the steps
+    np.testing.assert_allclose(stats["value_disp_by_index"], np.full(10, 0.25 * math.sqrt(7)), rtol=1e-6)  # mean of +,-,+,+
+    assert math.isnan(stats["rtc_value_cosine"])
