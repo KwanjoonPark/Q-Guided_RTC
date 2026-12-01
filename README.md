@@ -10,7 +10,7 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 | E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003); measured-latency horizon sweep vs naive async (EXP007) |
 | E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004) |
 | E3 | SmolVLA + RTC + QGF | planned |
-| E4 | SmolVLA + AGF | planned |
+| E4 | SmolVLA + AGF | official code and checkpoints audited and reproduced on 4 tasks with their own base policy (EXP008); not yet on our checkpoint |
 | E5 | SmolVLA + RTC + AGF | planned |
 
 References and BibTeX: `references/README.md`.
@@ -144,6 +144,13 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   Async removes the waiting (completion 7.3–7.6 s, like ideal sync) but loses 12–21 pts, mostly in LIBERO-Long. RTC
   makes chunk switches as smooth as within-chunk steps without raising success. Naive S50 collapses because time
   alignment skips the first d actions after every underflow.
+- **EXP008 (Phase 2 supplement): official AGF code and checkpoints — 4-task reproduction, audit, latency**, 800
+  episodes — `experiments/EXP008_agf_official/README.md`. Task 0 of each suite × 50 episodes under the official
+  evaluation (300 steps, s = 10, ideal sync) on the official base policy `HuggingFaceVLA/smolvla_libero`: Vanilla
+  63.0 %, QGF 65.5 %, AGF M=1 62.5 %, AGF M=4 63.5 %; no paired difference is significant (about ±5.5 pts).
+  That base policy is a different model from ours, so the released critics and guidance networks cannot be reused as
+  they are. One AGF guidance step is 8.4× faster than the released QGF (2.6× against a vectorised critic), a whole
+  chunk only 1.20× (1.03 s vs 1.24 s on a V100). Not comparable with EXP002–EXP007 (checkpoint, 300-step limit).
 
 ### Multi-arm evaluation (EXP002)
 
@@ -210,9 +217,21 @@ python -m qguided_rtc.analysis.async_horizon_evaluation                         
 Tables: `reports/tables/EXP007_*`; figures: `reports/figures/EXP007_fig1–8`; demo videos:
 `outputs/EXP007/demo_videos/main/<arm>/<suite>/`; comparison videos: `outputs/EXP007/comparison_videos/<name>/`.
 
+### Official AGF reproduction (EXP008)
+
+```bash
+python scripts/evaluation/run_exp008_official.py --config configs/external/exp008_agf_official.yaml   # official code, AGF environment, 1 method / GPU
+python -m qguided_rtc.analysis.agf_official_evaluation                                               # tables + figures
+```
+
+Verification, latency and video commands: `experiments/EXP008_agf_official/README.md` ("Reproduction").
+Tables: `reports/tables/EXP008_*`; figures: `reports/figures/EXP008_fig1–6`; demo videos:
+`outputs/EXP008/demo_videos/official/<method>/<suite>/`; comparison videos: `outputs/EXP008/comparison_videos/official/`.
+
 ## Next phases
 
-1. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; paper code not yet released); report gains
+1. Chunk-level critic and QGF guidance (E2/E3), then AGF (E4/E5; official code audited in EXP008, its checkpoints
+   belong to a different base policy); report gains
    against s = 25 / 10, not only the checkpoint default.
 2. Additional seeds for E0 if per-suite differences of a few points matter; LIBERO-Plus
    (`lerobot/smolvla_libero_plus`); then SO-101 real-robot validation.

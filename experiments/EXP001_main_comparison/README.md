@@ -12,7 +12,7 @@ Compare, on LIBERO and LIBERO-Plus (LIBERO+), with SmolVLA as the base policy:
 | E1 | SmolVLA + RTC | LeRobot `RTCProcessor` + a LIBERO execution loop with simulated inference delay |
 | E2 | SmolVLA + QGF | chunk-level critic Q(s, a_chunk) + gradient guidance in the Euler loop |
 | E3 | SmolVLA + RTC + QGF | E1 + E2 in one guidance hook |
-| E4 | SmolVLA + AGF | AGF guidance network (paper code not released yet) |
+| E4 | SmolVLA + AGF | AGF guidance network: official code and checkpoints are released and were audited in EXP008, but for a different base policy (`HuggingFaceVLA/smolvla_libero`); for ours, a critic and a guidance network must be trained |
 | E5 | SmolVLA + RTC + AGF | E1 + E4 |
 
 ## Input from EXP002 (Phase 0.5)

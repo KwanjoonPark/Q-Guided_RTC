@@ -59,7 +59,9 @@ experiments:
     readme: experiments/EXP007_async_horizon_sweep/README.md
   EXP008:
     name: agf_official
-    description: "Phase 2 supplement: official AGF code + checkpoints (SmolVLA LIBERO): asset integrity, compatibility audit, official reproduction (vanilla / QGF / AGF M=1 / AGF M=4, 4 tasks x 50 episodes, s = 10 ideal sync), integration adapter"
-    status: running
+    description: "Phase 2 supplement: official AGF code + checkpoints on their own base policy (HuggingFaceVLA/smolvla_libero): asset and checkpoint-compatibility audit, official reproduction (vanilla / QGF / AGF M=1 / AGF M=4, task 0 of each suite x 50 episodes, 300 steps, s = 10 ideal sync), latency benchmark, integration adapter check"
+    status: completed   # 800 episodes in 16 official runs (4 of 40 tasks); integrity gate passed (reports/tables/EXP008_integrity.json)
+    runs: "outputs/EXP008/official/<method>/<suite>_0"   # official evaluate.py runs: no qguided_rtc run ids
+    official_code: "third_party/reference_impl/agf @ 09ed9a9"
     configs: [configs/external/exp008_agf_official.yaml]
     readme: experiments/EXP008_agf_official/README.md
