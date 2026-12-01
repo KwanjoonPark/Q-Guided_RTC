@@ -73,11 +73,14 @@ def load_all() -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------------------------- tables
-def master(ep: pd.DataFrame, tk: pd.DataFrame, chunks: pd.DataFrame) -> pd.DataFrame:
-    s = metrics._order(metrics.summarize(ep, tk[tk["method"].isin(NINE)], "overall", control_hz=CONTROL_HZ, num_steps=10), NINE)
+def master(ep: pd.DataFrame, tk: pd.DataFrame, chunks: pd.DataFrame, methods: list[str] = NINE, label: dict | None = None,
+           proto: dict | None = None) -> pd.DataFrame:  # fmt: skip
+    label, proto = label or LABEL, proto or PROTO_OF
+    e_all = ep[ep["method"].isin(methods)]
+    s = metrics._order(metrics.summarize(e_all, tk[tk["method"].isin(methods)], "overall", control_hz=CONTROL_HZ, num_steps=10), methods)
     s = s.set_index("method")
     rows = []
-    for m in NINE:
+    for m in methods:
         e, r = ep[ep["method"] == m], s.loc[m]
         ok = e[e["success"]]
         c = chunks[chunks["method"] == m] if len(chunks) else chunks
@@ -85,7 +88,7 @@ def master(ep: pd.DataFrame, tk: pd.DataFrame, chunks: pd.DataFrame) -> pd.DataF
         implied = np.ceil(lat * CONTROL_HZ / 1e3 - 1e-9)
         q = lambda v, p: float(np.percentile(v, p)) if len(v) else np.nan  # noqa: E731
         rows.append({
-            "method": m, "label": LABEL[m], "protocol": PROTO_OF[m], "horizon": int(m.split("_s")[1].split("_")[0]),
+            "method": m, "label": label[m], "protocol": proto[m], "horizon": int(m.split("_s")[1].split("_")[0]),
             "episodes": len(e), "successes": int(r["successes"]), "success_rate": r["success_rate"],
             "sr_ci_low": r["success_rate_ci95_low"], "sr_ci_high": r["success_rate_ci95_high"],
             "timeout_rate": float((e["termination_reason"] == "timeout").mean()),
@@ -103,7 +106,7 @@ def master(ep: pd.DataFrame, tk: pd.DataFrame, chunks: pd.DataFrame) -> pd.DataF
             "hold_steps_per_episode": float(e["holds"].mean()), "hold_time_ratio": float(e["holds"].sum() / e["n_steps"].sum()),
             "delay_steps_mean": float(c["delay_steps"].mean()) if len(c) else float(implied.mean()),
             "delay_steps_p95": float(np.percentile(c["delay_steps"], 95)) if len(c) else float(np.percentile(implied, 95)),
-            "delay": "implied (not simulated)" if PROTO_OF[m] == "sync" else "measured, held",
+            "delay": "implied (not simulated)" if proto[m] == "sync" else "measured, held" if proto[m] in ("tc", "ab") else "measured",
         })  # fmt: skip
     return pd.DataFrame(rows)
 
@@ -127,17 +130,18 @@ def master_md(df: pd.DataFrame) -> str:
     return _md_table(hdr, body, ["l"] + ["r"] * 16)
 
 
-def suite_table(ep: pd.DataFrame) -> tuple[pd.DataFrame, str]:
+def suite_table(ep: pd.DataFrame, methods: list[str] = NINE, label: dict | None = None) -> tuple[pd.DataFrame, str]:
+    label = label or LABEL
     rows, body = [], []
-    for m in NINE:
+    for m in methods:
         e = ep[ep["method"] == m]
         cells = []
         for s in SUITES:
             g = e[e["suite"] == s]
             k, n = int(g["success"].sum()), len(g)
-            rows.append({"method": m, "label": LABEL[m], "suite": s, "successes": k, "episodes": n, "success_rate": k / n if n else np.nan})
+            rows.append({"method": m, "label": label[m], "suite": s, "successes": k, "episodes": n, "success_rate": k / n if n else np.nan})
             cells.append(f"{k}/{n}")
-        body.append([LABEL[m], *cells, sr_cell(int(e["success"].sum()), len(e))])
+        body.append([label[m], *cells, sr_cell(int(e["success"].sum()), len(e))])
     return pd.DataFrame(rows), _md_table(["Condition", *[SL[s] for s in SUITES], "All (95% CI)"], body, ["l"] + ["r"] * 5)
 
 
@@ -187,16 +191,18 @@ def recovery_md(df: pd.DataFrame) -> str:
                        f"{r['within_limit_agrees_with_tc']} / {r['episodes']}"] for _, r in df.iterrows()], ["l", "l"] + ["r"] * 7)  # fmt: skip
 
 
-def time_budget_curve(ep: pd.DataFrame, t_max_s: float, dt: float = 0.05) -> pd.DataFrame:
+def time_budget_curve(ep: pd.DataFrame, t_max_s: float, dt: float = 0.05, methods: list[str] = NINE, label: dict | None = None,
+                      proto: dict | None = None) -> pd.DataFrame:  # fmt: skip
     """Share of each condition's 400 episodes successful with env steps <= 20 T, for T in [0, t_max_s]."""
+    label, proto = label or LABEL, proto or PROTO_OF
     ts = np.arange(0.0, t_max_s + 1e-9, dt)
     rows = []
-    for m in NINE:
+    for m in methods:
         e = ep[ep["method"] == m]
         done = np.sort((e.loc[e["success"], "n_steps"].to_numpy(float)) / CONTROL_HZ)
         n = len(e)
         for t in ts:
-            rows.append({"method": m, "label": LABEL[m], "protocol": PROTO_OF[m], "t_s": round(float(t), 3),
+            rows.append({"method": m, "label": label[m], "protocol": proto[m], "t_s": round(float(t), 3),
                          "success_rate": float(np.searchsorted(done, t, side="right") / n)})  # fmt: skip
     return pd.DataFrame(rows)
 
