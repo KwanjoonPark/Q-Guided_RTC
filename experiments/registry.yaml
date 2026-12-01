@@ -72,3 +72,9 @@ experiments:
     sweeps: {verify: sweep_20261201-182259, verify_reruns: sweep_20261201-184336, main: sweep_20261201-185212}
     configs: [configs/experiment/exp009_verify.yaml, configs/experiment/exp009_official_guidance.yaml, configs/policy/smolvla_hf_libero.yaml, configs/method/official_qgf.yaml, configs/method/official_agf.yaml]
     readme: experiments/EXP009_official_guidance_benchmark/README.md
+  EXP010:
+    name: guided_realtime_execution
+    description: "Real-time execution with value-guided flow policies on the official AGF base policy: Phase A baselines (ideal sync s = 25, action-budget delayed sync, naive async, RTC-Identity at s = 10 / 25; 2,800 episodes) and Phase B the same three real-time modes + official QGF / AGF M=4 (4,800 episodes); measured latency, action budget, 40 tasks x 10 episodes, paired with EXP009"
+    status: running
+    configs: [configs/experiment/exp010_verify_exp007.yaml, configs/experiment/exp010_verify_fixed.yaml, configs/experiment/exp010_verify_measured.yaml, configs/experiment/exp010_phase_a.yaml, configs/experiment/exp010_phase_b.yaml, configs/method/official_qgf.yaml, configs/method/official_agf.yaml]
+    readme: experiments/EXP010_guided_realtime_execution/README.md
