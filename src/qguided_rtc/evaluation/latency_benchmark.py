@@ -13,6 +13,8 @@ warm-up, and the variant order is rotated per observation. Variants:
   official_qgf         official QGF of the AGF repository (configs/method/official_qgf.yaml: the task's official critic,
                        the suite's weight; released loop over the 10 critic members)
   official_agf         official AGF (configs/method/official_agf.yaml: the task's official guidance network)
+  hook_no_guidance     the sampling path of the guided variants without any guidance (LeRobot's RTC-enabled Euler loop with
+                       our processor, no prefix, no_grad outside inference mode): the baseline that isolates guidance cost
 For the official variants the guidance objects are loaded only while their variant is timed (peak memory per variant is
 then its own), and every timed call also records the time spent inside the guidance (CUDA-synchronised around each
 guided flow step): one guidance step = that time / guided steps. Chunk latency, guidance-step latency and the overhead
@@ -52,6 +54,7 @@ from qguided_rtc.utils.config import load_experiment_config
 VARIANTS = ("base_inference_mode", "base_no_grad", "rtc_identity", "rtc_full")
 OFFICIAL = {"official_qgf": "qgf", "official_agf": "agf"}  # variant (= method config name) -> mode of guidance.agf_official
 GUIDED = ("qgf", *OFFICIAL)  # guidance through the Euler-loop hook, no RTC prefix
+HOOKED = (*GUIDED, "hook_no_guidance")  # sampled through the hook without an RTC prefix
 
 
 def official_guidance(config: str, overrides: list[str], variant: str, suite: str, task_id: int):
@@ -111,7 +114,7 @@ def set_variant(policy, variant: str, rtc: dict, guided_horizon: int, guidance=N
         policy.config.rtc_config = None
         policy.init_rtc_processor()
         return None
-    jacobian = "identity" if variant in GUIDED else variant.removeprefix("rtc_")
+    jacobian = "identity" if variant in HOOKED else variant.removeprefix("rtc_")
     proc = install_rtc(policy, max_guidance_weight=float(rtc.get("max_guidance_weight", 5.0)),
                        schedule=rtc.get("schedule", "exp"), execution_horizon=guided_horizon, jacobian=jacobian)  # fmt: skip
     proc.extra_guidance = guidance if variant in GUIDED else None
@@ -119,7 +122,7 @@ def set_variant(policy, variant: str, rtc: dict, guided_horizon: int, guidance=N
 
 
 def timed_chunk(policy, batch, noise, variant: str, prefix, d: int, guidance=None) -> tuple[torch.Tensor, float]:
-    kwargs = {} if variant.startswith("base") or variant in GUIDED else {"inference_delay": d, "prev_chunk_left_over": prefix,
+    kwargs = {} if variant.startswith("base") or variant in HOOKED else {"inference_delay": d, "prev_chunk_left_over": prefix,
                                                              "execution_horizon": prefix.shape[1]}  # fmt: skip
     with sampling_context(variant):
         torch.cuda.synchronize()
@@ -209,8 +212,9 @@ def main(argv: list[str] | None = None) -> None:
                     "allocated_before_gb": allocated_before / 1e9,
                 })  # fmt: skip
                 if variant in OFFICIAL:  # free this variant's networks before the next variant is measured
+                    proc.extra_guidance = None
                     set_variant(policy, "base_inference_mode", rtc, chunk_size - s)
-                    del guidance
+                    del guidance, proc
                     gc.collect()
                     torch.cuda.empty_cache()
             guidance = qgf_guidance

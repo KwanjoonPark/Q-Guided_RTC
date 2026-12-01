@@ -50,6 +50,7 @@ ZERO_ARMS = {"qgf_w0_s10": QGF, "agf_m4_w0_s10": AGF}  # verify run: guidance pa
 RERUN_OF = {"vanilla_rerun_s10": VANILLA, "qgf_w0_rerun_s10": "qgf_w0_s10", "agf_m4_w0_rerun_s10": "agf_m4_w0_s10"}  # verify run: same configuration again
 PAIRS = [(VANILLA, QGF), (VANILLA, AGF), (QGF, AGF)]
 LABEL = {VANILLA: "Vanilla", QGF: "QGF", AGF: "AGF M=4"}
+BENCH_LABEL = {**LABEL, VANILLA: "Vanilla (inference mode, as in the rollouts)", "no_grad_context": "Vanilla under no_grad", "hook_no_guidance": "Guided sampling path, no guidance"}
 COLOR = {VANILLA: METHOD_COLORS[0], QGF: METHOD_COLORS[1], AGF: "#f2a600"}  # the colours these methods have in EXP008
 MARKER = {VANILLA: "o", QGF: "s", AGF: "D"}
 HORIZON, CONTROL_HZ, FLOW_STEPS = 10, 20, 10
@@ -248,7 +249,7 @@ def _stat(x: np.ndarray) -> dict:
 
 
 def rollout_latency(chunks: pd.DataFrame, sources: dict) -> pd.DataFrame:
-    gpu = {r: (s.get("devices") or {}).get("cuda_physical", (s.get("devices") or {}).get("physical_gpu")) for r, s in sources["runs"].items()}
+    gpu = {r: (s.get("devices") or {}).get("compute_physical_gpu") for r, s in sources["runs"].items()}
     rows = []
     base = chunks[chunks["method"] == VANILLA]["latency_ms"].mean()
     for m in METHODS:
@@ -264,20 +265,27 @@ def rollout_latency(chunks: pd.DataFrame, sources: dict) -> pd.DataFrame:
 
 
 def benchmark_latency(cfg: dict) -> tuple[pd.DataFrame | None, dict | None]:
-    """Latest completed run of evaluation.latency_benchmark for this experiment (same GPU, inputs and noise for all variants)."""
+    """Latest completed run of evaluation.latency_benchmark for this experiment (same GPU, inputs and noise for all variants).
+
+    Rows: the three methods as the rollouts run them, plus the two baselines that separate our integration from the
+    guidance itself: plain sampling under no_grad, and the guided sampling path without guidance (hook_no_guidance).
+    """
     base = Path(cfg["output"]["root"]) / cfg["experiment_id"] / cfg["benchmark"]["name"] / "latency_benchmark" / f"seed_{cfg['seed']}"
     runs = sorted(p for p in base.glob("run_*") if (p / "summary.json").exists()) if base.exists() else []
     if not runs:
         return None, None
     summary = json.loads((runs[-1] / "summary.json").read_text())
+    hook = ((summary["variants"].get("hook_no_guidance") or {}).get("chunk_latency_ms") or {}).get("mean")
     rows = []
-    for m in METHODS:
-        v = summary["variants"].get(BENCH_VARIANT[m])
+    for name, variant in ((VANILLA, BENCH_VARIANT[VANILLA]), ("no_grad_context", "base_no_grad"), ("hook_no_guidance", "hook_no_guidance"),
+                          (QGF, BENCH_VARIANT[QGF]), (AGF, BENCH_VARIANT[AGF])):  # fmt: skip
+        v = summary["variants"].get(variant)
         if v is None:
             continue
         lat, step = v["chunk_latency_ms"], v.get("guidance_step_ms") or {}
-        rows.append({"method": m, "variant": BENCH_VARIANT[m], "n": lat["n"], "chunk_mean_ms": lat["mean"], "chunk_median_ms": lat["median"], "chunk_p95_ms": lat["p95"],
+        rows.append({"method": name, "variant": variant, "n": lat["n"], "chunk_mean_ms": lat["mean"], "chunk_median_ms": lat["median"], "chunk_p95_ms": lat["p95"],
                      "overhead_vs_vanilla_ms": v["overhead_vs_base_ms"], "overhead_vs_vanilla_pct": 100 * (v["overhead_vs_base_ratio"] - 1),
+                     "overhead_vs_same_path_ms": lat["mean"] - hook if (hook is not None and name in (QGF, AGF)) else np.nan,
                      "guidance_step_mean_ms": step.get("mean"), "guidance_step_median_ms": step.get("median"), "guidance_step_p95_ms": step.get("p95"),
                      "guidance_per_chunk_mean_ms": (v.get("guidance_ms_per_chunk") or {}).get("mean"), "peak_mem_allocated_gb": v["peak_mem_allocated_gb"],
                      "allocated_before_gb": v.get("allocated_before_gb"), "delay_steps_at_20hz": v["implied_delay_steps_mean"]})  # fmt: skip
@@ -420,7 +428,7 @@ def figures(prefix: Path, suite_m: pd.DataFrame, overall_m: pd.DataFrame, pr: pd
     plt.close(fig)
     out.append("fig3_success_vs_action_budget")
 
-    src = bench if bench is not None else roll  # fig 4: chunk and guidance-step latency (benchmark; rollout means as ticks)
+    src = bench[bench["method"].isin(METHODS)] if bench is not None else roll  # fig 4: chunk and guidance-step latency (benchmark; rollout means as ticks)
     lm, rm = src.set_index("method").reindex(METHODS), roll.set_index("method").reindex(METHODS)
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(8.6, 3.4))
     x = np.arange(len(METHODS))
@@ -587,16 +595,19 @@ def main(argv: list[str] | None = None) -> None:
                          *[str(int(r[m])) for m in METHODS]] for _, r in bw.sort_values(["order", "budget"]).iterrows()], ["l", "l"] + ["r"] * 3)  # fmt: skip
 
     def lat_md(df: pd.DataFrame, extra: bool) -> str:
-        head = ["Method", "Chunk mean / median / p95 ms", "d = ceil(mean x 20 Hz)", "Overhead vs Vanilla per chunk", "One guidance step: mean / median / p95 ms",
-                "Guidance per chunk ms"] + (["Peak GPU memory GB"] if extra else ["Chunks", "GPUs"])  # fmt: skip
+        head = ["Method", "Chunk mean / median / p95 ms", "d = ceil(mean x 20 Hz)", "Overhead vs Vanilla per chunk",
+                *(["Overhead vs the same path without guidance"] if extra else []), "One guidance step: mean / median / p95 ms",
+                "Guidance per chunk ms"] + (["Peak GPU memory GB (weights)"] if extra else ["Chunks", "GPUs"])  # fmt: skip
         rows = []
         for _, r in df.iterrows():
-            guided = r["method"] != VANILLA and pd.notna(r["guidance_step_mean_ms"])
-            rows.append([LABEL[r["method"]], f"{r['chunk_mean_ms']:.1f} / {r['chunk_median_ms']:.1f} / {r['chunk_p95_ms']:.1f}", str(int(r["delay_steps_at_20hz"])),
+            guided = r["method"] in (QGF, AGF) and pd.notna(r["guidance_step_mean_ms"])
+            rows.append([(BENCH_LABEL if extra else LABEL)[r["method"]], f"{r['chunk_mean_ms']:.1f} / {r['chunk_median_ms']:.1f} / {r['chunk_p95_ms']:.1f}",
+                         str(int(r["delay_steps_at_20hz"])),
                          "–" if r["method"] == VANILLA else f"{r['overhead_vs_vanilla_ms']:+.1f} ms ({r['overhead_vs_vanilla_pct']:+.1f} %)",
+                         *([F(None if pd.isna(r["overhead_vs_same_path_ms"]) else r["overhead_vs_same_path_ms"], "+.1f")] if extra else []),
                          f"{r['guidance_step_mean_ms']:.2f} / {r['guidance_step_median_ms']:.2f} / {r['guidance_step_p95_ms']:.2f}" if guided else "–",
                          f"{r['guidance_per_chunk_mean_ms']:.1f}" if guided else "–",
-                         *([f"{r['peak_mem_allocated_gb']:.3f}"] if extra else [str(int(r["chunks"])), ", ".join(r["gpus"])])])  # fmt: skip
+                         *([f"{r['peak_mem_allocated_gb']:.3f} ({F(r['allocated_before_gb'], '.3f')})"] if extra else [str(int(r["chunks"])), ", ".join(r["gpus"])])])  # fmt: skip
         return _md_table(head, rows, ["l"] + ["r"] * (len(head) - 1))
 
     cost_md = _md_table(["Method", "Policy calls / episode", "Inference / episode (s)", "Inference / success (s)", "GPU peak in rollouts (GB)", "Episode steps (mean)", "Timeouts"],
