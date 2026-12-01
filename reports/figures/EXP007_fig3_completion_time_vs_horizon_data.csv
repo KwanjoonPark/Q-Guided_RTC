@@ -1,0 +1,15 @@
+method,label,completion_time_s_mean,completion_time_s_median
+base_s50,Sync-S50,7.269183673469388,6.2
+base_s25,Sync-S25,7.478712871287129,6.35
+base_s10,Sync-S10,7.5395061728395065,6.4
+ds_s50_measured,TC-DS-S50,8.788796680497926,7.8
+ds_s25_measured,TC-DS-S25,10.352717391304349,8.85
+ds_s10_measured,TC-DS-S10,12.802678571428572,11.8
+ds_s50_action_budget,AB-DS-S50,8.79400826446281,7.8
+ds_s25_action_budget,AB-DS-S25,11.033391608391607,9.0
+ds_s10_action_budget,AB-DS-S10,15.454140127388536,13.175
+naive_s50_action_budget,Naive-S50,6.567307692307692,6.375
+naive_s25_action_budget,Naive-S25,7.339224137931035,6.55
+naive_s10_action_budget,Naive-S10,7.552173913043478,6.65
+rtcid_s25_action_budget,RTC-Id-S25,7.445974576271186,6.65
+rtcid_s10_action_budget,RTC-Id-S10,7.446982758620689,6.65
