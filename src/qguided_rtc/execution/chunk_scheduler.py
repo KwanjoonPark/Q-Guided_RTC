@@ -253,8 +253,10 @@ class ChunkScheduler:
         if self.record_observations:
             from qguided_rtc.guidance.qgf import IMAGE_KEYS, STATE_KEY
 
+            # lerobot/smolvla_libero: camera1 / camera2 (EXP004); other policies: their own camera keys, sorted
+            keys = IMAGE_KEYS if all(k in batch for k in IMAGE_KEYS) else tuple(sorted(k for k in batch if k.startswith("observation.images.")))
             chunk["obs_images"] = np.stack([(batch[k][0].permute(1, 2, 0).float().cpu().numpy() * 255.0).round().astype(np.uint8)
-                                            for k in IMAGE_KEYS])  # (V, H, W, 3), exactly the policy input x 255  # fmt: skip
+                                            for k in keys])  # (V, H, W, 3), exactly the policy input x 255  # fmt: skip
             chunk["obs_state"] = batch[STATE_KEY][0].float().cpu().numpy()
         ep["chunks"].append(chunk)
         if d_actual == 0:
