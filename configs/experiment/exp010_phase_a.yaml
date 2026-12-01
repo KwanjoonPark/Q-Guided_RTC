@@ -1,0 +1,42 @@
+# EXP010 Phase A: real-time baselines on the official AGF base policy (HuggingFaceVLA/smolvla_libero), no value guidance.
+# 7 conditions x 40 tasks x 10 episodes = 2,800 episodes: ideal sync at s = 25 (s = 10 is EXP009's vanilla_s10, reused),
+# action-budget delayed sync, naive async and RTC-Identity at s = 10 / 25 with the measured chunk latency.
+# Protocol (EXP006 / EXP007 scheduler, EXP009 model and episodes): d = ceil(measured chunk latency x 20 Hz), no added
+# delay; the first chunk is held and runs from index 0; later asynchronous chunks start at their index d (time-aligned),
+# late chunks (d > s) are re-requested at release, a buffer underflow holds; the suite limit (280 / 280 / 300 / 520)
+# counts non-hold actions (action_steps). RTC-Identity: LeRobot's processor, beta = 5, exponential mask, d_est = max of
+# the last 10 measured delays; initial_delay = the nominal delay of the arm's sampling variant from the microbenchmark
+# (EXP007 used 10 = the nominal delay of its policy). Episodes: fresh env per task, episode k = init state k, reset seed
+# 42 + k, one sampling seed per episode - the same for every arm and for EXP009.
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3   (one job per GPU; resumable)
+experiment_id: EXP010
+run_tag: phase_a
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: sync}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null             # all 40 tasks
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: sync_s25, method: sync, set: {method.execution.horizon: 25, method.execution.warmup_calls: 2}}
+    - {name: ds_s10, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: ds_s25, method: delayed_sync, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: naive_s10, method: naive_async, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 18, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: naive_s25, method: naive_async, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 18, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 19, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 19, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}

@@ -14,8 +14,15 @@ execution:                 # qguided_rtc.execution.chunk_scheduler (definitions 
   delay_buffer: 10
   initial_delay: null
   warmup_calls: 2          # untimed predictions before the process's first timed chunk (as EXP005-EXP007)
-rtc:
-  enabled: false
+  first_chunk_delay: false # EXP010: true with delayed_sync / naive_async / rtc (the robot holds while the first chunk is computed)
+  timeout_protocol: env_steps  # EXP010: action_steps (the suite limit counts non-hold actions, EXP006)
+  env_step_cap_factor: 4.0
+  shadow_unguided: false   # probe arms only: every chunk is sampled again from the same noise at guidance weight 0
+rtc:                       # EXP010: RTC-Identity + value guidance = execution.mode rtc with enabled true;
+  enabled: false           # v = v_base + c_rtc + c_value, both corrections from the same x_t and v_base (guidance/rtc.py)
+  jacobian: identity
+  max_guidance_weight: 5.0
+  schedule: exp
 critic:                    # not used: the official checkpoints are located by suite / task (guidance.agf_official)
   checkpoint_dir: null
   which: target

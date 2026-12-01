@@ -1,0 +1,48 @@
+# EXP010 verification 2 (task 0 of each suite x 2 episodes): equalities under an identical delay schedule. The delay is
+# fixed (d = 18 steps at s = 10: the late-chunk regime of this policy; d = 27 at s = 25: an underflow on every chunk), so
+# two arms that implement the same computation execute the same actions; differences in measured latency cannot enter.
+#   guidance weight 0 = the execution mode's Vanilla:   ds_* / naive_* / rtc_*  with  *_qgf_w0_* and *_agf_m4_w0_*
+#   RTC correction 0 + value guidance = naive async + value guidance:   rtc0_qgf / rtc0_agf_m4  with  naive_qgf / naive_agf_m4
+#     (beta = 1e-30: LeRobot's RTCConfig rejects 0, and at 1e-30 the RTC term is below float resolution)
+#   underflow regime: naive_s25_d27, rtc_s25_d27 and rtc_agf_m4_w0_s25_d27 (= rtc_s25_d27)
+# Checked by python -m qguided_rtc.analysis.guided_realtime_evaluation --config exp010_verify_fixed --gate-only
+experiment_id: EXP010
+run_tag: verify_fixed
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: naive_async}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 2
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: ds_s10_d18, method: delayed_sync, set: {method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: ds_qgf_w0_s10_d18, method: official_qgf, set: {method.execution.mode: delayed_sync, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: ds_agf_m4_w0_s10_d18, method: official_agf, set: {method.execution.mode: delayed_sync, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: naive_s10_d18, method: naive_async, set: {method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: naive_qgf_w0_s10_d18, method: official_qgf, set: {method.execution.mode: naive_async, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: naive_agf_m4_w0_s10_d18, method: official_agf, set: {method.execution.mode: naive_async, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: rtc_s10_d18, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_w0_s10_d18, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: rtc_agf_m4_w0_s10_d18, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: naive_qgf_s10_d18, method: official_qgf, set: {method.execution.mode: naive_async, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: naive_agf_m4_s10_d18, method: official_agf, set: {method.execution.mode: naive_async, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc0_qgf_s10_d18, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 1.0e-30}}
+    - {name: rtc0_agf_m4_s10_d18, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 1.0e-30}}
+    - {name: naive_s25_d27, method: naive_async, set: {method.execution.horizon: 25, method.execution.delay: 27, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_s25_d27, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 27, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_w0_s25_d27, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 25, method.execution.delay: 27, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
