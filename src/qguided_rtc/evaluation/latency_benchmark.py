@@ -15,6 +15,10 @@ warm-up, and the variant order is rotated per observation. Variants:
   official_agf         official AGF (configs/method/official_agf.yaml: the task's official guidance network)
   hook_no_guidance     the sampling path of the guided variants without any guidance (LeRobot's RTC-enabled Euler loop with
                        our processor, no prefix, no_grad outside inference mode): the baseline that isolates guidance cost
+  rtc_official_qgf     RTC-Identity + official QGF, both corrections added to the base velocity (EXP010)
+  rtc_official_agf     RTC-Identity + official AGF (EXP010)
+latency_benchmark.collect_corrections: true makes the processor accumulate the correction statistics the EXP010 rollouts
+record (inside the timed call, as in the rollouts); the default leaves the earlier experiments' benchmark unchanged.
 For the official variants the guidance objects are loaded only while their variant is timed (peak memory per variant is
 then its own), and every timed call also records the time spent inside the guidance (CUDA-synchronised around each
 guided flow step): one guidance step = that time / guided steps. Chunk latency, guidance-step latency and the overhead
@@ -53,16 +57,19 @@ from qguided_rtc.utils.config import load_experiment_config
 
 VARIANTS = ("base_inference_mode", "base_no_grad", "rtc_identity", "rtc_full")
 OFFICIAL = {"official_qgf": "qgf", "official_agf": "agf"}  # variant (= method config name) -> mode of guidance.agf_official
-GUIDED = ("qgf", *OFFICIAL)  # guidance through the Euler-loop hook, no RTC prefix
-HOOKED = (*GUIDED, "hook_no_guidance")  # sampled through the hook without an RTC prefix
+COMBINED = {"rtc_official_qgf": "official_qgf", "rtc_official_agf": "official_agf"}  # RTC-Identity + official guidance
+GUIDED = ("qgf", *OFFICIAL, *COMBINED)  # value guidance through the Euler-loop hook
+HOOKED = ("qgf", *OFFICIAL, "hook_no_guidance")  # sampled through the hook without an RTC prefix
+LOGGED = (*OFFICIAL, *COMBINED)  # the official adapter times its own guidance calls
 
 
 def official_guidance(config: str, overrides: list[str], variant: str, suite: str, task_id: int):
     """The guidance object the rollouts use for this task: official checkpoints, the method config's suite weight."""
     from qguided_rtc.guidance import agf_official as official
 
-    g = load_experiment_config(config, overrides, groups={"method": variant})["method"]["guidance"]
-    mode = OFFICIAL[variant]
+    method = COMBINED.get(variant, variant)
+    g = load_experiment_config(config, overrides, groups={"method": method})["method"]["guidance"]
+    mode = OFFICIAL[method]
     critic, net = official.load_official(suite, task_id, m=g.get("m") if mode == "agf" else None, device="cuda")
     return official.OfficialAGFGuidance(mode, float(g["weights"][suite]), critic, net, horizon=int(g["horizon"]), qgf_max_norm=g["qgf_max_norm"])
 
@@ -108,24 +115,28 @@ def sampling_context(variant: str):
             yield
 
 
-def set_variant(policy, variant: str, rtc: dict, guided_horizon: int, guidance=None):
-    """base_*: plain sampling; rtc_<jacobian>: RTC; qgf: QGF without RTC (hook carrier + `guidance`)."""
+def set_variant(policy, variant: str, rtc: dict, guided_horizon: int, guidance=None, collect: bool = False):
+    """base_*: plain sampling; rtc_<jacobian>: RTC; qgf / official_*: guidance without RTC (hook carrier + `guidance`);
+    rtc_official_*: RTC-Identity with the guidance added."""
     if variant.startswith("base"):
         policy.config.rtc_config = None
         policy.init_rtc_processor()
         return None
-    jacobian = "identity" if variant in HOOKED else variant.removeprefix("rtc_")
+    jacobian = "identity" if (variant in HOOKED or variant in COMBINED) else variant.removeprefix("rtc_")
     proc = install_rtc(policy, max_guidance_weight=float(rtc.get("max_guidance_weight", 5.0)),
                        schedule=rtc.get("schedule", "exp"), execution_horizon=guided_horizon, jacobian=jacobian)  # fmt: skip
     proc.extra_guidance = guidance if variant in GUIDED else None
+    proc.collect = collect
     return proc
 
 
-def timed_chunk(policy, batch, noise, variant: str, prefix, d: int, guidance=None) -> tuple[torch.Tensor, float]:
+def timed_chunk(policy, batch, noise, variant: str, prefix, d: int, guidance=None, proc=None) -> tuple[torch.Tensor, float]:
     kwargs = {} if variant.startswith("base") or variant in HOOKED else {"inference_delay": d, "prev_chunk_left_over": prefix,
                                                              "execution_horizon": prefix.shape[1]}  # fmt: skip
     with sampling_context(variant):
         torch.cuda.synchronize()
+        if proc is not None:
+            proc.begin_chunk()  # as the chunk scheduler does before every timed chunk
         start = time.perf_counter()
         if variant in GUIDED:
             guidance.begin_chunk(batch)  # critic image encoding is part of the guidance cost
@@ -186,18 +197,18 @@ def main(argv: list[str] | None = None) -> None:
                 guidance = QGFGuidance(critic, float(q["weight"]))
             qgf_guidance = guidance
             for variant in variants[k % len(variants):] + variants[: k % len(variants)]:
-                guidance = official_guidance(args.config, args.set, variant, suite, task_id) if variant in OFFICIAL else qgf_guidance
-                proc = set_variant(policy, variant, rtc, chunk_size - s, guidance)
+                guidance = official_guidance(args.config, args.set, variant, suite, task_id) if variant in LOGGED else qgf_guidance
+                proc = set_variant(policy, variant, rtc, chunk_size - s, guidance, bool(bench.get("collect_corrections", False)))
                 for _ in range(bench["n_warmup"]):
-                    timed_chunk(policy, batch, noise, variant, prefix, d, guidance)
+                    timed_chunk(policy, batch, noise, variant, prefix, d, guidance, proc)
                 calls0 = (proc.denoiser_calls, proc.vjp_calls) if proc else (0, 0)
                 critic0 = guidance.critic_calls if guidance is not None else 0
                 torch.cuda.synchronize()
                 allocated_before = torch.cuda.memory_allocated()  # policy weights + this variant's guidance networks
                 torch.cuda.reset_peak_memory_stats()
                 for rep in range(bench["n_timed"]):
-                    actions, ms = timed_chunk(policy, batch, noise, variant, prefix, d, guidance)
-                    log = guidance.end_chunk() if variant in OFFICIAL else {}
+                    actions, ms = timed_chunk(policy, batch, noise, variant, prefix, d, guidance, proc)
+                    log = guidance.end_chunk() if variant in LOGGED else {}
                     rows.append({"variant": variant, "suite": suite, "task_id": task_id, "rep": rep, "chunk_ms": ms,
                                  "guidance_ms": log.get("critic_ms"), "guidance_steps": log.get("guided_steps")})  # fmt: skip
                 err = (actions[0, : chunk_size - s].float() - prefix[0].float()).norm(dim=-1)
@@ -211,7 +222,7 @@ def main(argv: list[str] | None = None) -> None:
                     "critic_calls_per_chunk": (guidance.critic_calls - critic0) / bench["n_timed"] if variant in GUIDED else 0,
                     "allocated_before_gb": allocated_before / 1e9,
                 })  # fmt: skip
-                if variant in OFFICIAL:  # free this variant's networks before the next variant is measured
+                if variant in LOGGED:  # free this variant's networks before the next variant is measured
                     proc.extra_guidance = None
                     set_variant(policy, "base_inference_mode", rtc, chunk_size - s)
                     del guidance, proc
