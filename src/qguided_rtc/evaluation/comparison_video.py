@@ -16,6 +16,8 @@ paired episodes available to every panel (see `select`), never by hand:
             (more env steps than the first panel was given: a success the first panel's time limit cut off)
   deadline_miss  lowest episode index in which some panel executed a guided chunk later than estimated (d > d_est)
   underflow lowest episode index in which some panel held because its chunk ran out (buffer underflow)
+  guidance_skip  lowest episode index in which some panel generated value-guided chunks after the first one and executed
+            none of their guided actions (asynchronous chunks start at their index d; EXP010)
   episode0  episode 0 of each task (EXP002 rendered episode 0 only)
 
 Usage:  python -m qguided_rtc.evaluation.comparison_video --name <name> --panels "<cfg>:<arm>,<cfg>:<arm>[|...]" \
@@ -38,7 +40,7 @@ from qguided_rtc.evaluation.demo_video import (BG, DIM, FAILURE_COLOR, FG, STATU
 from qguided_rtc.evaluation.stop_and_go_video import EXEC_COLOR, GAP, INFER_COLOR, PANEL, StreamWriter, header
 
 FPS = 20
-STRIP_H = 144
+STRIP_H = 164  # label row + up to six text lines (the sixth: value guidance of an asynchronous panel, EXP010)
 import qguided_rtc
 
 REPO_ROOT = Path(qguided_rtc.__file__).resolve().parents[2]
@@ -101,12 +103,14 @@ def per_step(panel: dict, eid: str) -> dict:
         if async_states is not None:  # asynchronous: execution and inference state shown separately
             a = async_states[k]
             states[-1].update(status=a["status"], badges=a["badges"], text2=a["text2"])
+            if label is not None and label != "no guidance":  # value guidance of the latest chunk (EXP010)
+                states[-1]["text3"] = label + ("" if guide is None else f" · {guide[j].split(' · critic')[0]}")
         elif label is not None:  # official QGF / AGF (or its unguided baseline): method, weight and the chunk's guidance log
             states[-1]["text2"] = label + ("" if guide is None else f" · {guide[j]}")
     return {"row": row, "run_dir": run_dir, "states": states, "n": n, "success": bool(row["success"]),
             "max_steps": int(row["max_steps"]), "mode": cfg_exec.get("mode"), "horizon": int(cfg_exec.get("horizon", row["execution_horizon"])),
             "delay_source": cfg_exec.get("delay_source", "–"), "total_hold": int((src < 0).sum()) / FPS, "calls": len(req),
-            "action_budget": budget}  # fmt: skip
+            "action_budget": budget, "guidance_label": label}  # fmt: skip
 
 
 def candidates(panels: list[dict]) -> list[str]:
@@ -137,7 +141,9 @@ def select(panels: list[dict], rule: str) -> dict[str, str]:
                 or (rule == "recovery" and not ok[0] and ok[-1]) or (rule == "regression" and ok[0] and not ok[-1])
                 or (rule == "recovery_after_limit" and not ok[0] and ok[-1]
                     and int(panels[-1]["ep"].loc[e, "n_steps"]) > int(panels[0]["ep"].loc[e, "n_steps"]))
-                or (rule in ("deadline_miss", "underflow") and any(_count(p["ep"].loc[e], RULE_COLUMN[rule]) > 0 for p in panels))):  # fmt: skip
+                or (rule in ("deadline_miss", "underflow") and any(_count(p["ep"].loc[e], RULE_COLUMN[rule]) > 0 for p in panels))
+                or (rule == "guidance_skip" and any(_count(p["ep"].loc[e], "guided_region_generated_later") > 0
+                                                    and _count(p["ep"].loc[e], "guided_region_executed_later") == 0 for p in panels))):  # fmt: skip
             out[suite] = e
     return out
 
@@ -182,8 +188,8 @@ def panel_image(raw: np.ndarray, label: str, info: dict, k: int) -> Image.Image:
              step_line + ("  (ended)" if ended else ""),
              f"policy calls {st['calls']}   ·   current latency {st['latency']:.0f} ms   ·   delay {st['delay']} steps",
              f"cumulative hold {info['total_hold'] if ended else st['hold']:.2f} s"]  # fmt: skip
-    if st.get("text2") and not ended:
-        lines.append(st["text2"])
+    if not ended:
+        lines += [st[key] for key in ("text2", "text3") if st.get(key)]
     for i, txt in enumerate(lines):
         d.text((10, 40 + 20 * i), txt, fill=FG if i == 1 else DIM, font=_fit(d, txt, PANEL - 20, 15, bold=i == 1))
     video = Image.fromarray(raw).resize((PANEL, PANEL), Image.Resampling.BICUBIC)
@@ -213,8 +219,8 @@ def render(rows: list[list[dict]], labels: list[list[str]], eid: str, out: Path,
     width = cols * PANEL + (cols - 1) * GAP
     head = header(width, r0["task_description"],
                   [ctx["policy_line"], ctx["ckpt_line"],
-                   "chunk 50 · 10 flow steps · guidance: see each panel" if any(i["states"][0].get("text2") for row in infos for i in row)
-                   and not any("badges" in i["states"][0] for row in infos for i in row) else "chunk 50 · 10 flow steps · base policy (no guidance)",
+                   "chunk 50 · 10 flow steps · guidance: see each panel" if any(i["guidance_label"] for row in infos for i in row)
+                   else "chunk 50 · 10 flow steps · base policy (no guidance)",
                    "real rollouts: 1 frame per env step, 20 fps, nothing inserted or re-timed"],
                   [f"{SUITE_NAMES.get(r0['suite'], r0['suite'])} · task {r0['task_id']}",
                    f"episode {int(r0['episode_index']) + 1} · seed {r0['seed']} · init state {r0['init_state_index']}",
@@ -252,7 +258,7 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--name", required=True)
     cli.add_argument("--panels", required=True, help='"<cfg>:<arm>,<cfg>:<arm>|<cfg>:<arm>,..." (| separates grid rows)')
     cli.add_argument("--labels", required=True)
-    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "regression", "recovery_after_limit", "deadline_miss", "underflow"])
+    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "regression", "recovery_after_limit", "deadline_miss", "underflow", "guidance_skip"])
     cli.add_argument("--note", default="Recorded rollouts at 20 fps; delayed-sync holds are real env steps with a zero end-effector "
                                         "delta. EXP002 sync panels: the simulator was paused during inference.")
     cli.add_argument("--out-dir", type=Path)

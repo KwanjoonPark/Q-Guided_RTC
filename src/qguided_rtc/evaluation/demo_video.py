@@ -233,7 +233,8 @@ def make_demo_videos(run_dir: str | Path, overwrite: bool = False, hold_s: float
         ]
         instruction = ep["task_description"] or descriptions.get(f"{suite}_{task_id}") or ""
         live = live_states(run_dir, ep, fps=20.0)
-        card = EpisodeCard(instruction, vla_lines, task_lines, live=live is not None, live_async=bool(live and "badges" in live[0]))
+        card = EpisodeCard(instruction, vla_lines, task_lines, live=live is not None,
+                           live_async=bool(live and ("badges" in live[0] or "text2" in live[0])))  # second live line
         frames, fps = _read_frames(source)
         max_steps, n_steps = int(ep["max_steps"]), int(ep["n_steps"])
         budget = action_budget(ep)
@@ -299,17 +300,22 @@ def live_states(run_dir: Path, ep: dict, fps: float) -> list[dict] | None:
         mode, horizon = str(z["config"][0]), int(z["config"][1])
         if mode in ("naive_async", "rtc"):
             return _live_states_async(z, fps, mode, horizon)
-        guide = guidance_per_chunk(z)
+        guide, region = guidance_per_chunk(z), guided_region(z)
     n = len(src)
     out = []
     for k in range(n + 1):
         j = int(np.searchsorted(req, min(k, n - 1), side="right")) - 1
         holds = int((src[: min(k, n)] < 0).sum())  # hold steps completed before this frame's step (<= elapsed t)
         status = "INFERENCING" if k < n and src[k] < 0 else "EXECUTING"
-        text = (f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · delay {int(dly[j])} steps · "
-                f"hold {holds / fps:.2f} s") if guide is None else (
-            f"t {min(k, n) / fps:5.2f} s · chunk {j + 1} · latency {lat[j]:.0f} ms · {guide[j]}")  # ideal sync: no delay, no hold
-        out.append({"status": status, "text": text, "actions": min(k, n) - holds, "holds": holds})
+        extra = {}
+        if guide is not None and mode == "sync":  # ideal sync: no delay, no hold (EXP009)
+            text = f"t {min(k, n) / fps:5.2f} s · chunk {j + 1} · latency {lat[j]:.0f} ms · {guide[j]}"
+        else:
+            text = (f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · delay {int(dly[j])} steps · "
+                    f"hold {holds / fps:.2f} s")
+            if guide is not None:  # delayed sync + value guidance: every chunk runs from index 0, so the guided actions are executed
+                extra["text2"] = f"value guidance on chunk indices 0-{region - 1} (executed) · {guide[j]}"
+        out.append({"status": status, "text": text, "actions": min(k, n) - holds, "holds": holds, **extra})
     return out
 
 
@@ -322,14 +328,22 @@ def guidance_per_chunk(z) -> list[str] | None:
             for r, v in zip(ratio, q, strict=True)]  # fmt: skip
 
 
+def guided_region(z) -> int:
+    """Number of leading chunk indices the value guidance acts on (the official critic horizon; 10 when not recorded)."""
+    return int(z["chunk_value_disp_by_index"].shape[1]) if "chunk_value_disp_by_index" in z.files else 10
+
+
 def _live_states_async(z, fps: float, mode: str, s: int) -> list[dict]:
     """Asynchronous runs: execution (EXECUTING / HOLD) and inference (INFERENCING / IDLE) shown independently, the
     current chunk, index and remaining buffer, the chunk's measured delay vs the estimate RTC guided with, and a
-    DEADLINE MISS badge while a guided chunk that arrived later than estimated (d > d_est) is executing."""
+    DEADLINE MISS badge while a guided chunk that arrived later than estimated (d > d_est) is executing. With value
+    guidance (EXP010): the guidance-to-velocity ratio of the latest chunk, and whether the executing chunk's value-guided
+    indices are executed or were skipped (an asynchronous chunk starts at its index d)."""
     src, idx = z["executed_source_chunk"], z["executed_chunk_index"]
     req, rel = z["chunk_request_step"].astype(int), z["chunk_release_step"].astype(int)
     lat, dly, dest = z["chunk_latency_ms"], z["chunk_d_actual"].astype(int), z["chunk_d_est"]
     guided, H = z["chunk_guided"].astype(bool), int(z["chunks_norm"].shape[1])
+    guide, region, first_index = guidance_per_chunk(z), guided_region(z), z["chunk_start_index"]
     n, out, last = len(src), [], -1
     for k in range(n + 1):
         kk = min(k, n - 1)
@@ -342,11 +356,17 @@ def _live_states_async(z, fps: float, mode: str, s: int) -> list[dict]:
         miss = c >= 0 and bool(guided[c]) and dly[c] > dest[c]
         est = "–" if np.isnan(dest[j]) else f"{int(dest[j])}"
         text = f"t {min(k, n) / fps:5.2f} s · calls {j + 1} · latency {lat[j]:.0f} ms · d {int(dly[j])} (est {est})"
+        if guide is not None:
+            text += " · " + guide[j].split(" · critic")[0]
         if c >= 0:
             buf = H - int(idx[k]) - 1 if executing else 0
             text2 = (f"executing chunk #{c} index {int(idx[k]) if executing else '–'} · buffer left {buf} · "
                      f"switched in at d {int(dly[c])}" + (f" > s {s} (late)" if c > 0 and dly[c] > s else "") +
                      f" · hold {holds / fps:.2f} s" + ("" if executing or k >= n else " · buffer empty" if c >= 0 else ""))  # fmt: skip
+            if guide is not None and guide[c] != "no guidance":
+                start = int(first_index[c])
+                text2 += (f" · value-guided 0-{region - 1}: SKIPPED" if start >= region else
+                          f" · value-guided {start}-{region - 1}: executed")  # fmt: skip
         else:
             text2 = f"waiting for the first chunk · hold {holds / fps:.2f} s"
         badges = ["INFERENCING" if inferring else "IDLE"] + (["DEADLINE MISS"] if miss and k < n else [])
