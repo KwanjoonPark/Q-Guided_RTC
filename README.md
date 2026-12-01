@@ -7,7 +7,7 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 | ID | Method | Status |
 |---|---|---|
 | E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002), with measured-latency waiting (EXP005, EXP006) |
-| E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003) |
+| E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003); measured-latency horizon sweep vs naive async (EXP007) |
 | E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004) |
 | E3 | SmolVLA + RTC + QGF | planned |
 | E4 | SmolVLA + AGF | planned |
@@ -138,6 +138,12 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   61.3 / 75.8 / 81.0, time-constrained DS 60.2 / 69.0 / 56.0, action-budget DS 60.5 / 71.5 / 78.5 % (S10: +22.5 pts vs
   EXP005, Object 33 → 81 %; −2.5 pts vs sync, n.s.). Most of EXP005's S10 drop was the step budget; with real waiting
   the price of S10 is time: 15.5 s mean completion of successes vs 11.0 s (S25) and 8.8 s (S50).
+- **EXP007 (Phase 1 supplement): naive async (s = 50 / 25 / 10) and RTC-Identity (s = 25 / 10) with the measured
+  latency and EXP006's action budget**, 2,000 episodes — `experiments/EXP007_async_horizon_sweep/README.md`.
+  Success: naive 13.0 / 58.0 / 63.2 %, RTC-Id – / 59.0 / 58.0 % (vs action-budget delayed sync 60.5 / 71.5 / 78.5 %).
+  Async removes the waiting (completion 7.3–7.6 s, like ideal sync) but loses 12–21 pts, mostly in LIBERO-Long. RTC
+  makes chunk switches as smooth as within-chunk steps without raising success. Naive S50 collapses because time
+  alignment skips the first d actions after every underflow.
 
 ### Multi-arm evaluation (EXP002)
 
@@ -191,6 +197,18 @@ python -m qguided_rtc.analysis.budget_matched_evaluation                        
 
 Tables: `reports/tables/EXP006_*`; figures: `reports/figures/EXP006_fig1–8`; demo videos:
 `outputs/EXP006/demo_videos/main/<arm>/<suite>/`; comparison videos: `outputs/EXP006/comparison_videos/<name>/`.
+
+### Naive async / RTC-Identity with measured latency (EXP007)
+
+```bash
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp007_verify_budget.yaml --gpus 0,1,2,3        # correctness
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp007_verify_exp003.yaml --gpus 0,1,2,3
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp007_async_horizon_sweep.yaml --gpus 0,1,2,3 # 1 job / GPU
+python -m qguided_rtc.analysis.async_horizon_evaluation                                                           # tables + figures
+```
+
+Tables: `reports/tables/EXP007_*`; figures: `reports/figures/EXP007_fig1–8`; demo videos:
+`outputs/EXP007/demo_videos/main/<arm>/<suite>/`; comparison videos: `outputs/EXP007/comparison_videos/<name>/`.
 
 ## Next phases
 

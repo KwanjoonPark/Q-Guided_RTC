@@ -53,6 +53,7 @@ experiments:
   EXP007:
     name: async_horizon_sweep
     description: "Phase 1 supplement: naive async (s = 50 / 25 / 10) and RTC-Identity (s = 25 / 10) with the measured chunk latency only, first chunk held, EXP006's action-budget rule; 40 tasks x 10 episodes, paired with EXP002 / EXP005 / EXP006"
-    status: running   # verification, then 2,000 main episodes
+    status: completed   # 2,000 main + 140 verify episodes; fourteen-condition pairing gate passed (reports/tables/EXP007_integrity.json)
+    sweeps: {verify_budget: sweep_20261201-002645, verify_exp003: sweep_20261201-005231, main: sweep_20261201-005642}
     configs: [configs/experiment/exp007_verify_exp003.yaml, configs/experiment/exp007_verify_budget.yaml, configs/experiment/exp007_async_horizon_sweep.yaml, configs/method/naive_async.yaml, configs/method/rtc_identity.yaml]
     readme: experiments/EXP007_async_horizon_sweep/README.md
