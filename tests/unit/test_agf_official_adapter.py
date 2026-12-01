@@ -1,0 +1,72 @@
+"""CPU checks of the official-AGF adapter's sampling rules with stand-in critic / guidance modules (no checkpoints)."""
+
+import torch
+
+from qguided_rtc.guidance.agf_official import IMAGE_KEYS, OfficialAGFGuidance, critic_images
+
+
+class LinearCritic(torch.nn.Module):
+    """Q = sum(c * a[:, :10, :7]) per sample: gradient w.r.t. the action region is c everywhere."""
+
+    def __init__(self, c: float):
+        super().__init__()
+        self.c = c
+
+    def reward(self, image, image2, action):
+        assert action.shape[1:] == (10, 7)
+        return self.c * action.flatten(1).sum(dim=1) + 0.0 * image.mean()
+
+
+class ConstantNet(torch.nn.Module):
+    def __init__(self, value: float):
+        super().__init__()
+        self.value = value
+
+    def forward(self, image, image2, x_t, t):
+        out = torch.zeros_like(x_t)
+        out[:, :10, :7] = self.value
+        return out
+
+
+def batch(b=2):
+    return {IMAGE_KEYS[0]: torch.rand(b, 3, 256, 256), IMAGE_KEYS[1]: torch.rand(b, 3, 256, 256)}
+
+
+def test_critic_images_resize_to_64_and_scale_255():
+    b = {IMAGE_KEYS[0]: torch.full((1, 3, 256, 256), 255.0), IMAGE_KEYS[1]: torch.rand(1, 3, 64, 64)}
+    i1, i2 = critic_images(b)
+    assert i1.shape == (1, 3, 64, 64) and torch.allclose(i1, torch.ones_like(i1)) and torch.equal(i2, b[IMAGE_KEYS[1]])
+
+
+def test_qgf_masks_region_clips_absolute_norm_and_ascends_q():
+    g = OfficialAGFGuidance("qgf", weight=2.0, critic=LinearCritic(c=1.0), qgf_max_norm=1.0)
+    g.begin_chunk(batch())
+    x, v = torch.randn(2, 50, 32), torch.randn(2, 50, 32)
+    term = g(x, v, 0.7)
+    region, outside = term[:, :10, :7], term.clone()
+    outside[:, :10, :7] = 0
+    assert torch.count_nonzero(outside) == 0  # only chunk indices 0-9 and action dims 0-6
+    # raw gradient = 1 / batch (mean over the batch) per element; region norm sqrt(70) / 2 > 1 -> clipped to norm 1
+    assert torch.allclose(region.flatten(1).norm(dim=1), torch.full((2,), 2.0), atol=1e-5)  # -w g with ||g|| = 1
+    assert (region < 0).all()  # v - w g with dQ/dx > 0: the Euler step x + dt (v - w g), dt < 0, increases Q
+
+
+def test_agf_clamps_to_velocity_norm_and_keeps_small_outputs():
+    v = torch.zeros(1, 50, 32)
+    v[:, :10, :7] = 0.01  # region norm sqrt(70) * 0.01
+    big = OfficialAGFGuidance("agf", weight=1.0, critic=None, guidance_net=ConstantNet(5.0))
+    big.begin_chunk(batch(1))
+    t_big = big(torch.zeros(1, 50, 32), v, 0.5)
+    assert torch.allclose(t_big[:, :10, :7].norm(), v[:, :10, :7].norm(), rtol=1e-5)  # scaled down to ||v_region||
+    small = OfficialAGFGuidance("agf", weight=3.0, critic=None, guidance_net=ConstantNet(1e-4))
+    small.begin_chunk(batch(1))
+    t_small = small(torch.zeros(1, 50, 32), v, 0.5)
+    assert torch.allclose(t_small[:, :10, :7], torch.full((1, 10, 7), -3e-4))  # never scaled up
+
+
+def test_agf_needs_a_guidance_network():
+    try:
+        OfficialAGFGuidance("agf", weight=1.0, critic=None)
+    except ValueError:
+        return
+    raise AssertionError("expected ValueError")

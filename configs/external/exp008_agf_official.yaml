@@ -1,10 +1,11 @@
+# Config for runs of external code (official AGF evaluate.py), not a qguided_rtc libero_eval experiment config.
 # EXP008: official AGF reproduction on 4 representative tasks (task 0 of each suite) with the official code
 # (third_party/reference_impl/agf @ 09ed9a9, unmodified), the official checkpoints (checkpoints/agf_official) and its base
 # policy HuggingFaceVLA/smolvla_libero, in the separate AGF environment (envs/agf_lerobot).
 # Evaluation = the official `evaluate.py --vla smolvla --env libero` defaults: 50 episodes per task, 300 steps for every
 # suite, n_action_steps (execution horizon) 10, ideal sync, seed 0 (episode seed = task_id * 10000 + episode).
 # Guidance weights = the paper's suite-level selection (Table 10); QGF max norm 1.0 (code default).
-# Run: python scripts/evaluation/run_exp008_official.py --config configs/experiment/exp008_agf_official.yaml
+# Run: python scripts/evaluation/run_exp008_official.py --config configs/external/exp008_agf_official.yaml
 experiment_id: EXP008
 run_tag: official
 output_root: ${QRTC_OUTPUT_ROOT}/EXP008/official

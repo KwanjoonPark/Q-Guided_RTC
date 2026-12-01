@@ -61,5 +61,5 @@ experiments:
     name: agf_official
     description: "Phase 2 supplement: official AGF code + checkpoints (SmolVLA LIBERO): asset integrity, compatibility audit, official reproduction (vanilla / QGF / AGF M=1 / AGF M=4, 4 tasks x 50 episodes, s = 10 ideal sync), integration adapter"
     status: running
-    configs: [configs/experiment/exp008_agf_official.yaml]
+    configs: [configs/external/exp008_agf_official.yaml]
     readme: experiments/EXP008_agf_official/README.md

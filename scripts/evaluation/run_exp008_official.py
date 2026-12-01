@@ -1,7 +1,7 @@
 """EXP008: queue the official AGF evaluations (scripts/evaluation/run_agf_official.sh) over GPUs, one job per GPU.
 
 GPU i runs methods[i] over all tasks in order; already finished (results.json present) jobs are skipped (resumable).
-Usage: python scripts/evaluation/run_exp008_official.py --config configs/experiment/exp008_agf_official.yaml [--n-episodes N --tag T]
+Usage: python scripts/evaluation/run_exp008_official.py --config configs/external/exp008_agf_official.yaml [--n-episodes N --tag T]
 """
 
 import argparse
