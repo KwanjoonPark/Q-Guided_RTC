@@ -10,6 +10,13 @@ warm-up, and the variant order is rotated per observation. Variants:
   rtc_full             paper / official RTC (one VJP through the action expert per flow step)
   qgf                  QGF without RTC (critic forward + backward per flow step; latency_benchmark.qgf: checkpoint_dir,
                        weight; the task's critic is loaded per input)
+  official_qgf         official QGF of the AGF repository (configs/method/official_qgf.yaml: the task's official critic,
+                       the suite's weight; released loop over the 10 critic members)
+  official_agf         official AGF (configs/method/official_agf.yaml: the task's official guidance network)
+For the official variants the guidance objects are loaded only while their variant is timed (peak memory per variant is
+then its own), and every timed call also records the time spent inside the guidance (CUDA-synchronised around each
+guided flow step): one guidance step = that time / guided steps. Chunk latency, guidance-step latency and the overhead
+against base_inference_mode are three separate columns.
 RTC uses method.rtc (beta, schedule), method.execution.horizon (s) and latency_benchmark.delay (d) of the config:
 prefix = previous chunk[s:], inference_delay = d, guided region H - s.
 
@@ -26,6 +33,7 @@ import argparse
 import contextlib
 import csv
 import datetime as dt
+import gc
 import json
 import os
 import sys
@@ -42,6 +50,18 @@ from qguided_rtc.guidance.rtc import install_rtc
 from qguided_rtc.utils.config import load_experiment_config
 
 VARIANTS = ("base_inference_mode", "base_no_grad", "rtc_identity", "rtc_full")
+OFFICIAL = {"official_qgf": "qgf", "official_agf": "agf"}  # variant (= method config name) -> mode of guidance.agf_official
+GUIDED = ("qgf", *OFFICIAL)  # guidance through the Euler-loop hook, no RTC prefix
+
+
+def official_guidance(config: str, overrides: list[str], variant: str, suite: str, task_id: int):
+    """The guidance object the rollouts use for this task: official checkpoints, the method config's suite weight."""
+    from qguided_rtc.guidance import agf_official as official
+
+    g = load_experiment_config(config, overrides, groups={"method": variant})["method"]["guidance"]
+    mode = OFFICIAL[variant]
+    critic, net = official.load_official(suite, task_id, m=g.get("m") if mode == "agf" else None, device="cuda")
+    return official.OfficialAGFGuidance(mode, float(g["weights"][suite]), critic, net, horizon=int(g["horizon"]), qgf_max_norm=g["qgf_max_norm"])
 
 
 def to_policy_batch(observation, env, env_pre, pre):
@@ -91,20 +111,20 @@ def set_variant(policy, variant: str, rtc: dict, guided_horizon: int, guidance=N
         policy.config.rtc_config = None
         policy.init_rtc_processor()
         return None
-    jacobian = "identity" if variant == "qgf" else variant.removeprefix("rtc_")
+    jacobian = "identity" if variant in GUIDED else variant.removeprefix("rtc_")
     proc = install_rtc(policy, max_guidance_weight=float(rtc.get("max_guidance_weight", 5.0)),
                        schedule=rtc.get("schedule", "exp"), execution_horizon=guided_horizon, jacobian=jacobian)  # fmt: skip
-    proc.extra_guidance = guidance if variant == "qgf" else None
+    proc.extra_guidance = guidance if variant in GUIDED else None
     return proc
 
 
 def timed_chunk(policy, batch, noise, variant: str, prefix, d: int, guidance=None) -> tuple[torch.Tensor, float]:
-    kwargs = {} if variant.startswith(("base", "qgf")) else {"inference_delay": d, "prev_chunk_left_over": prefix,
+    kwargs = {} if variant.startswith("base") or variant in GUIDED else {"inference_delay": d, "prev_chunk_left_over": prefix,
                                                              "execution_horizon": prefix.shape[1]}  # fmt: skip
     with sampling_context(variant):
         torch.cuda.synchronize()
         start = time.perf_counter()
-        if variant == "qgf":
+        if variant in GUIDED:
             guidance.begin_chunk(batch)  # critic image encoding is part of the guidance cost
         actions = policy.predict_action_chunk(dict(batch), noise=noise.clone(), **kwargs)
         torch.cuda.synchronize()
@@ -161,16 +181,22 @@ def main(argv: list[str] | None = None) -> None:
                 q = bench["qgf"]
                 critic = load_critic(Path(q["checkpoint_dir"]) / f"{suite}_{task_id}" / "critic.pt", device="cuda")
                 guidance = QGFGuidance(critic, float(q["weight"]))
+            qgf_guidance = guidance
             for variant in variants[k % len(variants):] + variants[: k % len(variants)]:
+                guidance = official_guidance(args.config, args.set, variant, suite, task_id) if variant in OFFICIAL else qgf_guidance
                 proc = set_variant(policy, variant, rtc, chunk_size - s, guidance)
                 for _ in range(bench["n_warmup"]):
                     timed_chunk(policy, batch, noise, variant, prefix, d, guidance)
                 calls0 = (proc.denoiser_calls, proc.vjp_calls) if proc else (0, 0)
                 critic0 = guidance.critic_calls if guidance is not None else 0
+                torch.cuda.synchronize()
+                allocated_before = torch.cuda.memory_allocated()  # policy weights + this variant's guidance networks
                 torch.cuda.reset_peak_memory_stats()
                 for rep in range(bench["n_timed"]):
                     actions, ms = timed_chunk(policy, batch, noise, variant, prefix, d, guidance)
-                    rows.append({"variant": variant, "suite": suite, "task_id": task_id, "rep": rep, "chunk_ms": ms})
+                    log = guidance.end_chunk() if variant in OFFICIAL else {}
+                    rows.append({"variant": variant, "suite": suite, "task_id": task_id, "rep": rep, "chunk_ms": ms,
+                                 "guidance_ms": log.get("critic_ms"), "guidance_steps": log.get("guided_steps")})  # fmt: skip
                 err = (actions[0, : chunk_size - s].float() - prefix[0].float()).norm(dim=-1)
                 per_input.append({
                     "variant": variant, "suite": suite, "task_id": task_id,
@@ -179,8 +205,15 @@ def main(argv: list[str] | None = None) -> None:
                     "vjp_per_chunk": (proc.vjp_calls - calls0[1]) / bench["n_timed"] if proc else 0,
                     "frozen_prefix_error": float(err[:d].mean()), "overlap_error": float(err[d:].mean()),
                     "finite": bool(torch.isfinite(actions).all()),
-                    "critic_calls_per_chunk": (guidance.critic_calls - critic0) / bench["n_timed"] if variant == "qgf" else 0,
+                    "critic_calls_per_chunk": (guidance.critic_calls - critic0) / bench["n_timed"] if variant in GUIDED else 0,
+                    "allocated_before_gb": allocated_before / 1e9,
                 })  # fmt: skip
+                if variant in OFFICIAL:  # free this variant's networks before the next variant is measured
+                    set_variant(policy, "base_inference_mode", rtc, chunk_size - s)
+                    del guidance
+                    gc.collect()
+                    torch.cuda.empty_cache()
+            guidance = qgf_guidance
         set_variant(policy, "base_inference_mode", rtc, chunk_size - s)
         with open(run_dir / "latency.csv", "w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -206,6 +239,9 @@ def main(argv: list[str] | None = None) -> None:
                 "nfe_per_chunk": max(p["nfe_per_chunk"] for p in info), "vjp_per_chunk": max(p["vjp_per_chunk"] for p in info),
                 "critic_calls_per_chunk": max(p["critic_calls_per_chunk"] for p in info),
                 "peak_mem_allocated_gb": max(p["peak_mem_allocated_gb"] for p in info),
+                "allocated_before_gb": max(p["allocated_before_gb"] for p in info),
+                "guidance_ms_per_chunk": _stats([r["guidance_ms"] for r in rows if r["variant"] == variant and r["guidance_ms"] is not None]),
+                "guidance_step_ms": _stats([r["guidance_ms"] / r["guidance_steps"] for r in rows if r["variant"] == variant and r["guidance_steps"]]),
                 "frozen_prefix_error_mean": sum(p["frozen_prefix_error"] for p in info) / len(info),
                 "overlap_error_mean": sum(p["overlap_error"] for p in info) / len(info),
                 "all_finite": all(p["finite"] for p in info),
