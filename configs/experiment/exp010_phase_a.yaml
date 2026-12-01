@@ -5,9 +5,10 @@
 # delay; the first chunk is held and runs from index 0; later asynchronous chunks start at their index d (time-aligned),
 # late chunks (d > s) are re-requested at release, a buffer underflow holds; the suite limit (280 / 280 / 300 / 520)
 # counts non-hold actions (action_steps). RTC-Identity: LeRobot's processor, beta = 5, exponential mask, d_est = max of
-# the last 10 measured delays; initial_delay = the nominal delay of the arm's sampling variant from the microbenchmark
-# (EXP007 used 10 = the nominal delay of its policy). Episodes: fresh env per task, episode k = init state k, reset seed
-# 42 + k, one sampling seed per episode - the same for every arm and for EXP009.
+# the last 10 measured delays; initial_delay = the median delay of the arm's later chunks measured in the verify run
+# under the main run's load (RTC 20, RTC + AGF M=4 21, RTC + QGF 25 steps; EXP007 used 10 = the delay of its policy;
+# naive async does not use the estimate). Episodes: fresh env per task, episode k = init state k, reset seed 42 + k,
+# one sampling seed per episode - the same for every arm and for EXP009.
 # Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3   (one job per GPU; resumable)
 experiment_id: EXP010
 run_tag: phase_a
@@ -38,5 +39,5 @@ sweep:
     - {name: ds_s25, method: delayed_sync, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
     - {name: naive_s10, method: naive_async, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 18, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
     - {name: naive_s25, method: naive_async, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 18, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
-    - {name: rtc_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 19, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
-    - {name: rtc_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 19, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
