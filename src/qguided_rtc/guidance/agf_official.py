@@ -86,8 +86,19 @@ def critic_images(batch: dict, image_size: int = 64) -> tuple[Tensor, Tensor]:
     return resize(batch[IMAGE_KEYS[0]]), resize(batch[IMAGE_KEYS[1]])
 
 
+def _sync() -> None:
+    if torch.cuda.is_available():
+        torch.cuda.synchronize()
+
+
 class OfficialAGFGuidance:
-    """`extra_guidance` hook with the official QGF / AGF rules; records per-step diagnostics for verification."""
+    """`extra_guidance` hook with the official QGF / AGF rules, and the chunk scheduler's guidance interface.
+
+    Per guided flow step it logs (scalars; tensors as well with `record=True`): the raw guidance norm before the official
+    clip / clamp, the applied guidance norm and the base velocity norm on the guided region (chunk indices 0-9, action
+    dims 0-6), their ratio, whether the official bound was active, and the critic value (QGF). Nothing is altered
+    relative to the official rules; a non-finite guidance vector is counted, not replaced.
+    """
 
     def __init__(self, mode: str, weight: float, critic, guidance_net=None, horizon: int = 10, action_dim: int = 7,
                  image_size: int = 64, qgf_max_norm: float | None = 1.0, record: bool = False):  # fmt: skip
@@ -98,24 +109,50 @@ class OfficialAGFGuidance:
         self.mode, self.weight, self.critic, self.net = mode, float(weight), critic, guidance_net
         self.horizon, self.action_dim, self.image_size, self.max_norm = horizon, action_dim, image_size, qgf_max_norm
         self.record, self.steps, self.images = record, [], None
+        self.critic_calls = 0  # guided flow steps evaluated (critic forward + backward, or guidance-network forward)
+        self.nonfinite_grads = 0  # guided steps whose guidance vector had NaN / Inf (counted only)
         self._ms = 0.0
         self.weight_name = "agf_weight" if mode == "agf" else "qgf_weight"  # QGFGuidance compatibility (logging)
 
+    # -- called by the scheduler around one chunk generation
     def begin_chunk(self, batch: dict) -> None:
+        _sync()
+        start = _time.perf_counter()
         self.images = critic_images(batch, self.image_size)
-        self.steps, self._ms = [], 0.0
+        _sync()
+        self.steps, self._ms = [], (_time.perf_counter() - start) * 1e3
 
     def end_chunk(self) -> dict:
-        return {"guided_steps": len(self.steps), "critic_ms": self._ms, "steps": self.steps if self.record else None}
+        s = self.steps
+        if not s:
+            return {"guided_steps": 0, "critic_ms": self._ms}
+        mean = lambda k: float(sum(x[k] for x in s) / len(s))  # noqa: E731
+        out = {"guided_steps": len(s), "critic_ms": self._ms,
+               "q_grad_norm": mean("raw_norm"),  # guidance vector before the official clip / clamp (guided region)
+               "guidance_norm": self.weight * mean("g_norm"),  # applied term w g (guided region)
+               "base_velocity_norm": mean("v_norm_chunk"),  # whole chunk, real action dims (as QGFGuidance logs it)
+               "region_guidance_norm": mean("g_norm"), "region_velocity_norm": mean("v_norm"),
+               "guidance_velocity_ratio": mean("ratio"), "guidance_velocity_ratio_max": max(x["ratio"] for x in s),
+               "clip_active_steps": int(sum(x["active"] for x in s)),
+               "q_tweedie_first": s[0].get("q", float("nan")), "q_tweedie_last": s[-1].get("q", float("nan")),
+               "committed_grad_fraction": 0.0}  # fmt: skip
+        if self.record:
+            out["steps"] = s
+        return out
 
     def q_value(self, actions: Tensor) -> Tensor:
         image, image2 = self.images
         return self.critic.reward(image, image2, actions[:, : self.horizon, : self.action_dim])
 
+    # -- called inside the Euler loop (GuidedRTCProcessor.extra_guidance)
     def __call__(self, x_t: Tensor, v_t: Tensor, time) -> Tensor:
+        if self.mode == "qgf" and self.weight == 0.0:  # official qgf_velocity: no critic call at weight 0
+            return torch.zeros_like(v_t)
+        _sync()
         start = _time.perf_counter()
         t = float(time.flatten()[0]) if torch.is_tensor(time) else float(time)
         h, a = self.horizon, self.action_dim
+        tensors: dict = {}
         if self.mode == "qgf":
             with torch.enable_grad():
                 x = x_t.detach().clone().requires_grad_(True)
@@ -124,22 +161,41 @@ class OfficialAGFGuidance:
                 grad = torch.autograd.grad(q, x)[0]
             g = torch.zeros_like(grad)
             g[:, :h, :a] = grad[:, :h, :a]
+            raw_norm = g[:, :h, :a].norm(dim=(1, 2))
             if self.max_norm is not None:
                 region = g[:, :h, :a]
                 norm = region.norm(dim=(1, 2), keepdim=True).clamp(min=1e-6)
                 g[:, :h, :a] = region * (self.max_norm / norm).clamp(max=1.0)
-            info = {"t": t, "q": float(q.detach()), "grad": grad[:, :h, :a].detach().cpu(), "g": g[:, :h, :a].detach().cpu()}
+            bound = torch.full_like(raw_norm, float("inf") if self.max_norm is None else self.max_norm)
+            if self.record:
+                tensors = {"grad": grad[:, :h, :a].detach().cpu(), "g": g[:, :h, :a].detach().cpu()}
         else:
             image, image2 = self.images
             t_tensor = torch.full((x_t.shape[0],), t, device=x_t.device)
             g = self.net(image, image2, x_t, t_tensor).detach()
-            raw = g[:, :h, :a].detach().cpu()
-            g_norm = g[:, :h, :a].flatten(1).norm(dim=-1).clamp_min(1e-8)
-            b_norm = v_t[:, :h, :a].flatten(1).norm(dim=-1)
-            g = g * (b_norm / g_norm).clamp(max=1.0).view(-1, 1, 1)
-            info = {"t": t, "g_raw": raw, "g": g[:, :h, :a].detach().cpu()}
-        self._ms += (_time.perf_counter() - start) * 1e3
+            raw = g[:, :h, :a]
+            raw_norm = raw.flatten(1).norm(dim=-1)
+            g_norm = raw_norm.clamp_min(1e-8)
+            bound = v_t[:, :h, :a].flatten(1).norm(dim=-1)
+            g = g * (bound / g_norm).clamp(max=1.0).view(-1, 1, 1)
+            q = None
+            if self.record:
+                tensors = {"g_raw": raw.detach().cpu(), "g": g[:, :h, :a].detach().cpu()}
+        v_region = v_t[:, :h, :a].flatten(1).norm(dim=-1).float()
+        scalars = torch.stack([raw_norm.float().mean(), g[:, :h, :a].flatten(1).norm(dim=-1).float().mean(), v_region.mean(),
+                               v_t[:, :, :a].flatten(1).norm(dim=-1).float().mean(), (raw_norm.float() > bound.float()).float().sum(),
+                               torch.zeros((), device=x_t.device) if q is None else q.detach().float()])  # fmt: skip
+        raw_n, g_n, v_n, v_chunk, active, q_val = scalars.tolist()  # one device sync for all logged values
+        info = {"t": t, "raw_norm": raw_n, "g_norm": g_n, "v_norm": v_n, "v_norm_chunk": v_chunk,
+                "ratio": g_n / v_n if v_n > 0 else float("nan"), "active": int(active > 0)}  # fmt: skip
+        if q is not None:
+            info["q"] = q_val
+        self.nonfinite_grads += not (raw_n == raw_n and abs(raw_n) != float("inf"))
+        self.critic_calls += 1
         if self.record:
-            info.update(x_t=x_t[:, :h, :a].detach().cpu(), v_t=v_t[:, :h, :a].detach().cpu())
+            info.update(tensors, x_t=x_t[:, :h, :a].detach().cpu(), v_t=v_t[:, :h, :a].detach().cpu())
+        out = -self.weight * g.detach()
+        _sync()
+        self._ms += (_time.perf_counter() - start) * 1e3
         self.steps.append(info)
-        return -self.weight * g.detach()
+        return out

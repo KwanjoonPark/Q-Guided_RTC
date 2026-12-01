@@ -273,7 +273,9 @@ SCHEDULER_FIELDS = (
     "q_first_chunk", "q_chunk_mean", "q_executed_window_mean", "qgf_weight", "critic_calls", "critic_ms_total",
     "guidance_norm_mean", "base_velocity_norm_mean", "q_grad_norm_mean", "q_tweedie_gain_mean",
     "committed_grad_fraction_mean", "qgf_nonfinite_steps",
+    "guidance_velocity_ratio_mean", "guidance_velocity_ratio_max", "clip_active_steps",
 )  # fmt: skip
+OFFICIAL_GUIDANCE = {"official_qgf": "qgf", "official_agf": "agf"}  # guidance.type -> mode of guidance.agf_official
 
 
 def _video_columns(run_dir: Path, cfg: dict[str, Any], lerobot_path: str | None) -> dict[str, str]:
@@ -471,9 +473,11 @@ def main(argv: list[str] | None = None) -> Path:
 
     cfg = load_experiment_config(args.config, args.set, groups={"method": args.method} if args.method else None)
     guidance, critic = cfg["method"]["guidance"], cfg["method"].get("critic")
-    if guidance["type"] not in ("none", "qgf"):
-        raise NotImplementedError(f"guidance type {guidance['type']!r} is not implemented (none | qgf)")
+    if guidance["type"] not in ("none", "qgf", *OFFICIAL_GUIDANCE):
+        raise NotImplementedError(f"guidance type {guidance['type']!r} is not implemented (none | qgf | official_qgf | official_agf)")
     execution = cfg["method"].get("execution")
+    if guidance["type"] in OFFICIAL_GUIDANCE and (not execution or cfg["method"]["rtc"]["enabled"] or (critic or {}).get("checkpoint_dir")):
+        raise ValueError("official QGF / AGF guidance needs method.execution, no RTC and no critic.checkpoint_dir (it loads the official checkpoints)")
     if (guidance["type"] == "qgf" or (critic or {}).get("checkpoint_dir")) and not execution:
         raise ValueError("critic scoring / QGF need method.execution (chunk scheduler)")
     if guidance["type"] == "qgf" and not (critic or {}).get("checkpoint_dir"):
@@ -507,6 +511,10 @@ def main(argv: list[str] | None = None) -> Path:
                                             "weight": float(guidance["weight"]), "normalize": bool(guidance.get("normalize", True)),
                                             "skip_first_step": bool(guidance.get("skip_first_step", False)),
                                             "committed": int(execution["delay"]) if execution["mode"] == "naive_async" else 0}}  # fmt: skip
+        if guidance["type"] in OFFICIAL_GUIDANCE:
+            recorder.official_guidance = {"mode": OFFICIAL_GUIDANCE[guidance["type"]], "m": guidance.get("m"),
+                                          "weights": {k: float(v) for k, v in guidance["weights"].items()},
+                                          "qgf_max_norm": guidance.get("qgf_max_norm", 1.0), "horizon": int(guidance.get("horizon", 10))}  # fmt: skip
         if execution["mode"] == "rtc":
             rtc = cfg["method"]["rtc"]
             recorder.rtc_settings = {

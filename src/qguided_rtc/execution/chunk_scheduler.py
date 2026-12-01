@@ -111,7 +111,7 @@ class ChunkScheduler:
         cfg.validate(chunk_size)
         self.cfg, self.H = cfg, chunk_size
         self.rtc_processor = None  # set when RTC is installed on the policy
-        self.guidance = None  # guidance.qgf.QGFGuidance: critic guidance inside the Euler loop
+        self.guidance = None  # guidance.qgf.QGFGuidance / agf_official.OfficialAGFGuidance: guidance inside the Euler loop
         self.scorer = None  # guidance.qgf.CriticScorer: Q̄ of every generated chunk (logging only)
         self.record_observations = False  # keep the policy's image / state input of every chunk (critic data)
         self.warmed_up = False  # warm-up predictions done (once per process)
@@ -152,6 +152,8 @@ class ChunkScheduler:
             ctx = torch.inference_mode(False) if (self.cfg.mode == "rtc" or self.guidance is not None) else torch.inference_mode()
             with ctx, torch.no_grad():
                 for _ in range(int(self.cfg.warmup_calls)):
+                    if self.guidance is not None:
+                        self.guidance.begin_chunk(batch)  # the hook is active in warm-up calls too
                     policy.predict_action_chunk(batch, noise=noise.clone())
             if torch.cuda.is_available():
                 torch.cuda.synchronize()
@@ -348,7 +350,7 @@ class ChunkScheduler:
                        q_executed_window_mean=float(np.mean(qx)) if qx else np.nan)  # fmt: skip
         if self.guidance is not None and chunks:
             g = [c["qgf"] for c in chunks if c.get("qgf", {}).get("guided_steps")]
-            mean = lambda k: float(np.mean([x[k] for x in g])) if g else np.nan  # noqa: E731
+            mean = lambda k: float(np.mean([x.get(k, np.nan) for x in g])) if g else np.nan  # noqa: E731
             out.update(qgf_weight=self.guidance.weight, critic_calls=int(sum(x["guided_steps"] for x in g)),
                        critic_ms_total=float(sum(c["qgf"]["critic_ms"] for c in chunks)),
                        guidance_norm_mean=mean("guidance_norm"), base_velocity_norm_mean=mean("base_velocity_norm"),
@@ -356,6 +358,10 @@ class ChunkScheduler:
                        q_tweedie_gain_mean=float(np.mean([x["q_tweedie_last"] - x["q_tweedie_first"] for x in g])) if g else np.nan,
                        committed_grad_fraction_mean=mean("committed_grad_fraction"),
                        qgf_nonfinite_steps=int(self.guidance.nonfinite_grads - self.episode["nonfinite0"]))  # fmt: skip
+            if g and "guidance_velocity_ratio" in g[0]:  # official QGF / AGF adapter: guided-region norms and its clip / clamp
+                out.update(guidance_velocity_ratio_mean=mean("guidance_velocity_ratio"),
+                           guidance_velocity_ratio_max=float(np.max([x["guidance_velocity_ratio_max"] for x in g])),
+                           clip_active_steps=int(sum(x["clip_active_steps"] for x in g)))  # fmt: skip
         return out
 
     def _critic_arrays(self, chunks: list[dict]) -> dict[str, np.ndarray]:
@@ -366,7 +372,8 @@ class ChunkScheduler:
             out["chunk_q_executed_window"] = np.array([c["q"].get(f"q{c['start_index']}", np.nan) for c in chunks], dtype=float)
         if self.guidance is not None and chunks:
             for key in ("guidance_norm", "base_velocity_norm", "q_grad_norm", "q_tweedie_first", "q_tweedie_last",
-                        "critic_ms", "committed_grad_fraction", "guided_steps"):  # fmt: skip
+                        "critic_ms", "committed_grad_fraction", "guided_steps", "guidance_velocity_ratio",
+                        "guidance_velocity_ratio_max", "clip_active_steps", "region_guidance_norm", "region_velocity_norm"):  # fmt: skip
                 out[f"chunk_{key}"] = np.array([c.get("qgf", {}).get(key, np.nan) for c in chunks], dtype=float)
         if self.record_observations and chunks:
             out["obs_images"] = np.stack([c["obs_images"] for c in chunks])  # (n_chunks, V, H, W, 3) uint8

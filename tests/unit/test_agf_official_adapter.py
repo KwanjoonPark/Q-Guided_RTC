@@ -70,3 +70,31 @@ def test_agf_needs_a_guidance_network():
     except ValueError:
         return
     raise AssertionError("expected ValueError")
+
+
+def test_chunk_log_reports_region_norms_ratio_and_active_bound():
+    g = OfficialAGFGuidance("qgf", weight=2.0, critic=LinearCritic(c=1.0), qgf_max_norm=1.0)
+    g.begin_chunk(batch(1))
+    x, v = torch.randn(1, 50, 32), torch.ones(1, 50, 32)
+    for t in (1.0, 0.9):
+        g(x, v, t)
+    log = g.end_chunk()
+    assert log["guided_steps"] == 2 and log["clip_active_steps"] == 2  # raw norm sqrt(70) > 1 at both steps
+    assert abs(log["q_grad_norm"] - 70**0.5) < 1e-4 and abs(log["region_guidance_norm"] - 1.0) < 1e-5
+    assert abs(log["region_velocity_norm"] - 70**0.5) < 1e-4 and abs(log["guidance_velocity_ratio"] - 70**-0.5) < 1e-5
+    assert abs(log["guidance_norm"] - 2.0) < 1e-5 and g.critic_calls == 2 and g.nonfinite_grads == 0
+    a = OfficialAGFGuidance("agf", weight=3.0, critic=None, guidance_net=ConstantNet(1e-4))
+    a.begin_chunk(batch(1))
+    a(torch.zeros(1, 50, 32), v, 0.5)
+    log = a.end_chunk()
+    assert log["clip_active_steps"] == 0 and log["q_tweedie_first"] != log["q_tweedie_first"]  # no clamp; no Q for AGF
+
+
+def test_weight_zero_returns_exact_zeros_or_a_term_that_leaves_the_velocity_unchanged():
+    v = torch.randn(1, 50, 32)
+    q = OfficialAGFGuidance("qgf", weight=0.0, critic=LinearCritic(c=1.0))
+    q.begin_chunk(batch(1))
+    assert torch.count_nonzero(q(torch.randn(1, 50, 32), v, 0.3)) == 0 and q.critic_calls == 0  # official: no critic call
+    a = OfficialAGFGuidance("agf", weight=0.0, critic=None, guidance_net=ConstantNet(0.5))
+    a.begin_chunk(batch(1))
+    assert torch.equal(v + a(torch.zeros(1, 50, 32), v, 0.3), v)  # v + (-0 * g) is v bit for bit

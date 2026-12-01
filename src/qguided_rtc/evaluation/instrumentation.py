@@ -134,6 +134,7 @@ class EvalRecorder:
     trajectory_dir: Any = None  # Path: per-episode executed actions and every chunk (.npz)
     init_state_ids: list[int] | None = None  # episode k of every task uses init state ids[k % len] (default: k)
     critic_settings: dict[str, Any] | None = None  # task-specific critic: scoring, and QGF guidance if weight given
+    official_guidance: dict[str, Any] | None = None  # official QGF / AGF (guidance.agf_official): mode, m, weights per suite
     calls: list[dict[str, Any]] = field(default_factory=list)  # one row per select_action call
     episodes: list[dict[str, Any]] = field(default_factory=list)  # one row per (rollout, sub-env)
     tasks: list[dict[str, Any]] = field(default_factory=list)  # one row per evaluated task
@@ -209,7 +210,8 @@ class EvalRecorder:
                 "n_action_steps": policy.config.n_action_steps,
                 "num_steps": policy.config.num_steps,
             }
-            hook_only = self.rtc_settings is None and (self.critic_settings or {}).get("guidance") is not None
+            hook_only = self.rtc_settings is None and ((self.critic_settings or {}).get("guidance") is not None
+                                                       or self.official_guidance is not None)  # fmt: skip
             if self.rtc_settings is not None or hook_only:
                 from qguided_rtc.guidance.rtc import install_rtc
 
@@ -251,6 +253,8 @@ class EvalRecorder:
             self._ctx.update(suite=task_group, task_id=task_id, rollout_index=0)
             if self.critic_settings is not None:
                 self._load_task_critic(task_group, task_id)
+            if self.official_guidance is not None:
+                self._load_task_official_guidance(task_group, task_id)
             if torch.cuda.is_available():
                 torch.cuda.reset_peak_memory_stats()
             start = _now_ms()
@@ -295,6 +299,28 @@ class EvalRecorder:
             self.scheduler.scorer = CriticScorer(critic)
         self.critic_info[(suite, task_id)] = {"path": str(Path(cs["checkpoint_dir"]) / f"{suite}_{task_id}" / "critic.pt"),
                                               "which": cs.get("which", "target"), "guidance": guidance}  # fmt: skip
+
+    def _load_task_official_guidance(self, suite: str, task_id: int) -> None:
+        """Official critic (+ AGF guidance network) of this task with the official loaders, as guidance in the Euler loop."""
+        import hashlib
+
+        from qguided_rtc.guidance import agf_official as official
+
+        og = self.official_guidance
+        m = og.get("m") if og["mode"] == "agf" else None
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        critic, net = official.load_official(suite, task_id, m=m, device=device)
+        obj = official.OfficialAGFGuidance(og["mode"], og["weights"][suite], critic, net, horizon=og["horizon"],
+                                           qgf_max_norm=og["qgf_max_norm"])  # fmt: skip
+        self._processor.extra_guidance = obj
+        self.scheduler.guidance = obj
+        critic_path, net_path = official.checkpoint_paths(suite, task_id, m)
+        md5 = lambda p: hashlib.md5(Path(p).read_bytes()).hexdigest()  # noqa: E731
+        self.critic_info[(suite, task_id)] = {
+            "path": str(critic_path), "critic_md5": md5(critic_path), "which": "target",
+            "guidance_net": None if net_path is None else str(net_path), "guidance_net_md5": None if net_path is None else md5(net_path),
+            "guidance": {"type": f"official_{og['mode']}", "m": m, "weight": og["weights"][suite], "qgf_max_norm": og["qgf_max_norm"],
+                         "horizon": og["horizon"]}}  # fmt: skip
 
     def _wrap_rollout(self, original):
         def rollout(*args, **kwargs):
