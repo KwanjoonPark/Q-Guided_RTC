@@ -1,0 +1,91 @@
+{
+  "passed": true,
+  "checks": {
+    "all_16_runs_present": true,
+    "tasks_match_config": true,
+    "episodes_50": true,
+    "seeds_0_49": true,
+    "max_steps_300": true,
+    "execute_10": true,
+    "weights_match_table10_config": true,
+    "mode_matches": true,
+    "checkpoint_md5_matches_manifest": true,
+    "videos_50_and_match_outcomes": true,
+    "failures_end_at_limit_successes_within": true,
+    "command_matches": true,
+    "official_defaults_unchanged": true,
+    "agf_repo_single_commit_clean": true,
+    "main_repo_clean_in_every_run": true,
+    "single_policy_snapshot_and_environment": true,
+    "launcher_identical_across_main_commits": true
+  },
+  "runs": 16,
+  "episodes": 800,
+  "agf_commits": [
+    "09ed9a9e72ad9d3b13b063029794856ee1317d09"
+  ],
+  "main_commits": [
+    "21c41706a5952ff4e482a6e9320a683f9913e23f",
+    "e4358822af761e583822323af3c991502ab7bd5d"
+  ],
+  "files_changed_between_main_commits": [
+    "configs/external/exp008_agf_official.yaml",
+    "experiments/registry.yaml",
+    "scripts/evaluation/run_exp008_official.py",
+    "src/qguided_rtc/analysis/agf_official_evaluation.py",
+    "src/qguided_rtc/evaluation/official_demo_videos.py",
+    "src/qguided_rtc/guidance/agf_official.py",
+    "tests/unit/test_agf_official_adapter.py"
+  ],
+  "launcher_files": [
+    "scripts/evaluation/run_agf_official.sh",
+    "src/qguided_rtc/utils/egl.py"
+  ],
+  "launcher_files_changed": [],
+  "runs_by_main_commit": {
+    "21c4170": [
+      "agf_m1/libero_10",
+      "agf_m4/libero_10",
+      "none/libero_10",
+      "qgf/libero_10"
+    ],
+    "e435882": [
+      "agf_m1/libero_goal",
+      "agf_m1/libero_object",
+      "agf_m1/libero_spatial",
+      "agf_m4/libero_goal",
+      "agf_m4/libero_object",
+      "agf_m4/libero_spatial",
+      "none/libero_goal",
+      "none/libero_object",
+      "none/libero_spatial",
+      "qgf/libero_goal",
+      "qgf/libero_object",
+      "qgf/libero_spatial"
+    ]
+  },
+  "policy_snapshot": "6721902bc4d61e50a3bfdb11dfb4cb626f05d102",
+  "environment": {
+    "python": "3.12.9",
+    "torch": "2.8.0+cu126",
+    "cuda": "12.6",
+    "lerobot": "0.5.2",
+    "transformers": "5.15.0"
+  },
+  "gpu_by_method": {
+    "none": [
+      0
+    ],
+    "qgf": [
+      1
+    ],
+    "agf_m1": [
+      2
+    ],
+    "agf_m4": [
+      3
+    ]
+  },
+  "first_start": "2026-12-01T11:46:43+09:00",
+  "last_end": "2026-12-01T13:37:47+09:00"
+}

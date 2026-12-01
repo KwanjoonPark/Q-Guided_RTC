@@ -1,0 +1,5 @@
+suite,limit_this_run,limit_official_libero_pro_table,limit_exp002_007,vanilla_successes_of_50,vanilla_successes_within_official_libero_pro_table_limit,vanilla_successes_within_exp002_007_limit,vanilla_success_step_max,vanilla_successes_in_last_50_steps,exp002_base_s10_suite_sr,exp002_base_s10_suite_sr_if_cut_at_300,exp002_base_s10_task0_successes_of_10,exp002_base_s10_task0_successes_by_300
+libero_spatial,300,220,280,36,35.0,36.0,225,0,0.76,0.76,10,10
+libero_object,300,280,280,44,44.0,44.0,252,1,0.91,0.91,9,9
+libero_goal,300,300,300,39,39.0,39.0,261,1,0.86,0.86,10,10
+libero_10,300,520,520,7,N/A,N/A,295,7,0.71,0.6,4,3

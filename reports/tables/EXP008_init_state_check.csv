@@ -1,0 +1,5 @@
+suite,same_episode_pairs_predicted_same,same_max_diff,same_episode_pairs_predicted_different,different_min_diff,rule_separates_all_pairs,other_episode_same_predicted_state_pairs,other_episode_same_state_max_diff,other_episode_same_state_min_diff,episodes_all_four_methods_share_init_state
+libero_spatial,207,0.4865519106388092,93,3.131657838821411,True,266,3.8238117694854736,1.2993978261947632,24
+libero_object,87,0.6760151982307434,213,2.076024293899536,True,291,0.8697306513786316,0.057830810546875,1
+libero_goal,133,0.4890238344669342,167,2.4425556659698486,True,241,5.565012454986572,2.693023681640625,8
+libero_10,178,0.8591715693473816,122,5.00055456161499,True,183,0.7818806767463684,0.3152211606502533,16

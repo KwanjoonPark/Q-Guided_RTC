@@ -1,0 +1,13 @@
+method,suite,rollout_gpu,values_compared,max_abs_diff,identical
+qgf,libero_spatial,1,"q_last, q_mean, qgf_norm_mean",0.0,True
+agf_m1,libero_spatial,2,agf_norm_mean,0.0,True
+agf_m4,libero_spatial,3,agf_norm_mean,0.0,True
+qgf,libero_object,1,"q_last, q_mean, qgf_norm_mean",0.0,True
+agf_m1,libero_object,2,agf_norm_mean,0.0,True
+agf_m4,libero_object,3,agf_norm_mean,0.0,True
+qgf,libero_goal,1,"q_last, q_mean, qgf_norm_mean",0.0,True
+agf_m1,libero_goal,2,agf_norm_mean,0.0,True
+agf_m4,libero_goal,3,agf_norm_mean,0.0,True
+qgf,libero_10,1,"q_last, q_mean, qgf_norm_mean",0.0,True
+agf_m1,libero_10,2,agf_norm_mean,0.0,True
+agf_m4,libero_10,3,agf_norm_mean,0.0,True

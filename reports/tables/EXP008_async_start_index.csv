@@ -1,0 +1,6 @@
+arm,chunks,start_index_ge_10,guided_actions_executed_per_chunk,start_index_min,start_index_max
+naive_s50,2849,0.8073008073008073,0.1926991926991927,9,12
+naive_s25,3516,1.0,0.0,10,12
+naive_s10,8640,1.0,0.0,10,13
+rtcid_s25,3487,1.0,0.0,10,14
+rtcid_s10,8110,1.0,0.0,10,14

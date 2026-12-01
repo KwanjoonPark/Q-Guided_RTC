@@ -1,0 +1,17 @@
+suite,method,episodes,distinct_init_states,init_states_repeated,init_states_never_visited,resets
+libero_spatial,none,50,35,15,15,86
+libero_spatial,qgf,50,35,15,15,87
+libero_spatial,agf_m1,50,37,13,13,86
+libero_spatial,agf_m4,50,33,17,17,86
+libero_object,none,50,35,15,15,94
+libero_object,qgf,50,28,22,22,96
+libero_object,agf_m1,50,40,10,10,93
+libero_object,agf_m4,50,37,13,13,93
+libero_goal,none,50,37,13,13,89
+libero_goal,qgf,50,40,10,10,92
+libero_goal,agf_m1,50,42,8,8,89
+libero_goal,agf_m4,50,35,15,15,92
+libero_10,none,50,44,6,6,57
+libero_10,qgf,50,45,5,5,56
+libero_10,agf_m1,50,45,5,5,57
+libero_10,agf_m4,50,45,5,5,56
