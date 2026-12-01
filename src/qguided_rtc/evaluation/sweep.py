@@ -102,6 +102,18 @@ def arm_names(cfg: dict[str, Any]) -> list[str]:
     return [a["name"] for a in sweep_arms(cfg)]
 
 
+def select_arms(cfg: dict[str, Any], names: str | None) -> dict[str, Any]:
+    """The config restricted to the comma-separated arm names (None: all arms); the other arms stay pending for a later call."""
+    if not names:
+        return cfg
+    wanted = [n for n in names.split(",") if n]
+    unknown = [n for n in wanted if n not in arm_names(cfg)]
+    if unknown:
+        raise ValueError(f"unknown arms {unknown}; the config has {arm_names(cfg)}")
+    arms = [a for a in sweep_arms(cfg) if a["name"] in wanted]
+    return {**cfg, "sweep": {**{k: v for k, v in cfg["sweep"].items() if k != "methods"}, "arms": arms}}
+
+
 def arm_overrides(arm: dict[str, Any]) -> list[str]:
     values = {"method.name": arm["name"], **arm["set"]}
     return [f"{k}={json.dumps(v) if isinstance(v, (list, dict)) else v}" for k, v in values.items()]
@@ -261,9 +273,10 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--dry-run", action="store_true")
     cli.add_argument("--list-tasks", action="store_true", help="write reports/tables/<EXP>_libero_tasks.{csv,md}")
     cli.add_argument("--max-attempts", type=int, default=2)
+    cli.add_argument("--arms", help="comma-separated arm names: run only these arms now (the others stay pending)")
     args = cli.parse_args(argv)
 
-    cfg = load_experiment_config(args.config)
+    cfg = select_arms(load_experiment_config(args.config), args.arms)
     tasks = list_suite_tasks(cfg["eval"]["suites"])
     if args.list_tasks:
         out = write_task_table(cfg, tasks)

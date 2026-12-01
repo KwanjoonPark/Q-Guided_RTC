@@ -85,3 +85,16 @@ def test_episode_sampling_seed_is_stable_and_distinct():
     seeds = {episode_sampling_seed(42, s, t, e) for s in ("libero_spatial", "libero_10") for t in range(10)
              for e in range(10)}
     assert len(seeds) == 200 and all(0 <= x < 2**31 for x in seeds)
+
+
+def test_sweep_can_be_restricted_to_some_arms():
+    from qguided_rtc.evaluation import sweep
+
+    cfg = {"sweep": {"gpus": [0], "arms": [{"name": "a", "method": "sync", "set": {}}, {"name": "b", "method": "sync", "set": {"x": 1}},
+                                           {"name": "c", "method": "rtc_identity"}]}}  # fmt: skip
+    assert sweep.select_arms(cfg, None) is cfg
+    picked = sweep.select_arms(cfg, "c,a")
+    assert sweep.arm_names(picked) == ["a", "c"] and sweep.arm_names(cfg) == ["a", "b", "c"]  # config order, original untouched
+    assert picked["sweep"]["gpus"] == [0]
+    with pytest.raises(ValueError):
+        sweep.select_arms(cfg, "a,missing")
