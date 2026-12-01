@@ -1,0 +1,34 @@
+# EXP009 correctness / smoke run before the benchmark: task 0 of each suite, episodes 0-1, on the official AGF base
+# policy in our LeRobot v0.7.0 pipeline. Arms: Vanilla, official QGF and AGF M=4 at the Table 10 weights, and both
+# guidance paths at weight 0, which must reproduce Vanilla action for action (hook, autograd context and checkpoint
+# loading change nothing by themselves). Same protocol as exp009_official_guidance.yaml otherwise.
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3   (one job per GPU; resumable)
+experiment_id: EXP009
+run_tag: verify
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: sync}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # the checkpoint's input size and the official evaluation's render size (v0.7.0 default: 360)
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 2
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: vanilla_s10, method: sync, set: {method.execution.horizon: 10, method.execution.warmup_calls: 2}}
+    - {name: qgf_s10, method: official_qgf, set: {}}
+    - {name: agf_m4_s10, method: official_agf, set: {}}
+    - {name: qgf_w0_s10, method: official_qgf, set: {method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: agf_m4_w0_s10, method: official_agf, set: {method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}

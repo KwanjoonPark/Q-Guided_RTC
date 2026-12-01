@@ -1,0 +1,28 @@
+# Official AGF (particle-averaged variant M = 4) of the AGF repository (third_party/reference_impl/agf @ 09ed9a9,
+# read-only) in our synchronous chunk scheduler: the official guidance network of each task (checkpoints/agf_official,
+# official loader; its image encoder is the task critic's) and the official sampling rule through
+# qguided_rtc.guidance.agf_official (verified against the official sampler in EXP008): g = GuidanceNet(images, x_t, t),
+# non-zero on chunk indices 0-9 x action dims 0-6 only, scaled by min(1, |v| / |g|) on that region, v' = v - w g at
+# every flow step (constant weight schedule). Base policy: configs/policy/smolvla_hf_libero.yaml only (K36).
+name: official_agf
+execution:                 # qguided_rtc.execution.chunk_scheduler (definitions in its docstring)
+  mode: sync
+  horizon: 10              # s = the official evaluation's n_action_steps = the guidance horizon
+  delay: 0
+  delay_source: fixed
+  control_hz: 20
+  delay_buffer: 10
+  initial_delay: null
+  warmup_calls: 2          # untimed predictions before the process's first timed chunk (as EXP005-EXP007)
+rtc:
+  enabled: false
+critic:                    # not used: the official checkpoints are located by suite / task (guidance.agf_official)
+  checkpoint_dir: null
+  which: target
+guidance:
+  type: official_agf
+  m: 4                     # checkpoint variant: agf/smolvla_libero/<suite>_<task>/m4/ckpt_step_5000.pt
+  weights: {libero_spatial: 4.0, libero_object: 2.0, libero_goal: 4.0, libero_10: 4.0}   # AGF paper Table 10 (suite level)
+  qgf_max_norm: 1.0        # not used by AGF
+  horizon: 10
+policy_overrides: {}

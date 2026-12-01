@@ -1,0 +1,32 @@
+# SmolVLA checkpoint of the official AGF code (base policy of its critics and guidance networks), through LeRobot v0.7.0.
+# A different model from configs/policy/smolvla.yaml (lerobot/smolvla_libero): see docs/known_issues.md K36.
+# `expected` lists values read from the checkpoint's config.json and is asserted at load time
+# (qguided_rtc.evaluation.libero_eval.check_policy_expectations).
+name: smolvla_hf_libero
+checkpoint:
+  repo_id: HuggingFaceVLA/smolvla_libero
+  revision: 6721902bc4d61e50a3bfdb11dfb4cb626f05d102    # snapshot used by the official AGF runs of EXP008
+  libero_finetuned: true
+device: cuda
+# LIBERO env emits observation.images.{image,image2}: the names this checkpoint was trained on (no renaming).
+rename_map: {}
+expected:
+  chunk_size: 50            # actions predicted per chunk
+  n_action_steps: 1         # checkpoint value; not used: the chunk scheduler decides what is executed
+  num_steps: 10             # Euler flow-matching integration steps
+  n_obs_steps: 1
+  vlm_model_name: HuggingFaceTB/SmolVLM2-500M-Instruct
+  num_vlm_layers: 0         # 0 = all VLM layers
+  num_expert_layers: -1
+  expert_width_multiplier: 0.5
+  attention_mode: cross_attn
+  self_attn_every_n_layers: 2
+  max_action_dim: 32
+  max_state_dim: 32
+  resize_imgs_with_padding: [512, 512]
+  tokenizer_max_length: 48
+  pad_language_to: longest
+  use_cache: true
+  use_amp: false
+  compile_model: false
+  rtc_config: null

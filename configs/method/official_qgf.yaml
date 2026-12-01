@@ -1,0 +1,27 @@
+# Official QGF of the AGF repository (third_party/reference_impl/agf @ 09ed9a9, read-only) in our synchronous chunk
+# scheduler: the official critic of each task (checkpoints/agf_official, loaded with the official loader) and the
+# official sampling rule through qguided_rtc.guidance.agf_official (verified against the official sampler in EXP008):
+# g = dQ/dx_t at the Tweedie estimate, on chunk indices 0-9 x action dims 0-6, region norm clipped to qgf_max_norm
+# (absolute), v' = v - w g at every flow step. The released loop over the 10 critic members is used (no vmap).
+# Base policy: configs/policy/smolvla_hf_libero.yaml only (the critics belong to that policy, K36).
+name: official_qgf
+execution:                 # qguided_rtc.execution.chunk_scheduler (definitions in its docstring)
+  mode: sync
+  horizon: 10              # s = the official evaluation's n_action_steps = the critic horizon
+  delay: 0
+  delay_source: fixed
+  control_hz: 20
+  delay_buffer: 10
+  initial_delay: null
+  warmup_calls: 2          # untimed predictions before the process's first timed chunk (as EXP005-EXP007)
+rtc:
+  enabled: false
+critic:                    # not used: the official checkpoints are located by suite / task (guidance.agf_official)
+  checkpoint_dir: null
+  which: target
+guidance:
+  type: official_qgf
+  weights: {libero_spatial: 2.0, libero_object: 1.0, libero_goal: 4.0, libero_10: 1.0}   # AGF paper Table 10 (suite level)
+  qgf_max_norm: 1.0        # official default (--qgf_max_norm)
+  horizon: 10              # critic horizon (official default for SmolVLA)
+policy_overrides: {}

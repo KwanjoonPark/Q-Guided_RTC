@@ -1,0 +1,39 @@
+# EXP009: controlled benchmark of the official QGF and AGF (M = 4) on the official AGF base policy
+# (HuggingFaceVLA/smolvla_libero) in our evaluation pipeline: all 40 LIBERO tasks x 10 episodes, ideal sync, s = 10 of a
+# 50-action chunk, 10 flow steps, seed 42. Protocol of EXP002: fresh env per task, episode k = init state k, the same
+# reset seed and sampling seed for every method, suite step limits 280 / 280 / 300 / 520. Guidance = the released
+# implementation at the paper's Table 10 suite-level weights (configs/method/official_{qgf,agf}.yaml); no weight sweep,
+# no norm matching, no vmap. Vanilla is evaluated anew (EXP002's base policy is a different model).
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3   (one job per GPU; resumable)
+experiment_id: EXP009
+run_tag: main
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: sync}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # the checkpoint's input size and the official evaluation's render size (v0.7.0 default: 360)
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null             # all 40 tasks: 3 arms x 400 = 1,200 episodes
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: vanilla_s10, method: sync, set: {method.execution.horizon: 10, method.execution.warmup_calls: 2}}
+    - {name: qgf_s10, method: official_qgf, set: {}}
+    - {name: agf_m4_s10, method: official_agf, set: {}}
+latency_benchmark:           # python -m qguided_rtc.evaluation.latency_benchmark --config <this file> --set eval.task_ids=[0] (one idle GPU)
+  variants: [base_inference_mode, official_qgf, official_agf]
+  n_warmup: 5
+  n_timed: 50
+  delay: 10

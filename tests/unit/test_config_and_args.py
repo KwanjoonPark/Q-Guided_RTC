@@ -33,8 +33,11 @@ def test_experiment_configs_compose(path, tmp_path):
     assert f"--policy.pretrained_revision={cfg['policy']['checkpoint']['revision']}" in args
     assert f"--seed={cfg['seed']}" in args
     rename = json.loads(next(a for a in args if a.startswith("--rename_map=")).split("=", 1)[1])
-    assert rename == {"observation.images.image": "observation.images.camera1",
-                      "observation.images.image2": "observation.images.camera2"}
+    camera_map = {"observation.images.image": "observation.images.camera1", "observation.images.image2": "observation.images.camera2"}
+    # lerobot/smolvla_libero was trained on camera1 / camera2; the official AGF base policy on the env's own names
+    assert rename == ({} if cfg["policy"]["name"] == "smolvla_hf_libero" else camera_map)
+    if cfg["policy"]["name"] == "smolvla_hf_libero":  # that checkpoint's input size, not LeRobot v0.7.0's 360 default
+        assert "--env.observation_height=256" in args and "--env.observation_width=256" in args
     overrides = cfg["method"].get("policy_overrides") or {}
     assert [a for a in args if a.startswith("--policy.") and "path" not in a and "revision" not in a
             and "device" not in a] == [f"--policy.{k}={v}" for k, v in overrides.items()]

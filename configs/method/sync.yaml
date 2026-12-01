@@ -9,6 +9,7 @@ execution:                 # qguided_rtc.execution.chunk_scheduler (definitions 
   delay_buffer: 10         # measured mode: RTC guides with d_est = max of the last 10 delays (paper Alg. 1, b = 10)
   initial_delay: null      # measured mode: first estimate (null -> delay)
   first_chunk_noise_seed: null  # critic validation: first chunk from a fixed noise seed (EXP004 candidates)
+  warmup_calls: 0          # untimed predictions before the process's first timed chunk (EXP009 sets 2, as EXP005-EXP007 do)
 rtc:
   enabled: false
 critic:                    # optional task-specific critic for scoring every chunk (EXP004); null = no critic
