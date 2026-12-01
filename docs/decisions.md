@@ -359,3 +359,24 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   the protocol.
 - Result: EXP006 chunk latency 487–491 ms mean / 541–542 ms p95 vs EXP005's 489–497 / 556–565 ms; d = 10.3 vs 10.4–10.5
   steps mean. No inflation from the fourth job.
+
+## D35 — Asynchronous execution under measured latency (2026-12-01, EXP007)
+
+- First chunk: with `first_chunk_delay` (now allowed for naive_async / rtc), the robot holds while it is computed and
+  then executes it from index 0 (the paper's A_init is computed before the robot moves). Later chunks keep EXP003's
+  rules: requested when the current chunk reaches index s, switched in at release, started at index d (time alignment).
+- No clipping of measured delays. A late chunk (d > s) starts at index d >= s, so the next request is made at once and
+  the effective re-planning interval becomes d. On buffer underflow (current chunk exhausted before release; always at
+  s = H) the controller holds and the new chunk still starts at index d (EXP003 semantics, K34). Starting at index 0
+  instead would make naive S50 identical to delayed sync S50.
+- RTC-Identity unchanged from EXP003 (LeRobot `RTCProcessor`, β = 5, exp mask). The prefix is the unexecuted rest of the
+  current chunk and its length is the guided region. d_est = max(last 10 measured delays), initial 10 (as EXP003 E); the
+  held first chunk's delay is not fed to the estimator, as before. A deadline miss is d > d_est for a guided chunk. Late
+  chunks, re-plan interval and observation-to-action age are recorded per episode.
+
+## D36 — One action-budget rollout; the time-constrained outcome is its cut at L (2026-12-01, EXP007)
+
+- EXP007 runs only the action-budget rollout. The time-constrained result (EXP005's rule) is the same rollout cut at L
+  env steps, and SR(T) comes from the recorded success times. This is valid because execution before the end does not
+  depend on the timeout rule: verified identical action for action for delayed sync (EXP006 check 3) and for naive async
+  / RTC-Identity (EXP007, 40 / 40 episodes, fixed d = 10, s = 10, Object / Long task 0).

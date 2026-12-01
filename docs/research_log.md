@@ -241,3 +241,32 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
 - Videos: 1,200 annotated demo videos (+ 100 verify) with env step / action budget / hold counters in
   `outputs/EXP006/demo_videos/`; comparison videos (AB-DS S50 / S25 / S10, EXP005 vs EXP006 2 × 3, EXP002 / EXP005 /
   EXP006 3 × 3, EXP005-failure → EXP006-success recoveries) in `outputs/EXP006/comparison_videos/`.
+
+## 2026-12-01 — EXP007 naive async and RTC-Identity with measured latency
+
+- 2,000 episodes: naive async at s = 50 / 25 / 10 and RTC-Identity at s = 25 / 10. Settings: measured latency only,
+  first chunk held then index 0, EXP006's action budget (actions run while a chunk is computed count). EXP003's
+  scheduler and RTC unchanged otherwise (D35). The time-constrained outcome and SR(T) are derived from the same rollout (D36).
+- Correctness (`exp007_verify_*.yaml`, 140 episodes; `scratch/check_exp007_correctness.py`):
+  - EXP003 Experiment A reproduced: RTC-Identity bitwise 10 / 10; naive 9 / 10, the tenth a render-noise split (K24).
+  - Both timeout rules execute identically up to the time-constrained end (40 / 40).
+  - Invariants on all 2,000 main episodes: 0 violations (counters, termination, first chunk, index-d alignment,
+    request rule, d = ceil(latency × 20), RTC d_est recomputed, underflow, frames).
+- Results, S50 / S25 / S10 (400 paired episodes each):
+  - naive 13.0 / 58.0 / 63.2 %, RTC-Id – / 59.0 / 58.0 %, vs AB-DS 60.5 / 71.5 / 78.5 % and sync 61.3 / 75.8 / 81.0 %.
+  - AB-DS → async: −12.5 to −20.5 pts at s = 25 / 10 (Holm < 0.001), concentrated in Long (42–46 vs 72–76 %).
+  - Naive → RTC: +1.0 (S25) and −5.2 pts (S10, Holm 0.074). Naive S25 → S10: +5.2 (Holm 0.125).
+  - Under the time-constrained rule naive S10 beats EXP005's delayed sync S10 (63.2 vs 56.0 %, Holm 0.025).
+- Real time:
+  - Hold ratio 4–5 % (first chunk only) vs 30–51 % for AB-DS; completion of successes 7.3–7.6 s, the same as ideal sync.
+  - Observation-to-action age is unchanged (15.5 / 17.1 vs 14.8 steps at S10): async removes the waiting, not the
+    staleness.
+  - RTC-Identity: +45–52 ms per chunk, so every chunk is late at s = 10 and 10–19 % of guided chunks miss (K35).
+    Chunk-switch jump falls to the within-chunk level (0.25–0.31 vs 0.70–1.07 naive).
+  - Naive S50: underflow every chunk; time alignment skips the first d actions (K34).
+  - SR(T): async is ahead up to ≈ 15–22 s; AB-DS after that.
+- Videos: 2,000 + 140 annotated demo videos in `outputs/EXP007/demo_videos/`. Asynchronous runs show execution and
+  inference badges side by side, plus deadline miss and buffer state. 43 comparison videos are in
+  `outputs/EXP007/comparison_videos/`.
+- Session note: the Claude Code session restarted while the main sweep ran. The sweep (`setsid`) was unaffected:
+  20 / 20 jobs, exit 0, finished 05:22.
