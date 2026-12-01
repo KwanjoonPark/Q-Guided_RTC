@@ -70,3 +70,8 @@ Status legend: **open** (unresolved / limitation), **mitigated** (workaround in 
 - Annotated demo videos were stored in `demo_videos/` while `videos/` held LeRobot's raw renders, and the Phase 0.5
   report did not say where to look. New runs put the annotated file in `videos/` (raw in `videos_raw/`); all demos are
   collected per experiment in `outputs/<EXP>/demo_videos/` with `index.csv`.
+- EXP008: the adapter comparison, run in our environment at 16:41, imported the official AGF modules without
+  `PYTHONDONTWRITEBYTECODE` and left two `__pycache__` directories in `third_party/reference_impl/agf` (untracked files:
+  a later run would have recorded that repository as dirty). Found in the final check, removed, and the adapter now
+  imports the official code with `sys.dont_write_bytecode` set. Every output with AGF provenance (rollouts 11:46–13:37,
+  reference 16:17, latency benchmark from 16:23) was started before 16:41 and records a clean repository.
