@@ -40,7 +40,10 @@ from qguided_rtc.evaluation.demo_video import (BG, DIM, FAILURE_COLOR, FG, STATU
 from qguided_rtc.evaluation.stop_and_go_video import EXEC_COLOR, GAP, INFER_COLOR, PANEL, StreamWriter, header
 
 FPS = 20
-STRIP_H = 164  # label row + up to six text lines (the sixth: value guidance of an asynchronous panel, EXP010)
+# Strip above each panel: label row, badge row, up to seven text lines. The badges have their own row because a long
+# condition name does not fit next to three of them; the scheduler line of a guided asynchronous panel (EXP010) is split
+# before its value-guidance part because it does not fit in one line of a panel.
+STRIP_H, BADGE_Y, TEXT_Y = 210, 34, 64
 import qguided_rtc
 
 REPO_ROOT = Path(qguided_rtc.__file__).resolve().parents[2]
@@ -176,10 +179,10 @@ def panel_image(raw: np.ndarray, label: str, info: dict, k: int) -> Image.Image:
     x = PANEL - 10
     for name in [status, *([] if ended else st.get("badges", []))]:  # right to left: execution, inference, miss
         bw = d.textlength(name, font=bf) + 14
-        d.rounded_rectangle([x - bw, 7, x, 31], radius=6, fill=colors[name])
-        d.text((x - bw + 7, 10), name, fill=(15, 15, 18), font=bf)
+        d.rounded_rectangle([x - bw, BADGE_Y, x, BADGE_Y + 24], radius=6, fill=colors[name])
+        d.text((x - bw + 7, BADGE_Y + 3), name, fill=(15, 15, 18), font=bf)
         x -= bw + 6
-    d.text((10, 6), label, fill=FG, font=_fit(d, label, x - 16, 19, bold=True))
+    d.text((10, 6), label, fill=FG, font=_fit(d, label, PANEL - 20, 19, bold=True))
     t = info["n"] / FPS if ended else k / FPS
     budget = info.get("action_budget")
     step_line = (f"env step {st['step']} · action {st['actions']} / {budget} · hold {st['holds']}   ·   {t:6.2f} s" if budget
@@ -189,9 +192,11 @@ def panel_image(raw: np.ndarray, label: str, info: dict, k: int) -> Image.Image:
              f"policy calls {st['calls']}   ·   current latency {st['latency']:.0f} ms   ·   delay {st['delay']} steps",
              f"cumulative hold {info['total_hold'] if ended else st['hold']:.2f} s"]  # fmt: skip
     if not ended:
-        lines += [st[key] for key in ("text2", "text3") if st.get(key)]
+        for key in ("text2", "text3"):
+            head, sep, tail = (st.get(key) or "").partition(" · value")
+            lines += [x for x in (head, "value" + tail if sep else "") if x]
     for i, txt in enumerate(lines):
-        d.text((10, 40 + 20 * i), txt, fill=FG if i == 1 else DIM, font=_fit(d, txt, PANEL - 20, 15, bold=i == 1))
+        d.text((10, TEXT_Y + 20 * i), txt, fill=FG if i == 1 else DIM, font=_fit(d, txt, PANEL - 20, 15, bold=i == 1))
     video = Image.fromarray(raw).resize((PANEL, PANEL), Image.Resampling.BICUBIC)
     if ended:
         a = info["states"][-1]["actions"]
