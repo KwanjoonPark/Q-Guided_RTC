@@ -1,0 +1,62 @@
+# EXP010 Phase C verification 1 (task 0 of each suite x 2 episodes), fixed delays = one delay schedule for every arm:
+#   C0 mask-only diagnostic   rtc_*_hm_s10_d18: the fixed window 0-9 lies inside the 18 frozen indices -> no value guidance
+#                             is left on later chunks; rtc_*_hm_s10_d5: indices 0-4 masked, 5-9 kept
+#   C1 delay-aligned          rtc_*_da_s10_d18: window 18-27, nothing on the frozen indices
+#   d_est = 0                 rtc_*_da_s10_d0 = rtc_*_s10_d0 (the simple sum of Phase B)
+#   weight 0                  rtc_*_da_w0_s10_d18 = rtc_s10_d18 (RTC-Identity alone)
+# Arms of an equality are run twice (<arm>_rerun records the policy's input images): an episode passes when some run of
+# one arm equals some run of the other, or when its split between the recorded runs is a verified render-noise split (K24).
+# Hard mask (guidance.hard_mask): v = v_base + c_rtc + m * c_value with m = 0 on RTC's frozen indices (the first d_est
+# indices of the chunk, d_est = the delay estimate RTC is given when the chunk is requested) and m = 1 on the intermediate
+# and new indices. Delay-aligned window (guidance.window delay_aligned): the value guidance acts on chunk indices
+# [d_est, d_est + 10) instead of [0, 10): the official critic / guidance network receive that window in place of the first
+# 10 actions and their gradient / output is put back on those indices. The first chunk of an episode (no RTC prefix) keeps
+# indices 0-9. A window that does not fit the chunk is omitted and counted. Everything else as Phase B: RTC-Identity
+# (beta = 5, exponential mask), Table 10 weights, released clip / clamp, measured latency, action budget.
+# The official critics and guidance networks were trained on the first 10 actions after the observation; feeding them a
+# shifted window is a distribution shift, and this is not a time-aligned critic. No re-training, no future observation.
+experiment_id: EXP010
+run_tag: verify_c_fixed
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: rtc_identity}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 2
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+  record_observations: false   # true in the *_rerun arms
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: rtc_qgf_hm_s10_d18, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_hm_s10_d18, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_hm_s10_d5, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.execution.horizon: 10, method.execution.delay: 5, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_hm_s10_d5, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.execution.horizon: 10, method.execution.delay: 5, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_da_s10_d18, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_da_s10_d18, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_s10_d0, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_da_s10_d0, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_s10_d0, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_da_s10_d0, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_da_w0_s10_d18, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: rtc_agf_m4_da_w0_s10_d18, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: rtc_s10_d18, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_s10_d0_rerun, method: official_qgf, set: {output.record_observations: true, method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_da_s10_d0_rerun, method: official_qgf, set: {output.record_observations: true, method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_s10_d0_rerun, method: official_agf, set: {output.record_observations: true, method.execution.mode: rtc, method.rtc.enabled: true, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_da_s10_d0_rerun, method: official_agf, set: {output.record_observations: true, method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_da_w0_s10_d18_rerun, method: official_qgf, set: {output.record_observations: true, method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: rtc_agf_m4_da_w0_s10_d18_rerun, method: official_agf, set: {output.record_observations: true, method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.guidance.weights.libero_spatial: 0.0, method.guidance.weights.libero_object: 0.0, method.guidance.weights.libero_goal: 0.0, method.guidance.weights.libero_10: 0.0}}
+    - {name: rtc_s10_d18_rerun, method: rtc_identity, set: {output.record_observations: true, method.execution.horizon: 10, method.execution.delay: 18, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}

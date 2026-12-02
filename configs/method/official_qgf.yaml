@@ -31,4 +31,6 @@ guidance:
   weights: {libero_spatial: 2.0, libero_object: 1.0, libero_goal: 4.0, libero_10: 1.0}   # AGF paper Table 10 (suite level)
   qgf_max_norm: 1.0        # official default (--qgf_max_norm)
   horizon: 10              # critic horizon (official default for SmolVLA)
+  hard_mask: false         # EXP010 Phase C, with RTC only: no value guidance on RTC's frozen indices (the first d_est of the chunk)
+  window: fixed            # fixed: chunk indices 0-9 | delay_aligned (with RTC): indices d_est .. d_est + 9, the first chunk keeps 0-9
 policy_overrides: {}

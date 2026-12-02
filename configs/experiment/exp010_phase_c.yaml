@@ -1,0 +1,49 @@
+# EXP010 Phase C: RTC-Identity + official QGF / AGF M=4 with a delay-aligned hard mask (C1), 4 conditions x 40 tasks x 10
+# episodes = 1,600 episodes, next to Phase B's simple sum (rtc_qgf_*, rtc_agf_m4_*) and Phase A's RTC-Identity (rtc_*).
+# Hard mask (guidance.hard_mask): v = v_base + c_rtc + m * c_value with m = 0 on RTC's frozen indices (the first d_est
+# indices of the chunk, d_est = the delay estimate RTC is given when the chunk is requested) and m = 1 on the intermediate
+# and new indices. Delay-aligned window (guidance.window delay_aligned): the value guidance acts on chunk indices
+# [d_est, d_est + 10) instead of [0, 10): the official critic / guidance network receive that window in place of the first
+# 10 actions and their gradient / output is put back on those indices. The first chunk of an episode (no RTC prefix) keeps
+# indices 0-9. A window that does not fit the chunk is omitted and counted. Everything else as Phase B: RTC-Identity
+# (beta = 5, exponential mask), Table 10 weights, released clip / clamp, measured latency, action budget.
+# The official critics and guidance networks were trained on the first 10 actions after the observation; feeding them a
+# shifted window is a distribution shift, and this is not a time-aligned critic. No re-training, no future observation.
+# Episodes, seeds, action budget and delay protocol: exactly those of exp010_phase_a.yaml / exp010_phase_b.yaml.
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3   (one job per GPU; resumable)
+# Latency microbenchmark (one idle GPU): python -m qguided_rtc.evaluation.latency_benchmark --config <this file> \
+#   --set eval.task_ids=[0] method.execution.horizon=10
+experiment_id: EXP010
+run_tag: phase_c
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: rtc_identity}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null             # all 40 tasks
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: rtc_qgf_da_s10, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 25, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_qgf_da_s25, method: official_qgf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 25, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_da_s10, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 21, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_agf_m4_da_s25, method: official_agf, set: {method.execution.mode: rtc, method.rtc.enabled: true, method.guidance.hard_mask: true, method.guidance.window: delay_aligned, method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 21, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+latency_benchmark:           # same GPU, inputs and noise for every variant; prefix = previous chunk[s:], d = delay
+  variants: [base_inference_mode, rtc_identity, rtc_official_qgf, rtc_official_qgf_da, rtc_official_agf, rtc_official_agf_da]
+  n_warmup: 5
+  n_timed: 50
+  delay: 18
+  collect_corrections: true
