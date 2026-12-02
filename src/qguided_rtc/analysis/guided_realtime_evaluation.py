@@ -28,15 +28,20 @@ Gate (`--gate-only`, also the first step of the full analysis), per config:
               and every recorded observation before the first differing chunk identical, the proprioceptive state of
               that chunk identical, and its input images different. Every split is listed, with this evidence where
               both runs were recorded; the pairs of identical configurations give the rate of such splits.
-Full analysis (no --gate-only; --source main reads EXP009's main run + exp010_phase_a + exp010_phase_b, whatever of
-them exists; --source verify reads exp010_verify_measured, to test the pipeline): 22 conditions = execution (ideal sync,
-action-budget delayed sync, naive async, RTC-Identity) x guidance (none, QGF, AGF M=4) x s (10, 25); ideal sync with
-guidance exists at s = 10 only (EXP009). One action-budget rollout per episode; the time-constrained outcome is the
-same rollout cut at the suite limit L in env steps, and SR(T) comes from the recorded success times.
+Full analysis (no --gate-only; --source main reads EXP009's main run + exp010_phase_a + exp010_phase_b + exp010_phase_c,
+whatever of them exists; --source verify reads exp010_verify_measured + exp010_verify_c_measured, to test the pipeline):
+22 conditions = execution (ideal sync, action-budget delayed sync, naive async, RTC-Identity) x guidance (none, QGF,
+AGF M=4) x s (10, 25); ideal sync with guidance exists at s = 10 only (EXP009); Phase C adds RTC-Identity + QGF / AGF
+M=4 with the delay-aligned hard mask (and, in the verify source, the mask-only diagnostic). Arms listed under
+`sweep.not_run` of a config were dropped from the plan and are not expected by the gate; tables and figures hold the
+conditions that exist. One action-budget rollout per episode; the time-constrained outcome is the same rollout cut at
+the suite limit L in env steps, and SR(T) comes from the recorded success times.
 Tables: master metrics, suite / task success, paired comparisons (exact McNemar, Holm per family, bootstrap over
 tasks) for the action-budget and the time-constrained outcome, paired completion, RTC x value interaction, real-time
 quantities, latency (rollouts, and the separate microbenchmark), guidance and correction statistics (first chunk vs
-later chunks), guidance-execution alignment, shadow probe (verify run).
+later chunks), guidance-execution alignment with the guidance utilization rate (GUR), shadow probe (verify run), RTC +
+value guidance variants (simple sum / mask only / delay-aligned), delay-estimate error and GUR by that error, Q of the
+critic's window in the QGF conditions.
 Outputs: reports/tables/EXP010_*.{md,csv,json}, reports/figures/EXP010_fig1-12 (+ _data.csv)
 Usage:  python -m qguided_rtc.analysis.guided_realtime_evaluation --config exp010_verify_fixed --gate-only
         python -m qguided_rtc.analysis.guided_realtime_evaluation            # gate of both phases + tables + figures
@@ -59,7 +64,7 @@ from qguided_rtc.analysis.horizon_sweep import _md_table, check_integrity, holm,
 from qguided_rtc.analysis.plotting import GRID, INK, INK_2, METHOD_COLORS, errbar, save, style
 from qguided_rtc.analysis.rtc_evaluation import paired_table
 from qguided_rtc.analysis.official_guidance_evaluation import first_split
-from qguided_rtc.evaluation.sweep import arm_overrides, list_suite_tasks, select_arms, sweep_arms
+from qguided_rtc.evaluation.sweep import arm_overrides, list_suite_tasks, method_runs, select_arms, sweep_arms
 from qguided_rtc.utils.config import load_experiment_config
 
 REPO_ROOT = Path(qguided_rtc.__file__).resolve().parents[2]
@@ -327,8 +332,17 @@ def equalities(stem: str, ep: pd.DataFrame) -> dict:
 
 
 def gate(stem: str, arms: str | None = None) -> tuple[dict, pd.DataFrame, pd.DataFrame, dict]:
-    """Gate of one config; a comma-separated list of arm names restricts it to the arms that have been run so far."""
-    config = select_arms(cfg(stem), arms)
+    """Gate of one config; a comma-separated list of arm names restricts it to the arms that have been run so far.
+
+    Arms listed under `sweep.not_run` of the config (dropped from the plan, never started) are not expected and are reported.
+    """
+    config = cfg(stem)
+    dropped = list(config["sweep"].get("not_run") or [])
+    if not arms and dropped:
+        if any(len(method_runs(config, a)) for a in dropped):
+            raise SystemExit(f"[gate] {stem}: an arm listed under sweep.not_run has runs; remove it from that list")
+        arms = ",".join(a["name"] for a in sweep_arms(config) if a["name"] not in dropped)
+    config = select_arms(config, arms)
     ep, tk, sources = load_sweep(config)
     wanted = config["eval"]["task_ids"]
     tasks = [t for t in list_suite_tasks(config["eval"]["suites"]) if wanted is None or t["task_id"] in wanted]
@@ -336,7 +350,7 @@ def gate(stem: str, arms: str | None = None) -> tuple[dict, pd.DataFrame, pd.Dat
     inv = invariants(ep, config) if len(ep) else {}
     eq = equalities(stem, ep) if len(ep) else {}
     passed = bool(integrity["passed"] and inv and all(v["passed"] for v in inv.values()) and all(c["passed"] for c in eq.values()))
-    report = {"config": stem, "arms": [a["name"] for a in sweep_arms(config)], "passed": passed, "integrity": integrity, "invariants": inv, "equalities": eq,
+    report = {"config": stem, "arms": [a["name"] for a in sweep_arms(config)], "not_run": dropped, "passed": passed, "integrity": integrity, "invariants": inv, "equalities": eq,
               "success": {m: f"{int(g['success'].sum())}/{len(g)}" for m, g in ep.groupby("method", sort=False)} if len(ep) else {}}  # fmt: skip
     return report, ep, tk, config
 
@@ -365,15 +379,20 @@ def print_gate(report: dict) -> None:
 
 # ---------------------------------------------------------------------------------------------- conditions
 EXECS, GUIDES, HORIZONS = ("sync", "ds", "naive", "rtc"), ("", "qgf", "agf_m4"), (10, 25)
+# Phase C (RTC only): the value term with a hard mask on the frozen indices; "hm" keeps the window 0-9 (4-task diagnostic),
+# "da" moves it to [d_est, d_est + 10). As a condition key the variant is part of the guidance: qgf_da, agf_m4_hm, ...
+VARIANTS = {"hm": "mask only", "da": "delay-aligned"}
+VARIANT_GUIDES = tuple(f"{g}_{v}" for v in VARIANTS for g in GUIDES[1:])
+BASE_GUIDE = {**{g: g for g in GUIDES}, **{f"{g}_{v}": g for v in VARIANTS for g in GUIDES[1:]}}
 EXEC_LABEL = {"sync": "Ideal sync", "ds": "AB delayed sync", "naive": "Naive async", "rtc": "RTC-Identity"}
 EXEC_SHORT = {"sync": "Sync", "ds": "AB-DS", "naive": "Naive", "rtc": "RTC"}
 GUIDE_LABEL = {"": "Vanilla", "qgf": "QGF", "agf_m4": "AGF M=4"}
+GUIDE_LABEL.update({f"{g}_{v}": f"{GUIDE_LABEL[g]} ({name})" for v, name in VARIANTS.items() for g in GUIDES[1:]})
 EXEC_COLOR = {"sync": METHOD_COLORS[0], "ds": METHOD_COLORS[2], "naive": "#f2a600", "rtc": "#ee7fac"}  # as EXP006 / EXP007
-GUIDE_COLOR = {"": METHOD_COLORS[0], "qgf": METHOD_COLORS[1], "agf_m4": "#f2a600"}  # as EXP009
-GUIDE_STYLE, GUIDE_MARKER = {"": "-", "qgf": "--", "agf_m4": ":"}, {"": "o", "qgf": "s", "agf_m4": "D"}
-BENCH_OF = {("sync", ""): "base_inference_mode", ("ds", ""): "base_inference_mode", ("naive", ""): "base_inference_mode",
-            ("rtc", ""): "rtc_identity", ("rtc", "qgf"): "rtc_official_qgf", ("rtc", "agf_m4"): "rtc_official_agf",
-            **{(e, "qgf"): "official_qgf" for e in ("sync", "ds", "naive")}, **{(e, "agf_m4"): "official_agf" for e in ("sync", "ds", "naive")}}  # fmt: skip
+GUIDE_COLOR = {"": METHOD_COLORS[0], "qgf": METHOD_COLORS[1], "agf_m4": "#f2a600",  # as EXP009; variants: lighter (hm) / darker (da)
+               "qgf_hm": "#f9b693", "agf_m4_hm": "#f8d27f", "qgf_da": "#a6431a", "agf_m4_da": "#9a6a00"}  # fmt: skip
+GUIDE_STYLE = {"": "-", "qgf": "--", "agf_m4": ":", **{g: "-." for g in VARIANT_GUIDES}}
+GUIDE_MARKER = {"": "o", "qgf": "s", "agf_m4": "D", "qgf_hm": "<", "agf_m4_hm": ">", "qgf_da": "P", "agf_m4_da": "X"}
 
 
 def cond(e: str, g: str, s: int) -> str:
@@ -381,10 +400,13 @@ def cond(e: str, g: str, s: int) -> str:
 
 
 ALL = [(e, g, s) for e in EXECS for g in GUIDES for s in HORIZONS if not (e == "sync" and g and s == 25)]
+ALL += [("rtc", g, s) for g in VARIANT_GUIDES for s in HORIZONS]
 INFO = {cond(e, g, s): {"exec": e, "guide": g, "horizon": s} for e, g, s in ALL}
 LABEL = {m: f"{EXEC_SHORT[i['exec']]}{' + ' + GUIDE_LABEL[i['guide']] if i['guide'] else ''}-S{i['horizon']}" for m, i in INFO.items()}
 PROTO = {m: {"sync": "sync", "ds": "ab", "naive": "naive", "rtc": "rtc"}[i["exec"]] for m, i in INFO.items()}  # names of B.master
-SOURCES = {"main": ["exp009_official_guidance", "exp010_phase_a", "exp010_phase_b"], "verify": ["exp010_verify_measured"]}
+SOURCES = {"main": ["exp009_official_guidance", "exp010_phase_a", "exp010_phase_b", "exp010_phase_c"],
+           "verify": ["exp010_verify_measured", "exp010_verify_c_measured"]}  # fmt: skip
+ERROR_BINS = [(-99, -2, "<= -2"), (-1, -1, "-1"), (0, 0, "0"), (1, 1, "+1"), (2, 2, "+2"), (3, 4, "+3..4"), (5, 99, ">= +5")]  # d_actual - d_est
 F = metrics._fmt
 
 
@@ -430,7 +452,8 @@ def chunk_table(ep: pd.DataFrame) -> pd.DataFrame:
     rows = []
     scalar = ("guided_steps", "guidance_velocity_ratio", "critic_ms", "clip_active_steps", "rtc_steps", "rtc_corr_norm", "rtc_corr_norm_region",
               "rtc_velocity_ratio", "rtc_velocity_ratio_region", "value_corr_norm", "value_velocity_ratio_region", "rtc_value_cosine",
-              "rtc_value_cosine_min", "disp_cosine")  # fmt: skip
+              "rtc_value_cosine_min", "disp_cosine", "value_window_start", "frozen_indices", "value_skipped_steps", "value_corr_norm_premask",
+              "value_corr_norm_applied", "q_tweedie_first", "q_tweedie_last")  # fmt: skip
     for r in ep[ep["trajectory_path"].notna() & (ep["trajectory_path"] != "")].itertuples():
         with np.load(Path(r.run_dir) / r.trajectory_path, allow_pickle=True) as z:
             src, idx = z["executed_source_chunk"], z["executed_chunk_index"]
@@ -439,18 +462,23 @@ def chunk_table(ep: pd.DataFrame) -> pd.DataFrame:
             cols = {k: get(f"chunk_{k}") for k in ("request_step", "latency_ms", "d_actual", "d_est", "start_index", "prefix_len", *scalar)}
             vd, nd, rd, sh = (z[k] if k in z.files else None for k in ("chunk_value_disp_by_index", "chunk_net_disp_by_index",
                                                                        "chunk_rtc_disp_by_index", "chunk_shadow_delta_by_index"))  # fmt: skip
+        last = int(src.max()) if len(src) else -1
         for c in range(nc):
             done = idx[src == c]
+            w = int(cols["value_window_start"][c]) if np.isfinite(cols["value_window_start"][c]) else 0  # the value window is [w, w + REGION)
+            window = np.arange(w, w + REGION)
             row = {"method": r.method, "suite": r.suite, "task_id": r.task_id, "episode_id": r.episode_id, "chunk": c, "first": c == 0,
-                   "executed": int(len(done)), "executed_region": int((done < REGION).sum()), **{k: float(v[c]) for k, v in cols.items()}}  # fmt: skip
+                   "started": bool(len(done)), "after_last_executed": c > last, "executed": int(len(done)),
+                   "executed_region": int(np.isin(window, done).sum()), **{k: float(v[c]) for k, v in cols.items()}}  # fmt: skip
             if vd is not None and np.isfinite(vd[c]).all():
-                mask = np.zeros(vd.shape[1], bool)
-                mask[done[done < vd.shape[1]]] = True
-                row.update(value_disp=float(vd[c].sum()), value_disp_executed=float(vd[c][mask].sum()), net_disp=float(nd[c].sum()),
-                           rtc_disp_region=float(rd[c][: vd.shape[1]].sum()), rtc_disp_executed=float(rd[c][done].sum()) if len(done) else 0.0)  # fmt: skip
+                guided = window[: vd.shape[1]][vd[c] > 0]  # chunk indices whose value term is not zero (a hard mask can remove all of them)
+                hit = np.isin(guided, done)
+                row.update(guided_generated=int(len(guided)), guided_executed=int(hit.sum()), value_disp=float(vd[c].sum()),
+                           value_disp_executed=float(vd[c][guided[hit] - w].sum()), net_disp=float(nd[c].sum()),
+                           rtc_disp_region=float(rd[c][w : w + vd.shape[1]].sum()), rtc_disp_executed=float(rd[c][done].sum()) if len(done) else 0.0)  # fmt: skip
             if sh is not None and np.isfinite(sh[c]).all():
-                rest = np.setdiff1d(np.arange(H), np.concatenate([np.arange(REGION), done]))
-                row.update(shadow_region=float(sh[c][:REGION].mean()), shadow_executed=float(sh[c][done].mean()) if len(done) else np.nan,
+                rest = np.setdiff1d(np.arange(H), np.concatenate([window, done]))
+                row.update(shadow_region=float(sh[c][window[window < H]].mean()), shadow_executed=float(sh[c][done].mean()) if len(done) else np.nan,
                            shadow_rest=float(sh[c][rest].mean()) if len(rest) else np.nan)  # fmt: skip
             rows.append(row)
     out = pd.DataFrame(rows)
@@ -463,14 +491,18 @@ def chunk_table(ep: pd.DataFrame) -> pd.DataFrame:
 # ---------------------------------------------------------------------------------------------- tables
 def comparisons(methods: list[str]) -> dict[str, list[tuple[str, str]]]:
     """Required comparisons by family (only pairs whose two conditions exist)."""
-    fam: dict[str, list[tuple[str, str]]] = {"execution": [], "guidance": [], "guidance_ideal_sync": [], "combined": [], "horizon": []}
+    fam: dict[str, list[tuple[str, str]]] = {"execution": [], "guidance": [], "guidance_ideal_sync": [], "combined": [], "hard_mask": [], "horizon": []}
     for s in HORIZONS:
         fam["execution"] += [(cond("sync", "", s), cond("ds", "", s)), (cond("ds", "", s), cond("naive", "", s)), (cond("naive", "", s), cond("rtc", "", s))]
         for e in EXECS:
             key = "guidance_ideal_sync" if e == "sync" else "guidance"
             fam[key] += [(cond(e, "", s), cond(e, "qgf", s)), (cond(e, "", s), cond(e, "agf_m4", s)), (cond(e, "qgf", s), cond(e, "agf_m4", s))]
         fam["combined"] += [(cond("naive", g, s), cond("rtc", g, s)) for g in ("qgf", "agf_m4")]
-    fam["horizon"] = [(cond(e, g, 10), cond(e, g, 25)) for e in EXECS for g in GUIDES]
+        for v in VARIANTS:  # Phase C: RTC -> variant, simple sum -> variant, and QGF vs AGF under the variant
+            for g in ("qgf", "agf_m4"):
+                fam["hard_mask"] += [(cond("rtc", "", s), cond("rtc", f"{g}_{v}", s)), (cond("rtc", g, s), cond("rtc", f"{g}_{v}", s))]
+            fam["hard_mask"].append((cond("rtc", f"qgf_{v}", s), cond("rtc", f"agf_m4_{v}", s)))
+    fam["horizon"] = [(cond(e, g, 10), cond(e, g, 25)) for e in EXECS for g in GUIDES] + [(cond("rtc", g, 10), cond("rtc", g, 25)) for g in VARIANT_GUIDES]
     return {k: [(a, b) for a, b in v if a in methods and b in methods] for k, v in fam.items()}
 
 
@@ -487,7 +519,7 @@ def paired(ep: pd.DataFrame, families: dict, outcome: str) -> pd.DataFrame:
 
 def paired_suites(ep: pd.DataFrame, families: dict) -> pd.DataFrame:
     frames = []
-    for family in ("execution", "guidance", "combined"):
+    for family in ("execution", "guidance", "combined", "hard_mask"):
         for suite in SUITES:
             if families[family]:
                 t = paired_table(ep[ep["suite"] == suite], families[family]).drop(columns=["mcnemar_p_holm"])
@@ -601,29 +633,32 @@ def latency_rollout(chunks: pd.DataFrame, tk: pd.DataFrame, methods: list[str]) 
     return out
 
 
-def latency_benchmark() -> tuple[pd.DataFrame | None, dict | None]:
-    """Latest completed microbenchmark of EXP010: one GPU, the same inputs and noise for every sampling variant."""
+def latency_benchmark() -> tuple[pd.DataFrame | None, list[dict] | None]:
+    """Completed microbenchmarks of EXP010, oldest first (Phase B's variants, then Phase C's): one GPU, the same inputs and noise
+    for every sampling variant of a run. Latencies of different runs are not compared with each other."""
     base = Path(cfg("exp010_phase_b")["output"]["root"]) / "EXP010/libero/latency_benchmark/seed_42"
     runs = sorted(q for q in base.glob("run_*") if (q / "summary.json").exists()) if base.exists() else []
     if not runs:
         return None, None
-    summary = json.loads((runs[-1] / "summary.json").read_text())
-    v = summary["variants"]
-    mean = lambda k: v[k]["chunk_latency_ms"]["mean"]  # noqa: E731
     reference = {"base_no_grad": "base_inference_mode", "hook_no_guidance": "base_no_grad", "rtc_identity": "hook_no_guidance",
                  "official_qgf": "hook_no_guidance", "official_agf": "hook_no_guidance", "rtc_official_qgf": "rtc_identity",
-                 "rtc_official_agf": "rtc_identity"}  # the variant each one adds a single component to
-    rows = []
-    for name, x in v.items():
-        lat, step = x["chunk_latency_ms"], x.get("guidance_step_ms") or {}
-        rows.append({"variant": name, "n": lat["n"], "chunk_mean_ms": lat["mean"], "chunk_median_ms": lat["median"], "chunk_p95_ms": lat["p95"],
-                     "delay_steps_at_20hz": x["implied_delay_steps_mean"], "delay_steps_p95": x["implied_delay_steps_p95"],
-                     "overhead_vs_inference_mode_ms": x["overhead_vs_base_ms"], "added_to": reference.get(name),
-                     "added_ms": lat["mean"] - mean(reference[name]) if reference.get(name) in v else np.nan,
-                     "guidance_step_mean_ms": step.get("mean"), "guidance_step_p95_ms": step.get("p95"),
-                     "guidance_per_chunk_mean_ms": (x.get("guidance_ms_per_chunk") or {}).get("mean"),
-                     "peak_mem_allocated_gb": x["peak_mem_allocated_gb"], "allocated_before_gb": x.get("allocated_before_gb")})  # fmt: skip
-    return pd.DataFrame(rows), {"run_dir": str(runs[-1]), **summary["settings"]}
+                 "rtc_official_agf": "rtc_identity", "rtc_official_qgf_da": "rtc_identity", "rtc_official_agf_da": "rtc_identity"}  # adds one component to
+    rows, metas = [], []
+    for run in runs:
+        summary = json.loads((run / "summary.json").read_text())
+        v = summary["variants"]
+        metas.append({"run": run.name, "run_dir": str(run), **summary["settings"]})
+        for name, x in v.items():
+            lat, step = x["chunk_latency_ms"], x.get("guidance_step_ms") or {}
+            to = reference.get(name) if reference.get(name) in v else ("base_inference_mode" if name == "rtc_identity" else None)
+            rows.append({"run": run.name, "variant": name, "n": lat["n"], "chunk_mean_ms": lat["mean"], "chunk_median_ms": lat["median"],
+                         "chunk_p95_ms": lat["p95"], "delay_steps_at_20hz": x["implied_delay_steps_mean"], "delay_steps_p95": x["implied_delay_steps_p95"],
+                         "overhead_vs_inference_mode_ms": x["overhead_vs_base_ms"], "added_to": to,
+                         "added_ms": lat["mean"] - v[to]["chunk_latency_ms"]["mean"] if to else np.nan,
+                         "guidance_step_mean_ms": step.get("mean"), "guidance_step_p95_ms": step.get("p95"),
+                         "guidance_per_chunk_mean_ms": (x.get("guidance_ms_per_chunk") or {}).get("mean"),
+                         "peak_mem_allocated_gb": x["peak_mem_allocated_gb"], "allocated_before_gb": x.get("allocated_before_gb")})  # fmt: skip
+    return pd.DataFrame(rows), metas
 
 
 def guidance_table(chunks: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
@@ -653,23 +688,119 @@ def guidance_table(chunks: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
 
 
 def alignment_table(chunks: pd.DataFrame, ep: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
-    """How much of the value-guided region (chunk indices 0-9) the robot executed; first chunk, later chunks, all."""
+    """Guidance utilization: how many of the directly value-guided actions the robot executed; first chunk, later chunks, all.
+
+    A guided action is a chunk index whose value term is not zero: indices 0-9, or [d_est, d_est + 10) with the delay-aligned
+    window, minus what a hard mask removed. GUR = guided actions executed / generated. The last chunk of an episode is often
+    generated and never started (the episode ends first); `_started` restricts the rate to chunks the robot began to execute.
+    The displacement share weights each guided index with the norm of its mean value correction over the flow steps.
+    """
     rows = []
     for m in methods:
         if not INFO[m]["guide"]:
             continue
-        c = chunks[(chunks["method"] == m) & (chunks["value_disp"] > 0)] if "value_disp" in chunks else chunks.iloc[:0]
+        c = chunks[(chunks["method"] == m) & chunks["value_disp"].notna()] if "value_disp" in chunks else chunks.iloc[:0]
         for part, x in (("first chunk", c[c["first"]]), ("later chunks", c[~c["first"]]), ("all chunks", c)):
             if not len(x):
                 continue
+            g, started = x[x["guided_generated"] > 0], x[x["started"] & (x["guided_generated"] > 0)]
+            gen, exe, disp = x["guided_generated"].sum(), x["guided_executed"].sum(), x["value_disp"].sum()
             rows.append({"method": m, "label": LABEL[m], **INFO[m], "part": part, "chunks": len(x),
+                         "chunks_without_guidance_share": float((x["guided_generated"] == 0).mean()),
+                         "window_start_mean": float(g["value_window_start"].fillna(0).mean()) if len(g) else np.nan,
                          "start_index_mean": float(x["start_index"].mean()), "start_index_min": float(x["start_index"].min()),
-                         "guided_actions_generated": int(REGION * len(x)), "guided_actions_executed": int(x["executed_region"].sum()),
-                         "guided_actions_executed_share": float(x["executed_region"].sum() / (REGION * len(x))),
-                         "chunks_fully_skipped_share": float((x["executed_region"] == 0).mean()),
-                         "chunks_fully_executed_share": float((x["executed_region"] == REGION).mean()),
-                         "value_disp_executed_share": float(x["value_disp_executed"].sum() / x["value_disp"].sum()),
-                         "executed_actions_directly_guided_share": float(x["executed_region"].sum() / max(x["executed"].sum(), 1))})  # fmt: skip
+                         "guided_actions_generated": int(gen), "guided_actions_executed": int(exe),
+                         "guided_actions_executed_share": float(exe / gen) if gen else np.nan,
+                         "guided_actions_executed_share_started": float(started["guided_executed"].sum() / started["guided_generated"].sum()) if len(started) else np.nan,
+                         "chunks_never_started_share": float((~g["started"]).mean()) if len(g) else np.nan,
+                         "chunks_fully_skipped_share": float((g["guided_executed"] == 0).mean()) if len(g) else np.nan,
+                         "chunks_fully_executed_share": float((g["guided_executed"] == g["guided_generated"]).mean()) if len(g) else np.nan,
+                         "value_disp_executed_share": float(x["value_disp_executed"].sum() / disp) if disp > 0 else np.nan,
+                         "value_disp_skipped_share": float(1 - x["value_disp_executed"].sum() / disp) if disp > 0 else np.nan,
+                         "executed_actions_directly_guided_share": float(exe / max(x["executed"].sum(), 1))})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def delay_estimate_tables(chunks: pd.DataFrame, methods: list[str]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """RTC + value guidance, later chunks: d_actual - d_est (RTC's estimate at request time) and the utilization by that error."""
+    summary, by_bin = [], []
+    for m in methods:
+        if INFO[m]["exec"] != "rtc" or not INFO[m]["guide"]:
+            continue
+        c = chunks[(chunks["method"] == m) & ~chunks["first"] & chunks["d_est"].notna()].copy()
+        if not len(c) or "guided_generated" not in c:
+            continue
+        c["err"] = c["d_actual"] - c["d_est"]
+        g = c[c["started"] & (c["guided_generated"] > 0)]
+        gur = g["guided_executed"] / g["guided_generated"]
+        summary.append({"method": m, "label": LABEL[m], **INFO[m], "chunks": len(c), "d_actual_mean": float(c["d_actual"].mean()), "d_est_mean": float(c["d_est"].mean()),
+                        "error_mean": float(c["err"].mean()), "error_median": float(c["err"].median()), "error_p95": float(np.percentile(c["err"], 95)),
+                        "late_share": float((c["err"] > 0).mean()), "exact_share": float((c["err"] == 0).mean()), "early_share": float((c["err"] < 0).mean()),
+                        "estimate_capped_share": float((c["d_est"] == c["prefix_len"]).mean()),
+                        "corr_error_gur_started": float(np.corrcoef(g["err"], gur)[0, 1]) if len(g) > 2 and gur.std() > 0 and g["err"].std() > 0 else np.nan})  # fmt: skip
+        for lo, hi, name in ERROR_BINS:
+            x = c[(c["err"] >= lo) & (c["err"] <= hi)]
+            s = x[x["started"]]
+            by_bin.append({"method": m, "label": LABEL[m], **INFO[m], "error_bin": name, "chunks": len(x), "chunks_share": len(x) / len(c),
+                           "guided_actions_executed_share": float(x["guided_executed"].sum() / x["guided_generated"].sum()) if x["guided_generated"].sum() else np.nan,
+                           "guided_actions_executed_share_started": float(s["guided_executed"].sum() / s["guided_generated"].sum()) if s["guided_generated"].sum() else np.nan,
+                           "value_disp_executed_share": float(x["value_disp_executed"].sum() / x["value_disp"].sum()) if x["value_disp"].sum() > 0 else np.nan})  # fmt: skip
+    return pd.DataFrame(summary), pd.DataFrame(by_bin)
+
+
+def q_table(ep: pd.DataFrame, chunks: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
+    """QGF conditions: Q of the critic's window (Tweedie clean estimate) at the first and the last guided flow step.
+
+    The window is what the critic was given: indices 0-9, or [d_est, d_est + 10) with the delay-aligned window, so the two are
+    not Q of the same actions. No chunk is generated without guidance in these rollouts: the change over the flow steps is not
+    the effect of the guidance. Conditions without a critic call (Vanilla, AGF) record no Q.
+    """
+    rows = []
+    if "q_tweedie_last" not in chunks:
+        return pd.DataFrame(rows)
+    ok = ep.set_index(["method", "episode_id"])["success"]
+    for m in methods:
+        c = chunks[(chunks["method"] == m) & chunks["q_tweedie_last"].notna()]
+        if not len(c):
+            continue
+        for part, x in (("first chunk", c[c["first"]]), ("later chunks", c[~c["first"]])):
+            if not len(x):
+                continue
+            per_ep = x.groupby("episode_id")["q_tweedie_last"].mean()
+            good = np.array([bool(ok[(m, e)]) for e in per_ep.index])
+            rows.append({"method": m, "label": LABEL[m], **INFO[m], "part": part, "chunks": len(x), "q_first_step_mean": float(x["q_tweedie_first"].mean()),
+                         "q_last_step_mean": float(x["q_tweedie_last"].mean()), "q_change_over_flow_mean": float((x["q_tweedie_last"] - x["q_tweedie_first"]).mean()),
+                         "q_last_step_success_episodes": float(per_ep[good].mean()) if good.any() else np.nan,
+                         "q_last_step_failure_episodes": float(per_ep[~good].mean()) if (~good).any() else np.nan})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
+def variant_table(ep: pd.DataFrame, chunks: pd.DataFrame, rt: pd.DataFrame, align: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
+    """RTC / simple sum / mask only / delay-aligned hard mask, per horizon and guidance: success, real-time state, utilization."""
+    rows = []
+    ri = rt.set_index("method")
+    later = align[align["part"] == "later chunks"].set_index("method") if len(align) else pd.DataFrame()
+    wide = ep.pivot_table(index="episode_id", columns="method", values="success", aggfunc="first")
+    for s in HORIZONS:
+        for g in GUIDES[1:]:
+            for variant, key in (("RTC", ""), ("simple sum", g), *((name, f"{g}_{v}") for v, name in VARIANTS.items())):
+                m = cond("rtc", key, s)
+                if m not in methods:
+                    continue
+                e, c = ep[ep["method"] == m], chunks[(chunks["method"] == m) & ~chunks["first"]]
+                base = cond("rtc", "", s)
+                shared = wide[[base, m]].dropna() if (base in wide and m != base) else None
+                row = {"horizon": s, "guidance": GUIDE_LABEL[g], "variant": variant, "method": m, "episodes": len(e), "successes": int(e["success"].sum()),
+                       "sr": float(e["success"].mean()), "sr_change_vs_rtc_same_episodes": float(shared[m].mean() - shared[base].mean()) if shared is not None and len(shared) else np.nan,
+                       "latency_ms": float(c["latency_ms"].mean()), "delay_steps": float(ri.loc[m, "delay_steps_mean"]), "deadline_miss_rate": float(ri.loc[m, "deadline_miss_rate"]),
+                       "underflow_steps_per_episode": float(ri.loc[m, "underflow_steps_per_episode"]), "boundary_jump": float(ri.loc[m, "boundary_jump"]),
+                       "value_norm_premask": float(c["value_corr_norm_premask"].mean()) if key else np.nan,
+                       "value_norm_applied": float(c["value_corr_norm_applied"].mean()) if key else np.nan,
+                       "value_norm": float(c["value_corr_norm"].mean()) if key else np.nan}  # fmt: skip
+                for col in ("chunks_without_guidance_share", "guided_actions_executed_share", "guided_actions_executed_share_started", "value_disp_executed_share",
+                            "executed_actions_directly_guided_share"):  # fmt: skip
+                    row[f"later_{col}"] = float(later.loc[m, col]) if (key and m in later.index) else np.nan
+                rows.append(row)
     return pd.DataFrame(rows)
 
 
@@ -812,7 +943,7 @@ def figures(prefix: Path, d: dict) -> list[str]:
     a1.grid(axis="y", visible=False)
     a1.legend(loc="upper right", fontsize=7)
     if bench is not None:
-        bi = bench.set_index("variant")
+        bi = bench[bench["run"] == bench["run"].iloc[0]].set_index("variant")  # the first run holds the full decomposition
         names = [n for n in ("base_inference_mode", "base_no_grad", "hook_no_guidance", "rtc_identity", "official_agf", "rtc_official_agf", "official_qgf", "rtc_official_qgf") if n in bi.index][::-1]
         short = {"base_inference_mode": "Plain (inference mode)", "base_no_grad": "Plain (no_grad)", "hook_no_guidance": "Guided path, nothing added", "rtc_identity": "RTC-Identity",
                  "official_agf": "AGF M=4", "rtc_official_agf": "RTC + AGF M=4", "official_qgf": "QGF", "rtc_official_qgf": "RTC + QGF"}  # fmt: skip
@@ -867,23 +998,24 @@ def figures(prefix: Path, d: dict) -> list[str]:
         fig, axes = plt.subplots(1, 2, figsize=(10.6, 0.27 * len(guided) + 1.5), sharey=True)
         for ax, part, title in zip(axes, ("first chunk", "later chunks"), ("First chunk of an episode (runs from index 0)", "Later chunks"), strict=True):
             a = al[al["part"] == part].set_index("method")
-            v = np.array([100 * a.loc[x, "guided_actions_executed_share"] if x in a.index else 0.0 for x in guided])
-            dshare = np.array([100 * a.loc[x, "value_disp_executed_share"] if x in a.index else 0.0 for x in guided])
+            v = np.nan_to_num(np.array([100 * a.loc[x, "guided_actions_executed_share"] if x in a.index else 0.0 for x in guided]))
+            dshare = np.nan_to_num(np.array([100 * a.loc[x, "value_disp_executed_share"] if x in a.index else 0.0 for x in guided]))
             ax.barh(yg, v, color=[GUIDE_COLOR[INFO[x]["guide"]] for x in guided], zorder=2)
             ax.scatter(dshare, yg, marker="D", s=22, color=INK, zorder=3, label="share of the direct guidance displacement executed")
             for yy, val in zip(yg, v, strict=True):
                 ax.annotate(f"{val:.0f} %", (max(val, 0), yy), xytext=(6, 0), textcoords="offset points", va="center", fontsize=6.5, color=INK)
             ax.set_xlim(0, 118)
             ax.set_title(title, fontsize=8.5)
-            ax.set_xlabel("Value-guided actions (chunk indices 0-9) that were executed (%)")
+            ax.set_xlabel("Value-guided actions that were executed (%)")
             ax.grid(axis="x", color=GRID, linewidth=0.8)
             ax.grid(axis="y", visible=False)
         axes[0].set_yticks(yg, [LABEL[x] for x in guided], fontsize=7.5)
-        fig.suptitle("Guidance-execution alignment: the value guidance acts on chunk indices 0-9; an asynchronous chunk starts at its index d", fontsize=9, y=1.0)
+        fig.suptitle("Guidance utilization: the value guidance acts on chunk indices 0-9 (delay-aligned: d_est ... d_est + 9);\n"
+                     "an asynchronous chunk starts at its index d", fontsize=9, y=1.04)  # fmt: skip
         finish(fig, "fig9_guidance_execution_alignment", al, axes[0], ncol=1, y=-0.1)
 
     # fig10 RTC vs value guidance on the guided region
-    both = chunks[(chunks["exec"] == "rtc") & (chunks["guide"] != "") & ~chunks["first"]] if len(chunks) else chunks
+    both = chunks[(chunks["exec"] == "rtc") & chunks["guide"].isin(GUIDES[1:]) & ~chunks["first"]] if len(chunks) else chunks  # the simple sum
     if len(both) and both["rtc_value_cosine"].notna().any():
         fig, (a1, a2) = plt.subplots(1, 2, figsize=(10.6, 3.4), gridspec_kw={"wspace": 0.3})
         rows10 = []
@@ -898,7 +1030,7 @@ def figures(prefix: Path, d: dict) -> list[str]:
         a1.set_ylabel("Share of chunks")
         a1.legend(loc="center right", fontsize=6.5)
         gt = d["guidance"]
-        gt = gt[(gt["exec"] == "rtc") & (gt["guide"] != "") & (gt["part"] == "later chunks")]
+        gt = gt[(gt["exec"] == "rtc") & gt["guide"].isin(GUIDES[1:]) & (gt["part"] == "later chunks")]
         xs = np.arange(len(gt))
         a2.bar(xs - 0.2, gt["rtc_corr_norm_region_mean"], width=0.38, color=EXEC_COLOR["rtc"], label="RTC correction", zorder=2)
         a2.bar(xs + 0.2, gt["value_corr_norm_mean"], width=0.38, color=INK_2, label="value correction (w x g)", zorder=2)
@@ -930,7 +1062,7 @@ def figures(prefix: Path, d: dict) -> list[str]:
 
     # fig12 paired transitions of the required comparisons
     pr = d["paired"]
-    pr = pr[pr["family"].isin(["execution", "guidance", "combined"])] if len(pr) else pr
+    pr = pr[pr["family"].isin(["execution", "guidance", "combined", "hard_mask"])] if len(pr) else pr
     if len(pr):
         fig, ax = plt.subplots(figsize=(8.4, 0.25 * len(pr) + 1.3))
         yp = np.arange(len(pr))[::-1]
@@ -950,6 +1082,64 @@ def figures(prefix: Path, d: dict) -> list[str]:
         ax.set_title("Paired outcome changes (action budget; exact McNemar p, unadjusted)", fontsize=9)
         ax.legend(loc="lower left", fontsize=7)
         finish(fig, "fig12_paired_transitions", pr)
+
+    # fig13 RTC + value guidance: simple sum vs hard-mask variants (success, guidance utilization)
+    vt = d.get("variants")
+    if vt is not None and len(vt) and (vt["variant"] != "RTC").any() and vt["variant"].isin(list(VARIANTS.values())).any():
+        names = ["RTC", "simple sum", *VARIANTS.values()]
+        shade = {"RTC": EXEC_COLOR["rtc"], "simple sum": "#b0b0b0", "mask only": "#7f9fc4", "delay-aligned": METHOD_COLORS[0]}
+        mi = m.set_index("method")
+        fig, axes = plt.subplots(2, len(HORIZONS), figsize=(9.6, 5.6), sharey="row")
+        for col, s in enumerate(HORIZONS):
+            x = vt[vt["horizon"] == s]
+            groups = [g for g in (GUIDE_LABEL[k] for k in GUIDES[1:]) if g in set(x["guidance"])]
+            for row, (col_name, scale, ylabel, fmt) in enumerate((("sr", 100, "Success rate (%)", "{:.1f}"),
+                                                                   ("later_guided_actions_executed_share", 100, "Guided actions executed, later chunks (%)", "{:.0f}"))):  # fmt: skip
+                ax = axes[row][col]
+                present = [n for n in names if n in set(x["variant"]) and (row == 0 or n != "RTC")]  # RTC alone has no guided action
+                w = 0.8 / max(len(present), 1)
+                for j, n in enumerate(present):
+                    r = x[x["variant"] == n].set_index("guidance").reindex(groups)
+                    xs = np.arange(len(groups)) + (j - (len(present) - 1) / 2) * w
+                    ys = scale * r[col_name].to_numpy(float)
+                    ok = np.isfinite(ys)
+                    ax.bar(xs[ok], ys[ok], width=w * 0.92, color=shade[n], label=n, zorder=2)
+                    tops = ys.copy()
+                    if row == 0:
+                        los = np.array([100 * mi.loc[mm, "sr_ci_low"] if isinstance(mm, str) else np.nan for mm in r["method"]])
+                        his = np.array([100 * mi.loc[mm, "sr_ci_high"] if isinstance(mm, str) else np.nan for mm in r["method"]])
+                        errbar(ax, xs[ok], ys[ok], los[ok], his[ok])
+                        tops = his
+                    for xx, yy, top in zip(xs[ok], ys[ok], tops[ok], strict=True):
+                        ax.annotate(fmt.format(yy), (xx, top), xytext=(0, 2), textcoords="offset points", ha="center", fontsize=6.5, color=INK)
+                ax.set_xticks(range(len(groups)), groups)
+                ax.set_ylim(0, 70 if row == 0 else 112)
+                if col == 0:
+                    ax.set_ylabel(ylabel, fontsize=8)
+                if row == 0:
+                    ax.set_title(f"Execution horizon s = {s}", fontsize=9)
+        fig.suptitle("RTC-Identity + value guidance: simple sum vs hard mask on the frozen indices (RTC bar: no guidance; 95% Wilson CI)", fontsize=9, y=0.98)
+        finish(fig, "fig13_rtc_value_guidance_variants", vt, axes[0][0], ncol=4, y=0.0)
+
+    # fig14 delay estimate error and guidance utilization (delay-aligned window)
+    eb = d.get("delay_error_bins")
+    if eb is not None and len(eb) and eb["guide"].str.endswith("_da").any():
+        eb = eb[eb["guide"].str.endswith("_da")]
+        fig, (a1, a2) = plt.subplots(1, 2, figsize=(10.4, 3.4), gridspec_kw={"wspace": 0.28})
+        xs = np.arange(len(ERROR_BINS))
+        for mm, x in eb.groupby("method", sort=False):
+            i = INFO[mm]
+            x = x.set_index("error_bin").reindex([b[2] for b in ERROR_BINS])
+            kw = {"color": GUIDE_COLOR[BASE_GUIDE[i["guide"]]], "linestyle": "-" if i["horizon"] == 10 else "--", "marker": "o", "markersize": 3.5, "linewidth": 1.6}
+            a1.plot(xs, 100 * x["chunks_share"].to_numpy(float), label=LABEL[mm], **kw)
+            a2.plot(xs, 100 * x["guided_actions_executed_share_started"].to_numpy(float), label=LABEL[mm], **kw)
+        for ax, ylabel in ((a1, "Later chunks (%)"), (a2, "Guided actions executed, started chunks (%)")):
+            ax.set_xticks(xs, [b[2] for b in ERROR_BINS], fontsize=7.5)
+            ax.set_xlabel("d_actual - d_est (control steps; > 0: the chunk arrived later than RTC assumed)", fontsize=8)
+            ax.set_ylabel(ylabel, fontsize=8)
+        a2.set_ylim(0, 105)
+        fig.suptitle("Delay-aligned window [d_est, d_est + 10): error of the delay estimate and what it costs in executed guided actions", fontsize=9, y=1.0)
+        finish(fig, "fig14_delay_estimate_utilization", eb, a1, ncol=2, y=-0.14)
     return out
 
 
@@ -984,12 +1174,15 @@ def analyse(source: str, reports_dir: Path) -> None:
     suite, suite_md = B.suite_table(ep, methods, label)
     families = comparisons(methods)
     pr, pr_tc, pr_suite = paired(ep, families, "success"), paired(ep, families, "success_tc"), paired_suites(ep, families)
-    listed = [x for fam in ("execution", "guidance", "combined") for x in families[fam]]
+    listed = [x for fam in ("execution", "guidance", "combined", "hard_mask") for x in families[fam]]
     completion = paired_completion(ep, listed) if listed else pd.DataFrame()
     inter, inter_tc = interaction(ep, methods), interaction(ep, methods, "success_tc")
     rt, lat = realtime_table(ep, chunks, methods), latency_rollout(chunks, tk, methods)
     bench, bench_meta = latency_benchmark()
     guide, align, shadow = guidance_table(chunks, methods), alignment_table(chunks, ep, methods), shadow_table(chunks)
+    err, err_bins = delay_estimate_tables(chunks, methods)
+    qt, variants = q_table(ep, chunks, methods), variant_table(ep, chunks, rt, align, methods)
+    not_run = {stem: list(cfg(stem)["sweep"].get("not_run") or []) for stem in SOURCES[source] if stem.startswith("exp010")}
     t_max = float(np.ceil(ep["n_steps"].max() / CONTROL_HZ))
     curve = B.time_budget_curve(ep, t_max, 0.25, methods, label, proto)
     points = [t for t in (10, 15, 20, 30, 45, 60, 90) if t <= t_max]
@@ -999,7 +1192,8 @@ def analyse(source: str, reports_dir: Path) -> None:
                      ("paired_by_suite", pr_suite), ("paired_completion", completion), ("rtc_value_interaction", inter),
                      ("rtc_value_interaction_time_constrained", inter_tc), ("realtime", rt), ("latency_rollout", lat), ("latency_benchmark", bench),
                      ("guidance", guide), ("guidance_execution_alignment", align), ("shadow_probe", shadow),
-                     ("success_within_time", sr_t.reset_index())):  # fmt: skip
+                     ("delay_estimate_error", err), ("delay_estimate_error_bins", err_bins), ("q_critic_window", qt),
+                     ("rtc_value_guidance_variants", variants), ("success_within_time", sr_t.reset_index())):  # fmt: skip
         if df is not None and len(df):
             df.to_csv(f"{tp}_{name}.csv", index=False, na_rep="N/A")
     ep.drop(columns=[c for c in ("init_obs_fingerprint", "first_chunk_fingerprint") if c in ep]).to_csv(f"{tp}_episodes.csv.gz", index=False, compression="gzip")
@@ -1028,16 +1222,17 @@ def analyse(source: str, reports_dir: Path) -> None:
                          f"{F(r['guidance_step_mean_ms'], '.2f')} / {F(r['guidance_step_median_ms'], '.2f')} / {F(r['guidance_step_p95_ms'], '.2f')}" if r["guide"] else "–",
                          F(r["guidance_per_chunk_mean_ms"], ".1f") if r["guide"] else "–", F(r["gpu_peak_mem_gb"], ".3f"), str(r["chunks"])] for _, r in lat.iterrows()],
                        ["l"] + ["r"] * 7)  # fmt: skip
-    bench_md = "TBD (microbenchmark not run)\n" if bench is None else (
-        f"{bench_meta['gpu']}, {bench_meta['n_inputs']} inputs ({', '.join(bench_meta['inputs'])}), {bench_meta['n_timed_per_input']} timed chunks per input and variant after "
-        f"{bench_meta['n_warmup']} warm-up chunks, the same noise for every variant; RTC variants: prefix = previous chunk[{bench_meta['execution_horizon_s']}:], "
-        f"d = {bench_meta['inference_delay_d']}; run `{Path(bench_meta['run_dir']).name}`.\n\n"
+    bench_md = "TBD (microbenchmark not run)\n" if bench is None else "\n".join(
+        f"Run `{meta['run']}`: {meta['gpu']}, {meta['n_inputs']} inputs ({', '.join(meta['inputs'])}), {meta['n_timed_per_input']} timed chunks per input and variant "
+        f"after {meta['n_warmup']} warm-up chunks, the same noise for every variant; RTC variants: prefix = previous chunk[{meta['execution_horizon_s']}:], "
+        f"d = {meta['inference_delay_d']}.\n\n"
         + _md_table(["Variant", "Chunk mean / median / p95 ms", "d mean / p95", "vs plain inference mode ms", "Added component (to)", "One guidance step ms",
                      "Guidance per chunk ms", "Peak GPU GB (weights)"],
                     [[r["variant"], f"{r['chunk_mean_ms']:.1f} / {r['chunk_median_ms']:.1f} / {r['chunk_p95_ms']:.1f}", f"{int(r['delay_steps_at_20hz'])} / {int(r['delay_steps_p95'])}",
                       f"{r['overhead_vs_inference_mode_ms']:+.1f}", "–" if not r["added_to"] else f"{r['added_ms']:+.1f} ({r['added_to']})",
                       F(r["guidance_step_mean_ms"], ".2f"), F(r["guidance_per_chunk_mean_ms"], ".1f"),
-                      f"{r['peak_mem_allocated_gb']:.3f} ({F(r['allocated_before_gb'], '.3f')})"] for _, r in bench.iterrows()], ["l"] + ["r"] * 7))  # fmt: skip
+                      f"{r['peak_mem_allocated_gb']:.3f} ({F(r['allocated_before_gb'], '.3f')})"] for _, r in bench[bench["run"] == meta["run"]].iterrows()],
+                    ["l"] + ["r"] * 7) for meta in bench_meta)  # fmt: skip
     guide_md = _md_table(["Condition", "Chunks", "Part", "|g| / |v| mean / median / p95 %", "w|g| norm", "RTC corr. norm: chunk / region", "RTC corr. / |v| %: chunk / region",
                           "cos(RTC, value): mean / median (negative %)", "Displacement cos", "Net / value displacement", "Clip-active steps"],
                          [[r["label"], str(r["chunks"]), r["part"],
@@ -1047,13 +1242,47 @@ def analyse(source: str, reports_dir: Path) -> None:
                            f"{F(r['rtc_value_cosine_mean'], '+.3f')} / {F(r['rtc_value_cosine_median'], '+.3f')} ({F(100 * r['rtc_value_cosine_negative_share'], '.0f')})",
                            F(r["disp_cosine_mean"], "+.3f"), F(r["net_over_value_disp"], ".1f"), F(r["clip_active_steps"], ".0f")] for _, r in guide.iterrows()],
                          ["l", "r", "l"] + ["r"] * 8) if len(guide) else "no guided condition\n"  # fmt: skip
-    align_md = _md_table(["Condition", "Part", "Chunks", "Start index mean (min)", "Guided actions executed / generated (%)", "Chunks with all guided actions skipped %",
-                          "… all executed %", "Direct guidance displacement executed %", "Executed actions that were directly guided %"],
-                         [[r["label"], r["part"], str(r["chunks"]), f"{r['start_index_mean']:.1f} ({r['start_index_min']:.0f})",
-                           f"{r['guided_actions_executed']} / {r['guided_actions_generated']} ({100 * r['guided_actions_executed_share']:.1f})",
-                           f"{100 * r['chunks_fully_skipped_share']:.1f}", f"{100 * r['chunks_fully_executed_share']:.1f}",
-                           f"{100 * r['value_disp_executed_share']:.1f}", f"{100 * r['executed_actions_directly_guided_share']:.1f}"] for _, r in align.iterrows()],
-                         ["l", "l"] + ["r"] * 7) if len(align) else "no guided condition\n"  # fmt: skip
+    pc = lambda v, spec=".1f": F(100 * v, spec) if pd.notna(v) else "–"  # noqa: E731
+    align_md = _md_table(["Condition", "Part", "Chunks", "Chunks without guidance %", "Window start mean", "Start index mean (min)",
+                          "GUR: guided actions executed / generated (%)", "GUR of started chunks %", "Windows fully skipped % (never-started chunks %)",
+                          "… fully executed %", "Guidance displacement executed / skipped %", "Executed actions that were directly guided %"],
+                         [[r["label"], r["part"], str(r["chunks"]), pc(r["chunks_without_guidance_share"]), F(r["window_start_mean"], ".1f"),
+                           f"{r['start_index_mean']:.1f} ({r['start_index_min']:.0f})",
+                           f"{r['guided_actions_executed']} / {r['guided_actions_generated']} ({pc(r['guided_actions_executed_share'])})",
+                           pc(r["guided_actions_executed_share_started"]), f"{pc(r['chunks_fully_skipped_share'])} ({pc(r['chunks_never_started_share'])})",
+                           pc(r["chunks_fully_executed_share"]), f"{pc(r['value_disp_executed_share'])} / {pc(r['value_disp_skipped_share'])}",
+                           pc(r["executed_actions_directly_guided_share"])] for _, r in align.iterrows()],
+                         ["l", "l"] + ["r"] * 10) if len(align) else "no guided condition\n"  # fmt: skip
+    variant_md = _md_table(["s", "Guidance", "Variant", "Successes / episodes (SR %)", "Δ vs RTC pts", "Latency ms", "Delay d", "Deadline miss %",
+                            "Underflow steps / ep", "Boundary jump", "Value norm: before mask / applied", "Later chunks without guidance %",
+                            "GUR later % (started chunks %)", "Displacement executed %", "Executed actions guided %"],
+                           [[str(r["horizon"]), r["guidance"], r["variant"], f"{r['successes']} / {r['episodes']} ({100 * r['sr']:.1f})",
+                             F(100 * r["sr_change_vs_rtc_same_episodes"], "+.1f") if pd.notna(r["sr_change_vs_rtc_same_episodes"]) else "–",
+                             f"{r['latency_ms']:.0f}", f"{r['delay_steps']:.1f}", pc(r["deadline_miss_rate"]), F(r["underflow_steps_per_episode"], ".2f"), F(r["boundary_jump"], ".3f"),
+                             "–" if r["variant"] == "RTC" else f"{F(r['value_norm_premask'] if pd.notna(r['value_norm_premask']) else r['value_norm'], '.3f')} / "
+                             f"{F(r['value_norm_applied'] if pd.notna(r['value_norm_applied']) else r['value_norm'], '.3f')}",
+                             pc(r["later_chunks_without_guidance_share"]), f"{pc(r['later_guided_actions_executed_share'])} ({pc(r['later_guided_actions_executed_share_started'])})",
+                             pc(r["later_value_disp_executed_share"]), pc(r["later_executed_actions_directly_guided_share"])] for _, r in variants.iterrows()],
+                           ["r", "l", "l"] + ["r"] * 12) if len(variants) else "no RTC condition\n"  # fmt: skip
+    err_md = _md_table(["Condition", "Later chunks", "d_actual / d_est mean", "Error mean / median / p95", "Late / exact / early %", "d_est capped by prefix %",
+                        "corr(error, GUR of started chunks)"],
+                       [[r["label"], str(r["chunks"]), f"{r['d_actual_mean']:.2f} / {r['d_est_mean']:.2f}", f"{r['error_mean']:+.2f} / {r['error_median']:+.0f} / {r['error_p95']:+.0f}",
+                         f"{pc(r['late_share'])} / {pc(r['exact_share'])} / {pc(r['early_share'])}", pc(r["estimate_capped_share"]), F(r["corr_error_gur_started"], "+.2f")]
+                        for _, r in err.iterrows()], ["l"] + ["r"] * 6) if len(err) else "no RTC + guidance condition\n"  # fmt: skip
+    wide = err_bins.pivot_table(index="method", columns="error_bin", values=["chunks_share", "guided_actions_executed_share", "guided_actions_executed_share_started"],
+                                aggfunc="first", dropna=False) if len(err_bins) else None  # fmt: skip
+    bins = [b[2] for b in ERROR_BINS]
+    err_bins_md = _md_table(["Condition", "Quantity", *[f"error {b}" for b in bins]],
+                            [[LABEL[m], name, *[pc(wide.loc[m, (col, b)]) for b in bins]] for m in dict.fromkeys(err_bins["method"])
+                             for name, col in (("chunks %", "chunks_share"), ("GUR %", "guided_actions_executed_share"),
+                                               ("GUR of started chunks %", "guided_actions_executed_share_started"))],
+                            ["l", "l"] + ["r"] * len(bins)) if len(err_bins) else "no RTC + guidance condition\n"  # fmt: skip
+    q_md = _md_table(["Condition", "Part", "Chunks", "Q at the first guided step", "Q at the last guided step", "Change over the flow steps",
+                      "Q (last step), successful episodes", "… failed episodes"],
+                     [[r["label"], r["part"], str(r["chunks"]), f"{r['q_first_step_mean']:.4f}", f"{r['q_last_step_mean']:.4f}", f"{r['q_change_over_flow_mean']:+.4f}",
+                       F(r["q_last_step_success_episodes"], ".4f"), F(r["q_last_step_failure_episodes"], ".4f")] for _, r in qt.iterrows()],
+                     ["l", "l"] + ["r"] * 6) if len(qt) else "no condition with a critic call recorded Q\n"  # fmt: skip
+    dropped_md = "; ".join(f"`{stem}`: {', '.join(a)}" for stem, a in not_run.items() if a)
     shadow_md = "not recorded in this source (the shadow probe runs in exp010_verify_measured only)\n" if shadow is None else _md_table(
         ["Condition", "Part", "Chunks", "|Δ| on guided indices 0-9", "|Δ| on the executed indices", "|Δ| on the other indices", "Guided actions executed %"],
         [[r["label"], r["part"], str(r["chunks"]), f"{r['delta_guided_indices_mean']:.4f}", F(r["delta_executed_indices_mean"], ".4f"),
@@ -1075,7 +1304,9 @@ def analyse(source: str, reports_dir: Path) -> None:
           "One action-budget rollout per episode (suite limits 280 / 280 / 300 / 520 count non-hold actions); the time-constrained outcome is the same rollout cut at "
           "the limit in env steps. Ideal sync (Sync-*) pauses the simulator during inference: its success contains no effect of latency. Latency differs between "
           "conditions, so a difference between a guided and an unguided condition is the effect of the guidance together with its extra delay, not of the guidance alone.\n"
-          f"\n## 1. Joint gate\n\n{len(methods)} conditions, {len(ep)} episodes; integrity {integrity['passed']}, pairing {integrity['pairing_passed']} ("
+          + (f"\nConditions of the plan that were not run (dropped by the project lead, `sweep.not_run`): {dropped_md}. Tables and figures hold the conditions that exist.\n"
+             if dropped_md else "")
+          + f"\n## 1. Joint gate\n\n{len(methods)} conditions, {len(ep)} episodes; integrity {integrity['passed']}, pairing {integrity['pairing_passed']} ("
           + "; ".join(f"{k} {v['identical_across_methods']}/{v['of']}" for k, v in pairing.items()) + f"). Commits: {[c[:7] for c in integrity['commits_used']]}; dirty runs: "
           f"{len(integrity['dirty_runs_used'])}. Per-config gates: `EXP010_*_integrity.json`.\n"
           "\n## 2. Success: action budget, time-constrained, within a time budget\n\nSuite columns: successes of 100 (action budget).\n\n" + sr_md
@@ -1089,24 +1320,38 @@ def analyse(source: str, reports_dir: Path) -> None:
           + "\n## 9. Latency recorded in the rollouts (one job per GPU, four jobs on the machine)\n\n" + lat_md
           + "\n## 10. Latency microbenchmark (separate; same GPU, inputs and noise)\n\n" + bench_md
           + "\n## 11. Value guidance and RTC correction (first chunk vs later chunks)\n\n" + guide_md
-          + "\n## 12. Guidance-execution alignment\n\n" + align_md
+          + "\n## 12. Guidance-execution alignment and guidance utilization rate (GUR)\n\nA guided action is a chunk index whose value term is not zero. "
+          "GUR = guided actions executed / generated. The last chunk of an episode is usually generated and never started; `started chunks` leaves those out. "
+          "Displacement = norm of the mean value correction over the flow steps, per index.\n\n" + align_md
           + "\n## 13. Shadow probe: what the value guidance changes per chunk index\n\n" + shadow_md
-          + "\n## 14. Suite-level success (successes of 100)\n\n" + suite_md)  # fmt: skip
+          + "\n## 14. Suite-level success (successes of 100)\n\n" + suite_md
+          + "\n## 15. RTC + value guidance: RTC / simple sum / mask only / delay-aligned hard mask\n\nSimple sum: v = v_base + c_RTC + c_value, value window 0-9. "
+          "Mask only: the value term set to zero on the frozen indices (the first d_est indices), window 0-9. Delay-aligned: the same mask and the window moved to "
+          "[d_est, d_est + 10). The delay-aligned variant changes the window and the mask together; a difference to the simple sum is not the effect of the mask alone. "
+          "Later-chunk quantities; Δ vs RTC on the episodes both conditions have.\n\n" + variant_md
+          + "\n## 16. Delay estimate d_est vs actual delay, and utilization by that error (RTC + guidance, later chunks)\n\n" + err_md + "\n" + err_bins_md
+          + "\n## 17. Q of the critic's window during QGF\n\nTweedie clean estimate of the window the critic was given (0-9, or [d_est, d_est + 10) when delay-aligned): "
+          "not Q of the same actions across variants, and no chunk without guidance exists in these rollouts, so the change over the flow steps is not the effect of the "
+          "guidance. Conditions without a critic call (Vanilla, AGF) record no Q.\n\n" + q_md)  # fmt: skip
     Path(f"{tp}_results.md").write_text(md)
     made = figures(fp, {"master": master, "realtime": rt, "latency_rollout": lat, "latency_benchmark": bench, "methods": methods, "ep": ep, "chunks": chunks,
-                        "curve": curve, "alignment": align, "guidance": guide, "suite": suite, "paired": pr})  # fmt: skip
+                        "curve": curve, "alignment": align, "guidance": guide, "suite": suite, "paired": pr, "variants": variants,
+                        "delay_error_bins": err_bins})  # fmt: skip
     Path(f"{tp}_analysis.json").write_text(json.dumps({
         "source": source, "conditions": methods, "joint_integrity": integrity, "master": master.to_dict("records"), "paired": pr.to_dict("records"),
         "paired_time_constrained": pr_tc.to_dict("records"), "interaction": inter.to_dict("records"), "realtime": rt.to_dict("records"),
         "latency_rollout": lat.to_dict("records"), "latency_benchmark": None if bench is None else bench.to_dict("records"),
         "latency_benchmark_settings": bench_meta, "guidance": guide.to_dict("records"), "alignment": align.to_dict("records"),
-        "shadow_probe": None if shadow is None else shadow.to_dict("records")}, indent=2, default=str))  # fmt: skip
+        "shadow_probe": None if shadow is None else shadow.to_dict("records"), "not_run": not_run, "rtc_value_guidance_variants": variants.to_dict("records"),
+        "delay_estimate_error": err.to_dict("records"), "delay_estimate_error_bins": err_bins.to_dict("records"), "q_critic_window": qt.to_dict("records")},
+        indent=2, default=str))  # fmt: skip
     print(f"[analysis] EXP010 tables -> {tp}_*; figures -> {made}")
 
 
 def main(argv: list[str] | None = None) -> None:
     cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    cli.add_argument("--config", help="gate of one config (exp010_verify_exp007 | exp010_verify_fixed | exp010_verify_measured | exp010_phase_a | exp010_phase_b)")
+    cli.add_argument("--config", help="gate of one config (exp010_verify_exp007 | exp010_verify_fixed | exp010_verify_measured | exp010_phase_a | "
+                     "exp010_phase_b | exp010_verify_c_fixed | exp010_verify_c_measured | exp010_phase_c)")  # fmt: skip
     cli.add_argument("--gate-only", action="store_true")
     cli.add_argument("--arms", help="with --config: gate only these arms (comma-separated), e.g. while the other arms are still pending")
     cli.add_argument("--source", choices=sorted(SOURCES), default="main", help="conditions for the full analysis")
