@@ -75,6 +75,7 @@ experiments:
   EXP010:
     name: guided_realtime_execution
     description: "Real-time execution with value-guided flow policies on the official AGF base policy: Phase A baselines (ideal sync s = 25, action-budget delayed sync, naive async, RTC-Identity at s = 10 / 25; 2,800 episodes), Phase B the same three real-time modes + official QGF / AGF M=4 (4,800 episodes), Phase C RTC-Identity + QGF / AGF M=4 with a delay-aligned hard mask (1,600 episodes); measured latency, action budget, 40 tasks x 10 episodes, paired with EXP009"
-    status: running
+    status: completed   # reduced plan (D55): 15 of 23 conditions, 6,000 main + 636 verify episodes; 8 Phase B conditions not run; all gates passed (reports/tables/EXP010_*_integrity.json)
+    sweeps: {verify_exp007: sweep_20261202-000337, verify_fixed: sweep_20261202-000650, verify_measured: sweep_20261202-004143, verify_fixed_reruns: sweep_20261202-012852, phase_a_rtc: sweep_20261202-020238, phase_b_rtc: sweep_20261202-042236, verify_c_fixed: sweep_20261202-090843, verify_c_measured: sweep_20261202-095531, phase_c: sweep_20261202-103839, phase_a_naive: sweep_20261202-150220, phase_a_rest: sweep_20261202-172241}
     configs: [configs/experiment/exp010_verify_exp007.yaml, configs/experiment/exp010_verify_fixed.yaml, configs/experiment/exp010_verify_measured.yaml, configs/experiment/exp010_phase_a.yaml, configs/experiment/exp010_phase_b.yaml, configs/experiment/exp010_verify_c_fixed.yaml, configs/experiment/exp010_verify_c_measured.yaml, configs/experiment/exp010_phase_c.yaml, configs/method/official_qgf.yaml, configs/method/official_agf.yaml]
     readme: experiments/EXP010_guided_realtime_execution/README.md

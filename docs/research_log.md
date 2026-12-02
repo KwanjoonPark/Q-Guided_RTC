@@ -348,3 +348,56 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   repeated Vanilla arm.
 - Session note: the session restarted during verification; a surviving process of the old session made one commit and
   one verify job recorded a dirty tree (K47). The main sweep ran detached and was not affected.
+
+## 2026-12-02 — EXP010 real-time execution with value guidance: Phase A, RTC + guidance, delay-aligned hard mask
+
+- Scope as run: 15 of 23 planned conditions, 6,000 main and 636 verify episodes, on EXP009's base policy, critics and
+  M=4 guidance networks (frozen); delay = measured chunk latency, action budget 280 / 280 / 300 / 520 (D46). Phase A
+  complete (7 conditions), Phase B for RTC-Identity only (4), Phase C complete (4). The other 8 Phase B conditions
+  (delayed sync and naive async + QGF / + AGF M=4) were dropped by the project lead when the plan changed (D55).
+- Verification (D49, D54): pre-flight 9 / 9 and Phase C pre-flight 8 / 8 on the real model (sum rule exact, weight 0
+  and RTC off bitwise, nothing on frozen indices); EXP007's scheduler and EXP009's ideal sync reproduced; fixed-delay
+  equalities in the late-chunk and underflow regimes; all gates passed. Identical configurations split in 12 of 104
+  repeated episodes (K48).
+- Phase A (Spatial / Object / Goal / Long, all), s = 10 and s = 25:
+  - Ideal sync 64 / 86 / 75 / 48 = 68.2 % (EXP009) and 55 / 89 / 72 / 41 = 64.2 %.
+  - Action-budget delayed sync 63.7 % and 62.0 %: not significantly below ideal sync (−4.5 pts p 0.073, −2.2 pts
+    p 0.38), but 13.0 s and 5.3 s later on episodes both complete; cut at the budget in env steps 17.5 % and 55.8 %.
+  - Naive async 38.5 % and 34.8 %: −25.2 [−31.5, −19.2] and −27.3 [−33.8, −21.0] pts against delayed sync.
+  - RTC-Identity 42.5 % and 42.5 %: +4.0 [−2.5, +10.2] pts over naive async at s = 10 (p 0.195) and +7.8
+    [+3.5, +12.0] at s = 25 (Holm 0.007); boundary jump 1.7–1.8 → 0.42–0.43.
+  - Delay 18–20 control steps in every condition, above s = 10 and close to s = 25.
+- RTC + value guidance, simple sum `v = v_base + c_RTC + c_value` (D47): AGF M=4 170 and 163 of 400 against RTC's 170
+  and 170 (+0.0, −1.8 pts, not significant); QGF 157 and 141 (−3.2 pts p 0.19; −7.3 [−11.0, −3.5] pts, Holm 0.006).
+- Structure of the simple sum (K49, K50): the guidance acts on indices 0–9, an asynchronous chunk starts at index
+  20–26. Of 179,280 guided actions of later chunks none was executed. On those indices the RTC correction is about
+  40–57 times the value correction.
+- Phase C, hard mask on the frozen indices with the value window moved to `[d_est, d_est + 10)` (D53): QGF 156 and
+  152, AGF M=4 173 and 163. Against RTC −3.5, −4.5, +0.8, −1.8 pts; against the simple sum −0.3, +2.8 (p 0.080), +0.8,
+  +0.0 pts. Nothing is significant after Holm.
+- Guidance utilization (D56): later chunks 0 % with the simple sum; 78.7 % / 81.0 % (QGF) and 89.0 % / 88.7 %
+  (AGF M=4) delay-aligned, 86–89 % and 96–97 % of chunks that were started. 71–74 % (QGF) and 85–86 % (AGF) of the
+  correction lies on executed indices. The executed actions change by 0.019–0.044 instead of 0.004–0.006 (shadow
+  probe, verify runs). Success does not follow.
+- Delay estimate (K55): with QGF the delay (25.5 steps) exceeds half the chunk, the prefix caps d_est, and the chunk
+  arrives later than RTC assumed in 48–59 % of chunks; utilization of started chunks falls from 98–99 % at no error
+  to 44 % at ≥ +5 steps. With AGF M=4 the estimate is late in 10–12 %.
+- Mask only (4 tasks, 8 episodes per condition): the whole value term of later chunks is removed; the actions are
+  RTC's, the guidance cost stays (K57).
+- Q (K56): the main runs have no unguided reference. Single-chunk probe: delay-aligned guidance raises Q of the
+  executed window by +0.0002 to +0.025; the critic's Q is 0.39–0.42 in successful and 0.18–0.19 in failed episodes.
+- Latency: RTC 985 ms per chunk, + AGF M=4 1,003–1,032, + QGF 1,233–1,255 (one guidance step 2.8 vs 21 ms). The mask
+  and the moved window cost nothing measurable (benchmark 1,235 vs 1,239 ms, 1,011 vs 1,009 ms).
+- Hypothesis, not confirmed (K51): RTC + QGF is below RTC because of its extra delay (underflow 8–13 steps per
+  episode, deadline misses 48–68 %), not because of the direction of the guidance. For: AGF adds 16–47 ms and loses
+  nothing; the simple sum changes executed actions least and loses most; executing 80 % of the guided actions does
+  not make QGF worse. Missing: a condition with QGF's delay and no guidance.
+- Limits: the delay-aligned window is a distribution shift for critic and guidance network (K58); guidance and its
+  latency are not separated; one seed; three commits across the runs (K54).
+- Videos: 6,000 annotated demo videos in `outputs/EXP010/demo_videos/<phase>/<condition>/<suite>/`; 264 comparison videos
+  (execution modes; RTC / + QGF / + AGF; RTC / simple sum / delay-aligned; s = 10 vs 25) in
+  `outputs/EXP010/comparison_videos/`.
+- Not done: the 8 dropped conditions, RTC × value interaction, mask only at full scale, a delay-matched control,
+  soft masking, re-training for the executed window, a second seed.
+- Session notes: job dispatch was paused 11:31–12:22 at the project lead's request and the session restarted once
+  during Phase A; no rollout was interrupted. The analysis for Phase C was written after the runs (`d4db26d`).

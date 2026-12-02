@@ -507,3 +507,125 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   integration (K45).
 - Ideal sync: latency never reaches the simulator. Success rates and latency are reported side by side, and the report
   says so wherever both appear.
+
+## D46 — EXP010 design: real-time execution on the official base policy, measured delay, action budget (2026-12-01)
+
+- Same base policy, critics and M=4 guidance networks as EXP009, all frozen; 50-action chunk, s = 10 and 25, critic
+  horizon 10, 10 flow steps, 20 Hz, 40 tasks × 10 episodes, seed 42, one job per GPU.
+- Delay = the latency each chunk measured, d = ceil(latency × 20 Hz); no artificial delay, no clipping.
+- Action-budget matched as EXP006: 280 / 280 / 300 / 520 executed actions; hold steps do not count. The
+  time-constrained outcome is the same rollout cut at the budget in env steps.
+- 23 planned conditions: Phase A (7: ideal sync s = 25, delayed sync, naive async, RTC-Identity at both horizons),
+  Phase B (12: the three real-time modes + QGF and + AGF M=4), Phase C (4, D53). Ideal sync at s = 10 without and with
+  guidance is EXP009's main run, read under EXP010 names; it is not run again.
+- Phase A first, then B; a low Phase A result is no reason to skip Phase B (project lead).
+- Conditions differ by config only (`configs/experiment/exp010_*.yaml`, methods `official_qgf` / `official_agf`).
+
+## D47 — RTC + value guidance is a sum on the base velocity (2026-12-01)
+
+- `v = v_base + c_RTC + c_value` at every flow step. `c_RTC` is LeRobot's identity-variant correction; `c_value` is
+  the official guidance term. Both are computed from the same noisy action and the same base velocity.
+- The QGF clean-action estimate and the AGF velocity norm use `v_base`, not the RTC-corrected velocity.
+- First chunk of an episode (no prefix): no RTC, value guidance as in EXP009. The value window stays on indices 0–9.
+- Implementation: the denoiser handed to LeRobot's `RTCProcessor.denoise_step` is wrapped so that the base velocity
+  is kept; LeRobot's result is unchanged bit for bit and the guidance receives `v_base`. No file of the official AGF
+  repository is changed.
+- Phases A and B contain no delay-aligned guidance, mask, longer critic horizon or re-training.
+
+## D48 — RTC's initial delay estimate comes from the verify run (2026-12-02)
+
+- RTC needs a delay estimate before any delay is measured. EXP007's value (10) belongs to another policy and GPU load.
+- The measured-delay verify run gave medians of 20 (RTC), 25 (RTC + QGF) and 21 (RTC + AGF M=4) control steps; these
+  are the initial estimates of the main runs. Values one step lower, used in that verify run, missed the first guided
+  chunk's deadline in 62–100 % of episodes.
+
+## D49 — EXP010 verification: pre-flight, three verify runs, equalities judged with evidence (2026-12-02)
+
+- Pre-flight on the real model (single chunks): the statistics path leaves LeRobot's RTC bit-identical, weight 0 =
+  RTC, RTC off + value = value only, the sum rule, value term zero outside the window, first chunk guided.
+- LeRobot rejects a maximum guidance weight of 0, so "RTC off" is β = 1e-30.
+- Verify runs on 4 representative tasks (task 0 of each suite, 2 episodes): (1) EXP007's scheduler reproduced on its
+  own checkpoint; (2) fixed delays in the regimes the main runs are in (s = 10 with d = 18: every later chunk late;
+  s = 25 with d = 27: underflow), with arm pairs that must coincide; (3) measured delay: the whole pipeline, EXP009's
+  ideal sync reproduced, initial estimates, and the shadow probe.
+- Two runs of one configuration can split when a rendered frame differs by a pixel level (K24). Every arm of an
+  equality is therefore run twice, the second time with the policy's inputs recorded. An episode passes when some run
+  of one arm equals some run of the other for its whole length, or when its split is a verified render-noise split:
+  everything before the first differing chunk identical, its state identical, its input images different.
+- Shadow probe (verify runs only, it doubles inference): each guided chunk is generated again at weight 0 with the
+  same noise; the difference per chunk index is what the guidance changed.
+
+## D50 — EXP010 metrics (2026-12-02)
+
+- Correction norms per flow step and their ratio to the base velocity; cosine between the RTC and the value correction
+  on the value window; displacement of an index = norm of the mean correction over the flow steps.
+- Real time: delay, late chunks (d > s), deadline misses (d_actual > d_est), estimate capped by the prefix, underflow
+  steps, hold ratio, boundary jump, frozen-prefix error.
+- Statistics as EXP009: exact McNemar on episode pairs, bootstrap over tasks, Holm within a family (execution,
+  guidance, combined, hard mask, horizon). SR(T) from the recorded success times.
+- RTC × value interaction = (RTC + g − RTC) − (naive + g − naive); defined, but not computable after D55.
+
+## D51 — EXP010 latency microbenchmark (2026-12-01)
+
+- As D45, with variants that add one component each: `base_inference_mode`, `base_no_grad`, `hook_no_guidance`,
+  `rtc_identity`, `official_qgf`, `official_agf`, `rtc_official_qgf`, `rtc_official_agf`.
+- Phase C has its own run (`rtc_official_qgf_da`, `rtc_official_agf_da` next to the simple sum). Latencies of the two
+  runs are not compared with each other.
+
+## D52 — Run order: the RTC conditions first, a gate after every stage (project lead, 2026-12-02)
+
+- Order changed before the main runs: RTC-Identity of Phase A, RTC + guidance of Phase B, then the rest.
+- A gate follows every stage and the chain stops at the first failure. Gate reports of the chain are written outside
+  the repository, so the tree stays clean while jobs record their commit.
+
+## D53 — EXP010 Phase C: hard mask on the frozen indices, delay-aligned value window (project lead, 2026-12-02)
+
+- Reason: with the simple sum the value window 0–9 lies inside the indices the robot already executes from the
+  previous chunk (K49). The 19 conditions of Phases A and B and their results are kept; Phase C is added.
+- `v = v_base + c_RTC + m · c_value`, m = 0 on the frozen indices (the first min(d_est, RTC horizon, prefix length)
+  indices), m = 1 elsewhere. RTC, its exponential weights and the guidance weights are unchanged. No soft mask.
+- C0, mask only (diagnostic, 4 tasks): window 0–9 kept. C1, delay-aligned (main, 4 conditions, 1,600 episodes):
+  window `[d_est, d_est + 10)`.
+- Implementation of C1: the adapter rotates the chunk so that the official critic and guidance network, which read
+  indices 0–9, receive the window, applies the unchanged official rule and rotates the result back. Only the d_est
+  available at request time is used. A window that does not fit in the chunk is omitted and counted. The first chunk
+  keeps window 0–9.
+- Stated with every result: C1 feeds the critic and the network a later part of the chunk than they were trained on
+  (K58), and it changes window and mask together, so a difference to the simple sum is not the effect of the mask.
+- Phase C ran after the RTC conditions; the main chain was paused for it.
+
+## D54 — EXP010 Phase C verification (2026-12-02)
+
+- Pre-flight, 8 checks: nothing on frozen indices; partial mask untouched elsewhere; window at d_est; every flow step
+  = RTC + the window term; d_est = 0 equals the simple sum bitwise; weight 0 equals RTC bitwise; a window that does
+  not fit is omitted.
+- Fixed-delay verify run: delay-aligned at d = 0 equals the simple sum and at weight 0 equals RTC for whole episodes;
+  mask only and delay-aligned at d = 18 differ from RTC. Measured-delay verify run: mask only and delay-aligned at
+  both horizons, with the shadow probe.
+- The gate checks every Phase C episode: value term zero on the frozen indices, frozen indices = d_est, window on
+  later chunks and on the first chunk, omitted windows counted.
+
+## D55 — EXP010 plan reduced: Phase C and the rest of Phase A only (project lead, 2026-12-02)
+
+- 11:30: the project lead asked to pause because the core idea of the research had changed. Job dispatch was frozen;
+  the four jobs that were running finished. Nothing was stopped or repeated.
+- 12:22: "after Phase C, run only Phase A". Phase C was resumed, then naive async, delayed sync and ideal sync s = 25
+  of Phase A. The launcher that would have continued into Phase B was replaced.
+- Not run: delayed sync and naive async + QGF / + AGF M=4 at both horizons (8 conditions, 3,200 episodes).
+- Recorded in the config: `sweep.not_run` of `exp010_phase_b.yaml`. The gate does not expect these arms and stops if
+  one of them has runs. To run them later, delete the list and resume the sweep.
+- Consequences: value guidance under real delay is measured with RTC-Identity only; the RTC × value interaction is
+  not computable; EXP010 is registered as completed with a reduced plan.
+
+## D56 — EXP010 guidance-utilization analysis (project lead, 2026-12-02)
+
+- Added for Phase C, from existing records, s = 10 and 25 apart, no rollout repeated: guidance utilization rate;
+  first chunk vs later chunks; d_est vs actual delay and its relation to utilization; share of the correction on
+  executed vs skipped indices; RTC / simple sum / mask only / delay-aligned; Q kept apart from success; RTC + QGF's
+  drop as guidance vs latency / underflow, stated as a hypothesis unless causal.
+- Definitions: a guided action is a chunk index whose value term is not zero; GUR = guided actions executed /
+  generated; "started chunks" leaves out chunks the robot never began (the last chunk of most episodes); correction
+  share = displacement on executed indices / all guided indices; delay error = d_actual − d_est.
+- Mask only exists only as the 8-episode diagnostic and is reported as such.
+- Q: recorded only where a critic is called; the single-chunk pre-flight probe is the only measurement with an
+  unguided reference. What cannot be computed is listed in the README.
