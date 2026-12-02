@@ -1,9 +1,10 @@
 """Analyse EXP010: real-time execution (action-budget delayed sync, naive async, RTC-Identity; measured latency) on the
 official AGF base policy, without and with the official QGF / AGF M=4 value guidance, next to ideal sync (EXP009).
 
-Arm names: <execution>[_<guidance>]_s<horizon>, execution in sync | ds | naive | rtc, guidance in qgf | agf_m4.
+Arm names: <execution>[_<guidance>[_<variant>]]_s<horizon>, execution in sync | ds | naive | rtc, guidance in qgf |
+agf_m4, variant (Phase C, RTC only) in hm (hard mask, window 0-9) | da (hard mask + delay-aligned window).
 EXP009's ideal-sync arms vanilla_s10 / qgf_s10 / agf_m4_s10 are read as sync_s10 / sync_qgf_s10 / sync_agf_m4_s10.
-Verify arms add _w0 (guidance weight 0), rtc0 (RTC correction switched off) and _d<d> (fixed delay).
+Verify arms add _w0 (guidance weight 0), rtc0 (RTC correction switched off), _d<d> (fixed delay), _rerun (second run).
 
 Gate (`--gate-only`, also the first step of the full analysis), per config:
   integrity   every episode once, init state = episode index, success = the rollout's check; the same reset seed,
@@ -15,8 +16,10 @@ Gate (`--gate-only`, also the first step of the full analysis), per config:
               d > s), delays (d = ceil(latency x 20 Hz) / the fixed d), RTC (every later chunk has a prefix = the rest
               of the current chunk; d_est = min(max(last 10 delays or the initial estimate), prefix length)), underflow
               (a later hold only when the current chunk is used up), guidance (10 guided flow steps on every chunk incl.
-              the first, the suite's weight, value term zero outside the guided region, alignment counters = the
-              trajectory), frames (raw video frames = env steps)
+              the first, the suite's weight, value term zero outside the guided window, alignment counters = the
+              trajectory; Phase C: nothing on the frozen indices, frozen indices = d_est, window = [d_est, d_est + 10)
+              on later chunks and [0, 10) on the first, a window that does not fit omitted and counted, a fixed window
+              inside the frozen indices fully masked), frames (raw video frames = env steps)
   equalities  verify configs only (identical delay schedule): executed actions of arm pairs that must coincide. Two
               runs of one configuration can split in mid-episode when a rendered frame differs by a pixel level (K24),
               so every arm of such a pair is run twice (<arm> and <arm>_rerun, the second with the policy's input
@@ -65,7 +68,7 @@ LIMIT = {"libero_spatial": 280, "libero_object": 280, "libero_goal": 300, "liber
 H, CONTROL_HZ, FLOW_STEPS, REGION = 50, 20.0, 10, 10
 EXEC_MODE = {"sync": "sync", "ds": "delayed_sync", "naive": "naive_async", "rtc": "rtc", "rtc0": "rtc"}
 EXP009_ARMS = {"vanilla_s10": "sync_s10", "qgf_s10": "sync_qgf_s10", "agf_m4_s10": "sync_agf_m4_s10"}
-ARM = re.compile(r"^(?P<exec>sync|ds|naive|rtc0|rtc|rtcid)(_(?P<guide>qgf|agf_m4))?(?P<w0>_w0)?_s(?P<s>\d+)(_d(?P<d>\d+))?(?P<rerun>_rerun)?$")
+ARM = re.compile(r"^(?P<exec>sync|ds|naive|rtc0|rtc|rtcid)(_(?P<guide>qgf|agf_m4))?(_(?P<variant>hm|da))?(?P<w0>_w0)?_s(?P<s>\d+)(_d(?P<d>\d+))?(?P<rerun>_rerun)?$")
 # verify_fixed: arms that implement the same computation under the same fixed delay schedule
 EQUAL = [("ds_qgf_w0_s10_d18", "ds_s10_d18"), ("ds_agf_m4_w0_s10_d18", "ds_s10_d18"),
          ("naive_qgf_w0_s10_d18", "naive_s10_d18"), ("naive_agf_m4_w0_s10_d18", "naive_s10_d18"),
@@ -73,6 +76,11 @@ EQUAL = [("ds_qgf_w0_s10_d18", "ds_s10_d18"), ("ds_agf_m4_w0_s10_d18", "ds_s10_d
          ("rtc0_qgf_s10_d18", "naive_qgf_s10_d18"), ("rtc0_agf_m4_s10_d18", "naive_agf_m4_s10_d18"),
          ("rtc_agf_m4_w0_s25_d27", "rtc_s25_d27")]  # fmt: skip
 DIFFERENT = [("rtc_s10_d18", "naive_s10_d18"), ("naive_qgf_s10_d18", "naive_s10_d18"), ("naive_agf_m4_s10_d18", "naive_s10_d18")]
+# verify_c_fixed (Phase C): delay-aligned hard mask at d_est = 0 = the simple sum; at weight 0 = RTC-Identity alone
+EQUAL_C = [("rtc_qgf_da_s10_d0", "rtc_qgf_s10_d0"), ("rtc_agf_m4_da_s10_d0", "rtc_agf_m4_s10_d0"),
+           ("rtc_qgf_da_w0_s10_d18", "rtc_s10_d18"), ("rtc_agf_m4_da_w0_s10_d18", "rtc_s10_d18")]  # fmt: skip
+DIFFERENT_C = [("rtc_qgf_da_s10_d18", "rtc_s10_d18"), ("rtc_agf_m4_da_s10_d18", "rtc_s10_d18"), ("rtc_qgf_hm_s10_d18", "rtc_s10_d18"),
+               ("rtc_agf_m4_hm_s10_d18", "rtc_s10_d18")]  # fmt: skip
 
 
 def cfg(stem: str) -> dict:
@@ -83,7 +91,7 @@ def parse_arm(name: str) -> dict:
     m = ARM.match(name)
     if m is None:
         raise ValueError(f"not an EXP010 arm name: {name}")
-    return {"exec": m["exec"], "guide": m["guide"] or "", "weight_zero": bool(m["w0"]), "horizon": int(m["s"]),
+    return {"exec": m["exec"], "guide": m["guide"] or "", "variant": m["variant"] or "", "weight_zero": bool(m["w0"]), "horizon": int(m["s"]),
             "fixed_delay": None if m["d"] is None else int(m["d"])}  # fmt: skip
 
 
@@ -113,7 +121,8 @@ def check_episode(r: pd.Series, method: dict) -> tuple[dict[str, bool], dict]:
         prefix = z["chunk_prefix_len"] if "chunk_prefix_len" in z.files else np.full(len(req), np.nan)
         budget, cap = int(z["action_budget"]), int(z["env_step_cap"])
         g = {k: z[k] for k in ("chunk_guided_steps", "chunk_value_disp_by_index", "chunk_value_corr_outside_max", "chunk_rtc_steps",
-                               "chunk_rtc_corr_norm") if k in z.files}  # fmt: skip
+                               "chunk_rtc_corr_norm", "chunk_value_window_start", "chunk_frozen_indices", "chunk_value_skipped_steps",
+                               "chunk_value_corr_norm_premask", "chunk_value_corr_norm_applied", "chunk_value_frozen_max") if k in z.files}  # fmt: skip
         recorded_mode = (str(z["config"][0]), int(z["config"][1]), str(z["config"][3]))
     n, acts, holds, nc = int(r["n_steps"]), int((src >= 0).sum()), int((src < 0).sum()), len(req)
     ok: dict[str, bool] = {"config": recorded_mode == (mode, s, ex["delay_source"])}
@@ -167,19 +176,37 @@ def check_episode(r: pd.Series, method: dict) -> tuple[dict[str, bool], dict]:
     later_holds = np.flatnonzero((src < 0) & (np.arange(n) >= rel[0]))
     if asynchronous:
         ok["underflow"] = all(idx[k - 1] == H - 1 or src[k - 1] < 0 for k in later_holds) and underflow == len(later_holds)
-    executed_region = generated = 0
+    executed_region = generated = skipped_windows = masked_out = 0
     if guide["type"] != "none":
         weight = float(guide["weights"][r["suite"]])
+        hard_mask, aligned = bool(guide.get("hard_mask", False)), guide.get("window", "fixed") == "delay_aligned"
+        window = g["chunk_value_window_start"].astype(int) if "chunk_value_window_start" in g else np.zeros(nc, int)
+        omitted = (g["chunk_value_skipped_steps"] > 0) if "chunk_value_skipped_steps" in g else np.zeros(nc, bool)
+        skipped_windows = int(omitted.sum())
         expect_steps = 0 if (guide["type"] == "official_qgf" and weight == 0.0) else FLOW_STEPS  # official QGF skips the critic at w = 0
-        ok["guidance"] = (bool(np.all(g["chunk_guided_steps"] == expect_steps)) and float(r["qgf_weight"]) == weight
-                          and float(np.nanmax(g["chunk_value_corr_outside_max"])) == 0.0 and int(r["qgf_nonfinite_steps"]) == 0)  # fmt: skip
+        ok["guidance"] = (bool(np.all(g["chunk_guided_steps"][~omitted] == expect_steps)) and bool(np.all(g["chunk_guided_steps"][omitted] == 0))
+                          and float(r["qgf_weight"]) == weight and float(np.nanmax(g["chunk_value_corr_outside_max"])) == 0.0
+                          and int(r["qgf_nonfinite_steps"]) == 0)  # fmt: skip
         disp = g["chunk_value_disp_by_index"]
+        if hard_mask or aligned:  # Phase C: frozen indices = the estimate RTC was given; nothing of the value term on them
+            frozen = g["chunk_frozen_indices"].astype(int)
+            est = np.array([0, *[int(x) for x in dest[1:]]])
+            want_window = np.where(omitted, 0, est) if aligned else np.zeros(nc, int)  # first chunk: indices 0-9
+            ok["frozen_and_window"] = (bool(np.array_equal(frozen, est)) and float(np.nanmax(g["chunk_value_frozen_max"])) == 0.0
+                                       and bool(np.array_equal(window, want_window)) and bool(np.all(omitted == (aligned & (est + REGION > H)))))  # fmt: skip
+            if hard_mask and not aligned and weight > 0:  # mask only: a window 0-9 inside the frozen indices is removed entirely
+                gone = g["chunk_value_corr_norm_applied"] == 0
+                ok["frozen_and_window"] &= bool(np.array_equal(gone, est >= REGION)) and bool(np.all(g["chunk_value_corr_norm_premask"] > 0))
+                masked_out = int(gone.sum())
+        else:
+            ok["no_mask_without_phase_c"] = "chunk_value_frozen_max" not in g or bool(np.allclose(g["chunk_value_corr_norm_applied"], g["chunk_value_corr_norm_premask"]))
         if weight > 0:
-            ok["guidance"] &= bool(np.all(disp.sum(axis=1) > 0))  # the value term acts on every chunk, the first one included
-            for c in range(nc):
-                done = idx[src == c]
-                executed_region += int((done < REGION).sum())
-            generated = REGION * nc
+            acts = disp.sum(axis=1) > 0  # chunks on which the value term acts: all but omitted windows / fully masked ones
+            ok["guidance"] &= bool(acts[0]) and bool(np.array_equal(acts, ~omitted & (g["chunk_value_corr_norm_applied"] > 0 if "chunk_value_corr_norm_applied" in g else acts)))
+            for c in np.flatnonzero(acts):
+                rel = idx[src == c] - window[c]
+                executed_region += int(((rel >= 0) & (rel < REGION)).sum())
+            generated = REGION * int(acts.sum())
             ok["guidance_alignment_counters"] = (int(r["guided_region_generated"]) == generated and int(r["guided_region_executed"]) == executed_region)
     raw = Path(r["run_dir"]) / str(r.get("raw_video_path") or "")
     ok["frames"] = raw.is_file() and frame_count(raw) == n
@@ -187,7 +214,8 @@ def check_episode(r: pd.Series, method: dict) -> tuple[dict[str, bool], dict]:
     stats = {"chunks": nc, "later_chunks": len(later), "late_chunks": int((d[later] > s).sum()), "deadline_misses": misses,
              "underflow_steps": underflow, "delay_over_rest": int(sum(d[c] > H - int(rqi[c]) for c in later)) if asynchronous else 0,
              "estimate_capped": int(sum(dest[c] == H - int(rqi[c]) for c in later)) if rtc else 0,
-             "guided_region_generated": generated, "guided_region_executed": executed_region, "over_990_steps": int(n > 990)}  # fmt: skip
+             "guided_region_generated": generated, "guided_region_executed": executed_region, "over_990_steps": int(n > 990),
+             "omitted_windows": skipped_windows, "fully_masked_chunks": masked_out}  # fmt: skip
     return ok, stats
 
 
@@ -273,6 +301,14 @@ def equalities(stem: str, ep: pd.DataFrame) -> dict:
         for arm in sorted(set(ep["method"])):  # the same configuration twice: how often identical runs split (informative)
             if arm + "_rerun" in set(ep["method"]):
                 checks[f"{arm} ~ {arm}_rerun"] = {**compare(by(arm), by(arm + "_rerun")), "must_be": "reported"}
+    elif stem == "exp010_verify_c_fixed":
+        for a, b in EQUAL_C:
+            checks[f"{a} == {b}"] = {**compare_runs(ep, a, b), "must_be": "identical"}
+        for a, b in DIFFERENT_C:
+            checks[f"{a} != {b}"] = {**compare(by(a), by(b)), "must_be": "different"}
+        for arm in sorted(set(ep["method"])):
+            if arm + "_rerun" in set(ep["method"]):
+                checks[f"{arm} ~ {arm}_rerun"] = {**compare(by(arm), by(arm + "_rerun")), "must_be": "reported"}
     elif stem == "exp010_verify_exp007":
         old, _, _ = load_sweep(cfg("exp007_verify_exp003"))
         for arm in ("naive_s25_d10", "rtcid_s25_d10"):
@@ -313,7 +349,8 @@ def print_gate(report: dict) -> None:
         flag = "ok  " if v["passed"] else "FAIL"
         print(f"  {flag} {arm:26s} ep {v['episodes']:3d} SR {v['successes']}/{v['episodes']} chunks {v['chunks']:5d} late {v['late_chunks']:5d} "
               f"miss {v['deadline_misses']:4d} underflow {v['underflow_steps']:4d} d>rest {v['delay_over_rest']:3d} "
-              f"guided region {v['guided_region_executed']}/{v['guided_region_generated']}" + (f"  {v['failures'][:3]}" if v["failures"] else ""))
+              f"guided actions {v['guided_region_executed']}/{v['guided_region_generated']} masked chunks {v.get('fully_masked_chunks', 0)} "
+              f"omitted windows {v.get('omitted_windows', 0)}" + (f"  {v['failures'][:3]}" if v["failures"] else ""))
     for name, c in report["equalities"].items():
         note = ""
         if c["must_be"] != "different" and c["splits"]:
