@@ -1,0 +1,29 @@
+method,label,completion_time_s_mean,completion_time_s_median,execution_time_s_mean,hold_duration_s_mean
+sync_s10,Sync-S10,7.0166666666666675,7.05,7.0166666666666675,0.0
+sync_s25,Sync-S25,10.6,6.05,10.6,0.0
+ds_s10,AB-DS-S10,14.9125,14.875,5.1375,9.775
+ds_s25,AB-DS-S25,8.425,8.425,4.825,3.6
+ds_qgf_s10,AB-DS + QGF-S10,18.46,18.9,5.1899999999999995,13.27
+ds_qgf_s25,AB-DS + QGF-S25,9.975,9.975,4.8,5.175
+ds_agf_m4_s10,AB-DS + AGF M=4-S10,15.55,16.6,4.99,10.559999999999999
+ds_agf_m4_s25,AB-DS + AGF M=4-S25,13.7,11.25,7.366666666666667,6.333333333333334
+naive_s10,Naive-S10,6.716666666666667,7.25,5.783333333333333,0.9333333333333333
+naive_s25,Naive-S25,6.8,7.45,5.883333333333334,0.9166666666666666
+naive_qgf_s10,Naive + QGF-S10,7.133333333333333,7.3,5.533333333333333,1.6
+naive_qgf_s25,Naive + QGF-S25,6.4,6.4,5.025,1.375
+naive_agf_m4_s10,Naive + AGF M=4-S10,5.05,5.05,4.05,1.0
+naive_agf_m4_s25,Naive + AGF M=4-S25,6.466666666666667,7.2,5.45,1.0166666666666666
+rtc_s10,RTC-S10,7.3125,7.9,6.2875,1.025
+rtc_s25,RTC-S25,6.6875,7.275,5.65,1.0375
+rtc_qgf_s10,RTC + QGF-S10,7.65,7.65,6.275,1.375
+rtc_qgf_s25,RTC + QGF-S25,6.65,7.45,5.466666666666667,1.1833333333333333
+rtc_agf_m4_s10,RTC + AGF M=4-S10,8.3,8.3,7.25,1.05
+rtc_agf_m4_s25,RTC + AGF M=4-S25,6.7,7.3,5.6625,1.0375
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,8.05,8.05,6.6,1.45
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,7.883333333333333,7.65,6.533333333333333,1.35
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,8.4,8.4,7.35,1.05
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,6.8875,7.275,5.875,1.0125
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,7.225,7.225,5.825,1.4
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,6.666666666666667,7.55,5.216666666666667,1.45
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,N/A,N/A,N/A,N/A
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,6.6875,7.275,5.65,1.0375

@@ -1,0 +1,5 @@
+horizon,guide,tasks,rtc_effect_pts,rtc_effect_ci_low,rtc_effect_ci_high,value_effect_pts,value_effect_ci_low,value_effect_ci_high,combined_effect_pts,combined_effect_ci_low,combined_effect_ci_high,interaction_pts,interaction_ci_low,interaction_ci_high,value_effect_under_rtc_pts,value_effect_under_rtc_ci_low,value_effect_under_rtc_ci_high
+10,qgf,4,12.5,0.0,37.5,0.0,0.0,0.0,-12.5,-37.5,0.0,-25.0,-50.0,0.0,-25.0,-50.0,0.0
+10,agf_m4,4,12.5,0.0,37.5,-25.0,-50.0,0.0,-25.0,-50.0,0.0,-12.5,-37.5,0.0,-37.5,-50.0,-12.5
+25,qgf,4,12.5,0.0,37.5,-12.5,-37.5,0.0,0.0,-37.5,37.5,0.0,0.0,0.0,-12.5,-37.5,0.0
+25,agf_m4,4,12.5,0.0,37.5,0.0,0.0,0.0,12.5,0.0,37.5,0.0,0.0,0.0,0.0,0.0,0.0

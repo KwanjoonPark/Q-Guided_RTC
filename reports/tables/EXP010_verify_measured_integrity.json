@@ -22,6 +22,7 @@
     "rtc_agf_m4_s10",
     "rtc_agf_m4_s25"
   ],
+  "not_run": [],
   "passed": true,
   "integrity": {
     "expected_episodes_per_method": 8,
@@ -628,6 +629,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -648,6 +651,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -668,6 +673,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 2,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 4,
         "success": 4
@@ -688,6 +695,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 6,
         "success": 2
@@ -708,6 +717,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -728,6 +739,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -748,6 +761,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 4,
         "success": 4
@@ -768,6 +783,8 @@
       "guided_region_generated": 0,
       "guided_region_executed": 0,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 4,
         "success": 4
@@ -788,6 +805,8 @@
       "guided_region_generated": 1890,
       "guided_region_executed": 1859,
       "over_990_steps": 3,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "success": 5,
         "timeout": 3
@@ -808,6 +827,8 @@
       "guided_region_generated": 980,
       "guided_region_executed": 970,
       "over_990_steps": 2,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 6,
         "success": 2
@@ -828,6 +849,8 @@
       "guided_region_generated": 1870,
       "guided_region_executed": 1839,
       "over_990_steps": 2,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "success": 5,
         "timeout": 3
@@ -848,6 +871,8 @@
       "guided_region_generated": 880,
       "guided_region_executed": 860,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -868,6 +893,8 @@
       "guided_region_generated": 990,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -888,6 +915,8 @@
       "guided_region_generated": 1010,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 6,
         "success": 2
@@ -908,6 +937,8 @@
       "guided_region_generated": 1340,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 7,
         "success": 1
@@ -928,6 +959,8 @@
       "guided_region_generated": 920,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -948,6 +981,8 @@
       "guided_region_generated": 1080,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 6,
         "success": 2
@@ -968,6 +1003,8 @@
       "guided_region_generated": 940,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 5,
         "success": 3
@@ -988,6 +1025,8 @@
       "guided_region_generated": 1330,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 7,
         "success": 1
@@ -1008,6 +1047,8 @@
       "guided_region_generated": 870,
       "guided_region_executed": 80,
       "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
       "terminations": {
         "timeout": 4,
         "success": 4

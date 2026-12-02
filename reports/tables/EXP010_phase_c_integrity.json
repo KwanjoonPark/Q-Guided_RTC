@@ -1,0 +1,266 @@
+{
+  "config": "exp010_phase_c",
+  "arms": [
+    "rtc_qgf_da_s10",
+    "rtc_qgf_da_s25",
+    "rtc_agf_m4_da_s10",
+    "rtc_agf_m4_da_s25"
+  ],
+  "not_run": [],
+  "passed": true,
+  "integrity": {
+    "expected_episodes_per_method": 400,
+    "per_method": {
+      "rtc_qgf_da_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 244,
+          "success": 156
+        },
+        "passed": true
+      },
+      "rtc_qgf_da_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 248,
+          "success": 152
+        },
+        "passed": true
+      },
+      "rtc_agf_m4_da_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 227,
+          "success": 173
+        },
+        "passed": true
+      },
+      "rtc_agf_m4_da_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 237,
+          "success": 163
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "sampling_seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_state_index": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 400
+      },
+      "init_state_vector": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 400,
+        "of": 400,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s10/seed_42/run_20261202-103841_phase_c_5849d1",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s10/seed_42/run_20261202-122249_phase_c_7dccf2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s10/seed_42/run_20261202-130714_phase_c_d77e96",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s10/seed_42/run_20261202-131005_phase_c_879079",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s25/seed_42/run_20261202-103841_phase_c_e71f68",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s25/seed_42/run_20261202-132718_phase_c_68f081",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s25/seed_42/run_20261202-140954_phase_c_5e357f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_da_s25/seed_42/run_20261202-141439_phase_c_22514c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s10/seed_42/run_20261202-103841_phase_c_c0fcc2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s10/seed_42/run_20261202-122248_phase_c_4e1ca1",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s10/seed_42/run_20261202-122301_phase_c_1a3571",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s10/seed_42/run_20261202-122914_phase_c_3206ff",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s25/seed_42/run_20261202-103841_phase_c_b10c3a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s25/seed_42/run_20261202-132330_phase_c_7abe69",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s25/seed_42/run_20261202-140043_phase_c_8eea0f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_da_s25/seed_42/run_20261202-140328_phase_c_815bff"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "2aa07d2481a92730bacddcc0a3c249b4db1ade5e"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "invariants": {
+    "rtc_qgf_da_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4887,
+      "later_chunks": 4487,
+      "late_chunks": 4487,
+      "deadline_misses": 2647,
+      "underflow_steps": 4583,
+      "delay_over_rest": 2373,
+      "estimate_capped": 3854,
+      "guided_region_generated": 48870,
+      "guided_region_executed": 39299,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 244,
+        "success": 156
+      },
+      "successes": 156
+    },
+    "rtc_qgf_da_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4618,
+      "later_chunks": 4218,
+      "late_chunks": 1489,
+      "deadline_misses": 2015,
+      "underflow_steps": 3345,
+      "delay_over_rest": 1960,
+      "estimate_capped": 4081,
+      "guided_region_generated": 46180,
+      "guided_region_executed": 38160,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 248,
+        "success": 152
+      },
+      "successes": 152
+    },
+    "rtc_agf_m4_da_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 5413,
+      "later_chunks": 5013,
+      "late_chunks": 5013,
+      "deadline_misses": 581,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 6,
+      "guided_region_generated": 54130,
+      "guided_region_executed": 48608,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 227,
+        "success": 173
+      },
+      "successes": 173
+    },
+    "rtc_agf_m4_da_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4485,
+      "later_chunks": 4085,
+      "late_chunks": 0,
+      "deadline_misses": 418,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 17,
+      "guided_region_generated": 44850,
+      "guided_region_executed": 40222,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 237,
+        "success": 163
+      },
+      "successes": 163
+    }
+  },
+  "equalities": {},
+  "success": {
+    "rtc_qgf_da_s10": "156/400",
+    "rtc_qgf_da_s25": "152/400",
+    "rtc_agf_m4_da_s10": "173/400",
+    "rtc_agf_m4_da_s25": "163/400"
+  }
+}

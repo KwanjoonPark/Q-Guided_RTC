@@ -1,0 +1,5 @@
+suite,task_id,sync_s10,sync_s25,ds_s10,ds_s25,ds_qgf_s10,ds_qgf_s25,ds_agf_m4_s10,ds_agf_m4_s25,naive_s10,naive_s25,naive_qgf_s10,naive_qgf_s25,naive_agf_m4_s10,naive_agf_m4_s25,rtc_s10,rtc_s25,rtc_qgf_s10,rtc_qgf_s25,rtc_agf_m4_s10,rtc_agf_m4_s25,rtc_qgf_hm_s10,rtc_qgf_hm_s25,rtc_agf_m4_hm_s10,rtc_agf_m4_hm_s25,rtc_qgf_da_s10,rtc_qgf_da_s25,rtc_agf_m4_da_s10,rtc_agf_m4_da_s25
+libero_10,0,0,1,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+libero_goal,0,1,0,0,0,1,0,1,0,1,1,1,1,0,1,2,2,1,2,1,2,0,2,1,2,1,2,0,2
+libero_object,0,1,1,2,1,2,1,2,1,1,1,1,0,0,1,1,1,1,0,0,1,1,1,1,1,1,0,0,1
+libero_spatial,0,1,1,2,1,2,1,2,1,1,1,1,1,1,1,1,1,0,1,0,1,0,0,0,1,0,1,0,1

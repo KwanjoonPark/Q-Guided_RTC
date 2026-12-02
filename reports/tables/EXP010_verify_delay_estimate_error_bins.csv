@@ -1,0 +1,85 @@
+method,label,exec,guide,horizon,error_bin,chunks,chunks_share,guided_actions_executed_share,guided_actions_executed_share_started,value_disp_executed_share
+rtc_qgf_s10,RTC + QGF-S10,rtc,qgf,10,<= -2,12,0.12,0.0,0.0,0.0
+rtc_qgf_s10,RTC + QGF-S10,rtc,qgf,10,-1,14,0.14,0.0,0.0,0.0
+rtc_qgf_s10,RTC + QGF-S10,rtc,qgf,10,0,29,0.29,0.0,0.0,0.0
+rtc_qgf_s10,RTC + QGF-S10,rtc,qgf,10,+1,15,0.15,0.0,0.0,0.0
+rtc_qgf_s10,RTC + QGF-S10,rtc,qgf,10,+2,19,0.19,0.0,0.0,0.0
+rtc_qgf_s10,RTC + QGF-S10,rtc,qgf,10,+3..4,7,0.07,0.0,0.0,0.0
+rtc_qgf_s10,RTC + QGF-S10,rtc,qgf,10,>= +5,4,0.04,0.0,0.0,0.0
+rtc_qgf_s25,RTC + QGF-S25,rtc,qgf,25,<= -2,2,0.023255813953488372,0.0,0.0,0.0
+rtc_qgf_s25,RTC + QGF-S25,rtc,qgf,25,-1,16,0.18604651162790697,0.0,0.0,0.0
+rtc_qgf_s25,RTC + QGF-S25,rtc,qgf,25,0,30,0.3488372093023256,0.0,0.0,0.0
+rtc_qgf_s25,RTC + QGF-S25,rtc,qgf,25,+1,23,0.26744186046511625,0.0,0.0,0.0
+rtc_qgf_s25,RTC + QGF-S25,rtc,qgf,25,+2,10,0.11627906976744186,0.0,0.0,0.0
+rtc_qgf_s25,RTC + QGF-S25,rtc,qgf,25,+3..4,5,0.05813953488372093,0.0,0.0,0.0
+rtc_qgf_s25,RTC + QGF-S25,rtc,qgf,25,>= +5,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_s10,RTC + AGF M=4-S10,rtc,agf_m4,10,<= -2,32,0.256,0.0,0.0,0.0
+rtc_agf_m4_s10,RTC + AGF M=4-S10,rtc,agf_m4,10,-1,50,0.4,0.0,0.0,0.0
+rtc_agf_m4_s10,RTC + AGF M=4-S10,rtc,agf_m4,10,0,30,0.24,0.0,0.0,0.0
+rtc_agf_m4_s10,RTC + AGF M=4-S10,rtc,agf_m4,10,+1,10,0.08,0.0,0.0,0.0
+rtc_agf_m4_s10,RTC + AGF M=4-S10,rtc,agf_m4,10,+2,1,0.008,0.0,0.0,0.0
+rtc_agf_m4_s10,RTC + AGF M=4-S10,rtc,agf_m4,10,+3..4,2,0.016,0.0,0.0,0.0
+rtc_agf_m4_s10,RTC + AGF M=4-S10,rtc,agf_m4,10,>= +5,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_s25,RTC + AGF M=4-S25,rtc,agf_m4,25,<= -2,4,0.05063291139240506,0.0,0.0,0.0
+rtc_agf_m4_s25,RTC + AGF M=4-S25,rtc,agf_m4,25,-1,37,0.46835443037974683,0.0,0.0,0.0
+rtc_agf_m4_s25,RTC + AGF M=4-S25,rtc,agf_m4,25,0,26,0.3291139240506329,0.0,0.0,0.0
+rtc_agf_m4_s25,RTC + AGF M=4-S25,rtc,agf_m4,25,+1,8,0.10126582278481013,0.0,0.0,0.0
+rtc_agf_m4_s25,RTC + AGF M=4-S25,rtc,agf_m4,25,+2,4,0.05063291139240506,0.0,0.0,0.0
+rtc_agf_m4_s25,RTC + AGF M=4-S25,rtc,agf_m4,25,+3..4,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_s25,RTC + AGF M=4-S25,rtc,agf_m4,25,>= +5,0,0.0,N/A,N/A,N/A
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,rtc,qgf_hm,10,<= -2,8,0.07547169811320754,N/A,N/A,N/A
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,rtc,qgf_hm,10,-1,15,0.14150943396226415,N/A,N/A,N/A
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,rtc,qgf_hm,10,0,34,0.32075471698113206,N/A,N/A,N/A
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,rtc,qgf_hm,10,+1,28,0.2641509433962264,N/A,N/A,N/A
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,rtc,qgf_hm,10,+2,13,0.12264150943396226,N/A,N/A,N/A
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,rtc,qgf_hm,10,+3..4,6,0.05660377358490566,N/A,N/A,N/A
+rtc_qgf_hm_s10,RTC + QGF (mask only)-S10,rtc,qgf_hm,10,>= +5,2,0.018867924528301886,N/A,N/A,N/A
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,rtc,qgf_hm,25,<= -2,1,0.011363636363636364,N/A,N/A,N/A
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,rtc,qgf_hm,25,-1,13,0.14772727272727273,N/A,N/A,N/A
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,rtc,qgf_hm,25,0,29,0.32954545454545453,N/A,N/A,N/A
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,rtc,qgf_hm,25,+1,22,0.25,N/A,N/A,N/A
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,rtc,qgf_hm,25,+2,15,0.17045454545454544,N/A,N/A,N/A
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,rtc,qgf_hm,25,+3..4,8,0.09090909090909091,N/A,N/A,N/A
+rtc_qgf_hm_s25,RTC + QGF (mask only)-S25,rtc,qgf_hm,25,>= +5,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,rtc,agf_m4_hm,10,<= -2,31,0.25833333333333336,N/A,N/A,N/A
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,rtc,agf_m4_hm,10,-1,48,0.4,N/A,N/A,N/A
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,rtc,agf_m4_hm,10,0,29,0.24166666666666667,N/A,N/A,N/A
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,rtc,agf_m4_hm,10,+1,11,0.09166666666666666,N/A,N/A,N/A
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,rtc,agf_m4_hm,10,+2,1,0.008333333333333333,N/A,N/A,N/A
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,rtc,agf_m4_hm,10,+3..4,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_hm_s10,RTC + AGF M=4 (mask only)-S10,rtc,agf_m4_hm,10,>= +5,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,rtc,agf_m4_hm,25,<= -2,22,0.27848101265822783,N/A,N/A,N/A
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,rtc,agf_m4_hm,25,-1,25,0.31645569620253167,N/A,N/A,N/A
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,rtc,agf_m4_hm,25,0,25,0.31645569620253167,N/A,N/A,N/A
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,rtc,agf_m4_hm,25,+1,6,0.0759493670886076,N/A,N/A,N/A
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,rtc,agf_m4_hm,25,+2,1,0.012658227848101266,N/A,N/A,N/A
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,rtc,agf_m4_hm,25,+3..4,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_hm_s25,RTC + AGF M=4 (mask only)-S25,rtc,agf_m4_hm,25,>= +5,0,0.0,N/A,N/A,N/A
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,rtc,qgf_da,10,<= -2,2,0.02,0.5,1.0,0.761259077189427
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,rtc,qgf_da,10,-1,10,0.1,1.0,1.0,1.0
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,rtc,qgf_da,10,0,26,0.26,0.8653846153846154,0.9782608695652174,0.7420598583227392
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,rtc,qgf_da,10,+1,30,0.3,0.8466666666666667,0.8758620689655172,0.7196027494918857
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,rtc,qgf_da,10,+2,18,0.18,0.7055555555555556,0.79375,0.7077051718077897
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,rtc,qgf_da,10,+3..4,14,0.14,0.6,0.6461538461538462,0.577116484177578
+rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,rtc,qgf_da,10,>= +5,0,0.0,N/A,N/A,N/A
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,rtc,qgf_da,25,<= -2,0,0.0,N/A,N/A,N/A
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,rtc,qgf_da,25,-1,5,0.058823529411764705,0.8,1.0,0.974029362026094
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,rtc,qgf_da,25,0,17,0.2,1.0,1.0,1.0
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,rtc,qgf_da,25,+1,25,0.29411764705882354,0.86,0.8958333333333334,0.6505829830411264
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,rtc,qgf_da,25,+2,21,0.24705882352941178,0.6428571428571429,0.7941176470588235,0.4709787506184225
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,rtc,qgf_da,25,+3..4,15,0.17647058823529413,0.5866666666666667,0.676923076923077,0.5209256323223495
+rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,rtc,qgf_da,25,>= +5,2,0.023529411764705882,0.5,0.5,0.43850645211422473
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,rtc,agf_m4_da,10,<= -2,39,0.29770992366412213,0.8461538461538461,0.9428571428571428,0.9369290898943868
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,rtc,agf_m4_da,10,-1,48,0.366412213740458,0.9166666666666666,1.0,0.9493073207433759
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,rtc,agf_m4_da,10,0,31,0.2366412213740458,1.0,1.0,1.0
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,rtc,agf_m4_da,10,+1,11,0.08396946564885496,0.9,0.9,0.7922803001416174
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,rtc,agf_m4_da,10,+2,2,0.015267175572519083,0.8,0.8,0.6183319039391598
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,rtc,agf_m4_da,10,+3..4,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,rtc,agf_m4_da,10,>= +5,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,rtc,agf_m4_da,25,<= -2,7,0.08860759493670886,0.9714285714285714,0.9714285714285714,0.9842162066869574
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,rtc,agf_m4_da,25,-1,38,0.4810126582278481,0.8605263157894737,0.9342857142857143,0.8734692941170542
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,rtc,agf_m4_da,25,0,27,0.34177215189873417,0.9185185185185185,0.992,0.8242006113511795
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,rtc,agf_m4_da,25,+1,7,0.08860759493670886,0.6428571428571429,0.9,0.38055746657018596
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,rtc,agf_m4_da,25,+2,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,rtc,agf_m4_da,25,+3..4,0,0.0,N/A,N/A,N/A
+rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,rtc,agf_m4_da,25,>= +5,0,0.0,N/A,N/A,N/A

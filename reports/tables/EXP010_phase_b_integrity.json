@@ -1,0 +1,278 @@
+{
+  "config": "exp010_phase_b",
+  "arms": [
+    "rtc_qgf_s10",
+    "rtc_qgf_s25",
+    "rtc_agf_m4_s10",
+    "rtc_agf_m4_s25"
+  ],
+  "not_run": [
+    "ds_qgf_s10",
+    "ds_qgf_s25",
+    "ds_agf_m4_s10",
+    "ds_agf_m4_s25",
+    "naive_qgf_s10",
+    "naive_qgf_s25",
+    "naive_agf_m4_s10",
+    "naive_agf_m4_s25"
+  ],
+  "passed": true,
+  "integrity": {
+    "expected_episodes_per_method": 400,
+    "per_method": {
+      "rtc_qgf_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 243,
+          "success": 157
+        },
+        "passed": true
+      },
+      "rtc_qgf_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 259,
+          "success": 141
+        },
+        "passed": true
+      },
+      "rtc_agf_m4_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 230,
+          "success": 170
+        },
+        "passed": true
+      },
+      "rtc_agf_m4_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 237,
+          "success": 163
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [
+      "libero_10/8/2",
+      "libero_10/9/2"
+    ],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "sampling_seed": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_state_index": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 398,
+        "of": 400
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 0,
+        "of": 400
+      },
+      "init_state_vector": {
+        "identical_across_methods": 400,
+        "of": 400
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 400,
+        "of": 400,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.011800000007497147
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s10/seed_42/run_20261202-042239_phase_b_42574f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s10/seed_42/run_20261202-060123_phase_b_67d925",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s10/seed_42/run_20261202-064203_phase_b_2520af",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s10/seed_42/run_20261202-064843_phase_b_1a8d99",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s25/seed_42/run_20261202-042238_phase_b_0fff9f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s25/seed_42/run_20261202-071002_phase_b_246f71",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s25/seed_42/run_20261202-075206_phase_b_c72ae8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s25/seed_42/run_20261202-075550_phase_b_c611e9",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s10/seed_42/run_20261202-042238_phase_b_8014f3",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s10/seed_42/run_20261202-055535_phase_b_529cdd",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s10/seed_42/run_20261202-060728_phase_b_6c53c7",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s10/seed_42/run_20261202-061214_phase_b_0d4837",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s25/seed_42/run_20261202-042238_phase_b_25398f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s25/seed_42/run_20261202-070555_phase_b_682190",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s25/seed_42/run_20261202-073613_phase_b_c14f03",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_qgf_s25/seed_42/run_20261202-073939_phase_b_8761f0"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "837faef66faa68b4186001f8c91240bb68ac87c7"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "invariants": {
+    "rtc_qgf_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4882,
+      "later_chunks": 4482,
+      "late_chunks": 4482,
+      "deadline_misses": 3053,
+      "underflow_steps": 5359,
+      "delay_over_rest": 2777,
+      "estimate_capped": 3865,
+      "guided_region_generated": 48820,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 243,
+        "success": 157
+      },
+      "successes": 157
+    },
+    "rtc_qgf_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4711,
+      "later_chunks": 4311,
+      "late_chunks": 2147,
+      "deadline_misses": 2870,
+      "underflow_steps": 5338,
+      "delay_over_rest": 2848,
+      "estimate_capped": 4258,
+      "guided_region_generated": 47110,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 259,
+        "success": 141
+      },
+      "successes": 141
+    },
+    "rtc_agf_m4_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 5452,
+      "later_chunks": 5052,
+      "late_chunks": 5052,
+      "deadline_misses": 537,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 1,
+      "guided_region_generated": 54520,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 230,
+        "success": 170
+      },
+      "successes": 170
+    },
+    "rtc_agf_m4_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4483,
+      "later_chunks": 4083,
+      "late_chunks": 0,
+      "deadline_misses": 425,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 44830,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 237,
+        "success": 163
+      },
+      "successes": 163
+    }
+  },
+  "equalities": {},
+  "success": {
+    "rtc_qgf_s10": "157/400",
+    "rtc_qgf_s25": "141/400",
+    "rtc_agf_m4_s10": "170/400",
+    "rtc_agf_m4_s25": "163/400"
+  }
+}
