@@ -629,3 +629,14 @@ Each entry: decision, alternatives considered, evidence. Newest last.
 - Mask only exists only as the 8-episode diagnostic and is reported as such.
 - Q: recorded only where a critic is called; the single-chunk pre-flight probe is the only measurement with an
   unguided reference. What cannot be computed is listed in the README.
+
+## D57 — EXP010: the eight dropped conditions are run after all (project lead, 2026-12-03)
+
+- The project lead asked to run all of EXP010. Delayed sync and naive async + QGF / + AGF M=4 at s = 10 and 25
+  (3,200 episodes) are restored; `sweep.not_run` is removed from `exp010_phase_b.yaml`.
+- Nothing that was run is repeated. The reports of 2026-12-02 (15 conditions) stay in the history (`3866cee`) and are
+  regenerated with all 23 conditions when the runs end.
+- These arms run at a later commit than the RTC arms (`837faef`) and Phase C (`2aa07d2`). Since `2aa07d2` only the
+  analysis, the comparison-video layout, configs, tests and docs changed; no rollout code did.
+- Cross-commit check, added to the report: the first chunk of an episode has no prefix, so it must be identical in
+  every execution mode that uses the same guidance (same observation, seeds and weights).
