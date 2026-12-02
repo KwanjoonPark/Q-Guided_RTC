@@ -152,6 +152,8 @@ RTC_VARIANT = {"full": "RTC on (full VJP)", "identity": "RTC on (LeRobot, no Jac
 
 
 OFFICIAL_GUIDANCE = {"official_qgf": "QGF (official)", "official_agf": "AGF M={m} (official)"}
+VALUE_WINDOW = {(False, "fixed"): "", (True, "fixed"): " · hard mask", (True, "delay_aligned"): " · delay-aligned hard mask",
+                (False, "delay_aligned"): " · delay-aligned"}  # EXP010 Phase C (with RTC)
 
 
 def guidance_text(method: dict, suite: str | None = None) -> str:
@@ -159,7 +161,8 @@ def guidance_text(method: dict, suite: str | None = None) -> str:
     g = method["guidance"]
     if g["type"] in OFFICIAL_GUIDANCE:
         w = (g.get("weights") or {}).get(suite)
-        return OFFICIAL_GUIDANCE[g["type"]].format(m=g.get("m")) + (f" · w {w:g}" if w is not None else "")
+        variant = VALUE_WINDOW[(bool(g.get("hard_mask", False)), g.get("window", "fixed"))]
+        return OFFICIAL_GUIDANCE[g["type"]].format(m=g.get("m")) + (f" · w {w:g}" if w is not None else "") + variant
     return f"guidance {g['type']}"
 
 
@@ -344,6 +347,8 @@ def _live_states_async(z, fps: float, mode: str, s: int) -> list[dict]:
     lat, dly, dest = z["chunk_latency_ms"], z["chunk_d_actual"].astype(int), z["chunk_d_est"]
     guided, H = z["chunk_guided"].astype(bool), int(z["chunks_norm"].shape[1])
     guide, region, first_index = guidance_per_chunk(z), guided_region(z), z["chunk_start_index"]
+    window = z["chunk_value_window_start"] if "chunk_value_window_start" in z.files else np.zeros(len(req))  # delay-aligned: d_est
+    applied = z["chunk_value_corr_norm_applied"] if "chunk_value_corr_norm_applied" in z.files else None  # 0: all of it masked
     n, out, last = len(src), [], -1
     for k in range(n + 1):
         kk = min(k, n - 1)
@@ -364,9 +369,14 @@ def _live_states_async(z, fps: float, mode: str, s: int) -> list[dict]:
                      f"switched in at d {int(dly[c])}" + (f" > s {s} (late)" if c > 0 and dly[c] > s else "") +
                      f" · hold {holds / fps:.2f} s" + ("" if executing or k >= n else " · buffer empty" if c >= 0 else ""))  # fmt: skip
             if guide is not None and guide[c] != "no guidance":
-                start = int(first_index[c])
-                text2 += (f" · value-guided 0-{region - 1}: SKIPPED" if start >= region else
-                          f" · value-guided {start}-{region - 1}: executed")  # fmt: skip
+                start, lo = int(first_index[c]), int(window[c]) if np.isfinite(window[c]) else 0
+                hi = lo + region - 1  # the value guidance acts on chunk indices lo .. hi
+                if applied is not None and np.isfinite(applied[c]) and applied[c] == 0:
+                    text2 += " · value guidance: none left (hard mask / no window)"
+                elif start > hi:
+                    text2 += f" · value-guided {lo}-{hi}: SKIPPED"
+                else:
+                    text2 += f" · value-guided {max(start, lo)}-{hi}: executed" + (f" ({start - lo} skipped)" if start > lo else "")
         else:
             text2 = f"waiting for the first chunk · hold {holds / fps:.2f} s"
         badges = ["INFERENCING" if inferring else "IDLE"] + (["DEADLINE MISS"] if miss and k < n else [])

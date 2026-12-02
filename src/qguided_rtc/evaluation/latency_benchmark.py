@@ -17,6 +17,8 @@ warm-up, and the variant order is rotated per observation. Variants:
                        our processor, no prefix, no_grad outside inference mode): the baseline that isolates guidance cost
   rtc_official_qgf     RTC-Identity + official QGF, both corrections added to the base velocity (EXP010)
   rtc_official_agf     RTC-Identity + official AGF (EXP010)
+  rtc_official_qgf_da  as rtc_official_qgf with the hard mask and the delay-aligned window (EXP010 Phase C): the value
+  rtc_official_agf_da  guidance acts on chunk indices [d, d + 10) instead of [0, 10)
 latency_benchmark.collect_corrections: true makes the processor accumulate the correction statistics the EXP010 rollouts
 record (inside the timed call, as in the rollouts); the default leaves the earlier experiments' benchmark unchanged.
 For the official variants the guidance objects are loaded only while their variant is timed (peak memory per variant is
@@ -57,7 +59,8 @@ from qguided_rtc.utils.config import load_experiment_config
 
 VARIANTS = ("base_inference_mode", "base_no_grad", "rtc_identity", "rtc_full")
 OFFICIAL = {"official_qgf": "qgf", "official_agf": "agf"}  # variant (= method config name) -> mode of guidance.agf_official
-COMBINED = {"rtc_official_qgf": "official_qgf", "rtc_official_agf": "official_agf"}  # RTC-Identity + official guidance
+COMBINED = {"rtc_official_qgf": "official_qgf", "rtc_official_agf": "official_agf",  # RTC-Identity + official guidance
+            "rtc_official_qgf_da": "official_qgf", "rtc_official_agf_da": "official_agf"}  # + hard mask, delay-aligned window
 GUIDED = ("qgf", *OFFICIAL, *COMBINED)  # value guidance through the Euler-loop hook
 HOOKED = ("qgf", *OFFICIAL, "hook_no_guidance")  # sampled through the hook without an RTC prefix
 LOGGED = (*OFFICIAL, *COMBINED)  # the official adapter times its own guidance calls
@@ -127,6 +130,8 @@ def set_variant(policy, variant: str, rtc: dict, guided_horizon: int, guidance=N
                        schedule=rtc.get("schedule", "exp"), execution_horizon=guided_horizon, jacobian=jacobian)  # fmt: skip
     proc.extra_guidance = guidance if variant in GUIDED else None
     proc.collect = collect
+    if variant.endswith("_da"):
+        proc.hard_mask, proc.value_window = True, "delay_aligned"
     return proc
 
 
