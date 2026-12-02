@@ -38,10 +38,9 @@ sweep:
   gpus: [0, 1, 2, 3]         # one rollout job per GPU
   colocate_rendering: true
   cpu_threads_per_job: 8
-  # Dropped from the plan by the project lead on 2026-12-02 and never started (8 conditions, 3,200 episodes): after the
-  # RTC conditions and Phase C, only the rest of Phase A was run (docs/decisions.md D55). The analysis gate does not expect
-  # these arms. To run them later, delete this list and resume the sweep (finished jobs are never repeated).
-  not_run: [ds_qgf_s10, ds_qgf_s25, ds_agf_m4_s10, ds_agf_m4_s25, naive_qgf_s10, naive_qgf_s25, naive_agf_m4_s10, naive_agf_m4_s25]
+  # The eight delayed-sync / naive-async arms were dropped on 2026-12-02 (docs/decisions.md D55) and restored on
+  # 2026-12-03 (D57): they run at a later commit than the four RTC arms. An arm that must not be expected by the
+  # analysis gate can be listed under `not_run: [...]` here.
   arms:
     - {name: ds_qgf_s10, method: official_qgf, set: {method.execution.mode: delayed_sync, method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
     - {name: ds_qgf_s25, method: official_qgf, set: {method.execution.mode: delayed_sync, method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}

@@ -81,11 +81,10 @@ def test_alignment_and_delay_error_tables_report_utilization(tmp_path):
     assert hit.loc["0", "chunks"] == 0
 
 
-def test_phase_b_lists_the_dropped_arms_and_they_are_arms_of_the_config():
+def test_phase_b_expects_all_twelve_arms_again():
     from qguided_rtc.evaluation.sweep import arm_names
 
     config = G.cfg("exp010_phase_b")
-    dropped = config["sweep"]["not_run"]
-    assert len(dropped) == 8 and set(dropped) <= set(arm_names(config))
-    assert all(a.startswith(("ds_", "naive_")) for a in dropped)  # every RTC arm of Phase B was run
-    assert [a for a in arm_names(config) if a not in dropped] == ["rtc_qgf_s10", "rtc_qgf_s25", "rtc_agf_m4_s10", "rtc_agf_m4_s25"]
+    assert not config["sweep"].get("not_run")  # the eight arms dropped on 2026-12-02 were restored (D57)
+    assert len(arm_names(config)) == 12
+    assert {G.INFO[a]["exec"] for a in arm_names(config)} == {"ds", "naive", "rtc"}
