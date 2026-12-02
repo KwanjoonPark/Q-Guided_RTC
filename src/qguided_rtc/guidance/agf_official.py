@@ -135,7 +135,7 @@ class OfficialAGFGuidance:
                "guidance_velocity_ratio": mean("ratio"), "guidance_velocity_ratio_max": max(x["ratio"] for x in s),
                "clip_active_steps": int(sum(x["active"] for x in s)),
                "q_tweedie_first": s[0].get("q", float("nan")), "q_tweedie_last": s[-1].get("q", float("nan")),
-               "committed_grad_fraction": 0.0}  # fmt: skip
+               "committed_grad_fraction": 0.0, "window_start": int(s[0].get("offset", 0))}  # fmt: skip
         if self.record:
             out["steps"] = s
         return out
@@ -145,7 +145,20 @@ class OfficialAGFGuidance:
         return self.critic.reward(image, image2, actions[:, : self.horizon, : self.action_dim])
 
     # -- called inside the Euler loop (GuidedRTCProcessor.extra_guidance)
-    def __call__(self, x_t: Tensor, v_t: Tensor, time) -> Tensor:
+    def __call__(self, x_t: Tensor, v_t: Tensor, time, offset: int = 0) -> Tensor:
+        """Guidance term -w g. `offset` > 0 (EXP010 Phase C, delay-aligned window): chunk indices [offset, offset + h) take
+        the place of [0, h). The critic / guidance network read exactly the first h actions of what they are given, so the
+        chunk is rotated by `offset`, the unchanged official rule is applied, and its output (zero outside the first h
+        actions) is rotated back: the gradient / network output lands on the indices its input came from. The networks
+        were trained on the first h actions after the observation; a shifted window is outside that distribution."""
+        if offset:
+            if offset < 0 or offset + self.horizon > x_t.shape[1]:
+                raise ValueError(f"guidance window [{offset}, {offset + self.horizon}) does not fit a chunk of {x_t.shape[1]} actions")
+            logged = len(self.steps)
+            out = self(torch.roll(x_t, -offset, dims=1), torch.roll(v_t, -offset, dims=1), time)
+            for info in self.steps[logged:]:
+                info["offset"] = int(offset)
+            return torch.roll(out, offset, dims=1)
         if self.mode == "qgf" and self.weight == 0.0:  # official qgf_velocity: no critic call at weight 0
             return torch.zeros_like(v_t)
         _sync()

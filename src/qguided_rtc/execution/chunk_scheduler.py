@@ -381,10 +381,11 @@ class ChunkScheduler:
         return summary
 
     def _correction_summary(self, chunks: list[dict], source: np.ndarray, index: np.ndarray) -> dict[str, Any]:
-        """RTC / value correction norms, and how much of the value-guided region (chunk indices < h) was executed.
+        """RTC / value correction norms, and how much of the value-guided window was executed.
 
-        `value_disp_executed_fraction`: share of the direct value-guidance displacement (norm per chunk index, summed
-        over the chunks) that lies on actions the robot executed; `_later` excludes the episode's first chunk.
+        The window is chunk indices [o, o + h) with o = the chunk's `value_window_start` (0, or the frozen boundary with a
+        delay-aligned window). `value_disp_executed_fraction`: share of the direct value-guidance displacement (norm per
+        chunk index, summed over the chunks) that lies on actions the robot executed; `_later` excludes the first chunk.
         """
         corr = [(c, c["corr"]) for c in chunks if "corr" in c]
         if not corr:
@@ -396,15 +397,20 @@ class ChunkScheduler:
         out = {"rtc_corr_norm_mean": mean("rtc_corr_norm", with_rtc), "rtc_corr_norm_region_mean": mean("rtc_corr_norm_region", with_rtc),
                "rtc_velocity_ratio_mean": mean("rtc_velocity_ratio", with_rtc), "value_corr_norm_mean": mean("value_corr_norm", valued),
                "rtc_value_cosine_mean": mean("rtc_value_cosine", both), "rtc_value_disp_cosine_mean": mean("disp_cosine", both),
-               "value_corr_outside_max": float(max(x["value_corr_outside_max"] for _, x in corr))}  # fmt: skip
+               "value_corr_outside_max": float(max(x["value_corr_outside_max"] for _, x in corr)),
+               # hard mask / delay-aligned window (EXP010 Phase C): what the mask removed, and windows that did not fit
+               "value_corr_norm_premask_mean": mean("value_corr_norm_premask", corr), "value_corr_norm_applied_mean": mean("value_corr_norm_applied", corr),
+               "value_frozen_max": float(max(x["value_frozen_max"] for _, x in corr)),
+               "value_skipped_chunks": int(sum(x["value_skipped_steps"] > 0 for _, x in corr)),
+               "value_window_start_mean": mean("value_window_start", [(c, x) for c, x in valued if c["id"] > 0])}  # fmt: skip
         for suffix, rows in (("", valued), ("_later", [(c, x) for c, x in valued if c["id"] > 0])):
             generated = executed = 0
             disp_all = disp_exec = 0.0
             for c, x in rows:
                 disp = x["value_disp_by_index"]
                 done = np.zeros(len(disp), bool)
-                idx = index[source == c["id"]]
-                done[idx[idx < len(disp)]] = True
+                rel = index[source == c["id"]] - x["value_window_start"]  # position inside the value-guided window
+                done[rel[(rel >= 0) & (rel < len(disp))]] = True
                 generated, executed = generated + len(disp), executed + int(done.sum())
                 disp_all, disp_exec = disp_all + float(disp.sum()), disp_exec + float(disp[done].sum())
             out.update({f"guided_region_generated{suffix}": generated, f"guided_region_executed{suffix}": executed,
@@ -417,7 +423,8 @@ class ChunkScheduler:
             h = next(len(c["corr"]["value_disp_by_index"]) for c in chunks if "corr" in c)
             for key in ("rtc_steps", "rtc_corr_norm", "rtc_corr_norm_region", "value_corr_norm", "value_corr_outside_max",
                         "rtc_velocity_ratio", "rtc_velocity_ratio_region", "value_velocity_ratio_region", "rtc_value_cosine",
-                        "rtc_value_cosine_min", "disp_cosine"):  # fmt: skip
+                        "rtc_value_cosine_min", "disp_cosine", "value_window_start", "frozen_indices", "value_skipped_steps",
+                        "value_corr_norm_premask", "value_corr_norm_applied", "value_frozen_max"):  # fmt: skip
                 out[f"chunk_{key}"] = np.array([c.get("corr", {}).get(key, np.nan) for c in chunks], dtype=float)
             for key, width in (("rtc_disp_by_index", self.H), ("value_disp_by_index", h), ("net_disp_by_index", h)):
                 out[f"chunk_{key}"] = np.stack([c["corr"][key] if "corr" in c else np.full(width, np.nan) for c in chunks])

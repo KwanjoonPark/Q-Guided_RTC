@@ -181,3 +181,90 @@ def test_value_statistics_without_a_prefix_and_displacement_is_the_mean_over_flo
     assert stats["value_corr_norm"] == pytest.approx(0.5 * math.sqrt(70), rel=1e-6)  # mean norm over the steps
     np.testing.assert_allclose(stats["value_disp_by_index"], np.full(10, 0.25 * math.sqrt(7)), rtol=1e-6)  # mean of +,-,+,+
     assert math.isnan(stats["rtc_value_cosine"])
+
+
+def _window_term():
+    """Stand-in for the official adapter: a constant on its 10 x 7 window, which starts at `offset`."""
+    calls = []
+
+    def value(x_t, v_t, time, offset=0):
+        calls.append(offset)
+        out = torch.zeros_like(v_t)
+        out[:, offset:offset + 10, :7] = 0.25
+        return out
+
+    return value, calls
+
+
+def _rtc(d, prev, x, mat, hard_mask=False, window="fixed", value=None):
+    cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=5.0, execution_horizon=50)
+    proc = GuidedRTCProcessor(cfg, jacobian="identity")
+    proc.extra_guidance, proc.hard_mask, proc.value_window, proc.collect = value, hard_mask, window, True
+    proc.begin_chunk()
+    out = proc.denoise_step(x, prev, d, 0.5, lambda z: z @ mat.T, prev.shape[1])
+    return out, proc.end_chunk()
+
+
+@pytest.mark.parametrize("d", [4, 10, 18])
+def test_hard_mask_removes_the_value_term_on_the_frozen_indices_only(d):
+    mat, x, _ = _toy(7)
+    prev = torch.randn(1, 30, 7, generator=torch.Generator().manual_seed(1))
+    rtc_only, _ = _rtc(d, prev, x, mat)
+    value, calls = _window_term()
+    simple, s_simple = _rtc(d, prev, x, mat, value=value)
+    masked, s_masked = _rtc(d, prev, x, mat, hard_mask=True, value=value)
+    diff = masked - rtc_only
+    assert torch.count_nonzero(diff[:, :d]) == 0  # frozen: exactly the RTC velocity
+    assert torch.equal(masked[:, d:], simple[:, d:])  # intermediate / new indices: the value term is untouched
+    assert calls == [0, 0] and s_masked["frozen_indices"] == d and s_masked["value_frozen_max"] == 0.0 and s_masked["value_window_start"] == 0
+    kept = max(0, 10 - d)  # of the fixed window 0-9
+    assert s_masked["value_corr_norm_premask"] == pytest.approx(0.25 * math.sqrt(70), rel=1e-6) == pytest.approx(s_simple["value_corr_norm_applied"], rel=1e-6)
+    assert s_masked["value_corr_norm_applied"] == pytest.approx(0.25 * math.sqrt(7 * kept), rel=1e-6, abs=1e-9)
+    if d >= 10:  # the whole fixed window is frozen: nothing of the value guidance is left (Phase C0)
+        assert torch.equal(masked, rtc_only)
+
+
+def test_delay_aligned_window_starts_at_the_frozen_boundary_and_statistics_follow_it():
+    mat, x, _ = _toy(8)
+    prev = torch.randn(1, 32, 7, generator=torch.Generator().manual_seed(2))
+    d = 18
+    rtc_only, _ = _rtc(d, prev, x, mat)
+    value, calls = _window_term()
+    out, stats = _rtc(d, prev, x, mat, hard_mask=True, window="delay_aligned", value=value)
+    assert calls == [d]  # the estimate RTC itself uses, known when the chunk is requested
+    diff = out - rtc_only
+    assert torch.allclose(diff[:, d:d + 10, :7], torch.full((1, 10, 7), 0.25)) and torch.count_nonzero(diff[:, :d]) == 0
+    assert torch.count_nonzero(diff[:, d + 10:]) == 0
+    assert stats["value_window_start"] == d and stats["frozen_indices"] == d and stats["value_frozen_max"] == 0.0
+    assert stats["value_corr_outside_max"] == 0.0 and stats["value_skipped_steps"] == 0
+    np.testing.assert_allclose(stats["value_disp_by_index"], np.full(10, 0.25 * math.sqrt(7)), rtol=1e-6)  # indices 18-27
+    c_rtc = (rtc_only - x @ mat.T)[0, d:d + 10, :7]
+    cos = float((c_rtc * 0.25).sum() / (c_rtc.norm() * 0.25 * math.sqrt(70)))
+    assert stats["rtc_value_cosine"] == pytest.approx(cos, abs=1e-5)  # cosine on the window, where both terms act
+
+
+def test_delay_aligned_equals_the_simple_sum_at_zero_delay_and_omits_a_window_that_does_not_fit():
+    mat, x, _ = _toy(9)
+    prev = torch.randn(1, 46, 7, generator=torch.Generator().manual_seed(3))
+    value, calls = _window_term()
+    simple, _ = _rtc(0, prev, x, mat, value=value)
+    aligned, stats = _rtc(0, prev, x, mat, hard_mask=True, window="delay_aligned", value=value)
+    assert torch.equal(simple, aligned) and stats["value_window_start"] == 0 and stats["frozen_indices"] == 0  # d_est = 0
+    rtc_only, _ = _rtc(44, prev, x, mat)
+    before = len(calls)
+    late, stats = _rtc(44, prev, x, mat, hard_mask=True, window="delay_aligned", value=value)  # [44, 54) does not fit 50 actions
+    assert torch.equal(late, rtc_only) and len(calls) == before and stats["value_skipped_steps"] == 1
+    assert stats["value_corr_norm_applied"] == 0.0
+
+
+def test_first_chunk_keeps_the_plain_window_under_hard_mask_and_delay_alignment():
+    mat, x, _ = _toy(10)
+    value, calls = _window_term()
+    cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=5.0, execution_horizon=50)
+    proc = GuidedRTCProcessor(cfg, jacobian="identity")
+    proc.extra_guidance, proc.hard_mask, proc.value_window, proc.collect = value, True, "delay_aligned", True
+    proc.begin_chunk()
+    out = proc.denoise_step(x, None, 0, 0.5, lambda z: z @ mat.T)
+    stats = proc.end_chunk()
+    assert calls == [0] and torch.allclose((out - x @ mat.T)[:, :10, :7], torch.full((1, 10, 7), 0.25))
+    assert stats["value_window_start"] == 0 and stats["frozen_indices"] == 0 and stats["rtc_steps"] == 0

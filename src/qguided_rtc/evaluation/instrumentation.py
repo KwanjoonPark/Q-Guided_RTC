@@ -227,6 +227,8 @@ class EvalRecorder:
                     processor.collect = True  # per-chunk norms of the RTC / value corrections (does not change the chunk)
                     if self.official_guidance is not None:
                         processor.region = (int(self.official_guidance["horizon"]), 7)
+                        processor.hard_mask = bool(self.official_guidance.get("hard_mask", False))
+                        processor.value_window = self.official_guidance.get("window", "fixed")
             return policy
 
         return make_policy
@@ -323,7 +325,7 @@ class EvalRecorder:
             "path": str(critic_path), "critic_md5": md5(critic_path), "which": "target",
             "guidance_net": None if net_path is None else str(net_path), "guidance_net_md5": None if net_path is None else md5(net_path),
             "guidance": {"type": f"official_{og['mode']}", "m": m, "weight": og["weights"][suite], "qgf_max_norm": og["qgf_max_norm"],
-                         "horizon": og["horizon"]}}  # fmt: skip
+                         "horizon": og["horizon"], "hard_mask": og.get("hard_mask", False), "window": og.get("window", "fixed")}}  # fmt: skip
 
     def _wrap_rollout(self, original):
         def rollout(*args, **kwargs):

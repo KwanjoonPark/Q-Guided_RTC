@@ -98,3 +98,59 @@ def test_weight_zero_returns_exact_zeros_or_a_term_that_leaves_the_velocity_unch
     a = OfficialAGFGuidance("agf", weight=0.0, critic=None, guidance_net=ConstantNet(0.5))
     a.begin_chunk(batch(1))
     assert torch.equal(v + a(torch.zeros(1, 50, 32), v, 0.3), v)  # v + (-0 * g) is v bit for bit
+
+
+class QuadraticCritic(torch.nn.Module):
+    """Q = sum(c * a^2) over the 10 x 7 window it is given: the gradient depends on which actions it sees."""
+
+    def reward(self, image, image2, action):
+        assert action.shape[1:] == (10, 7)
+        return (action**2).flatten(1).sum(dim=1) + 0.0 * image.mean()
+
+
+class EchoNet(torch.nn.Module):
+    """Returns the first 10 x 7 actions it is given (like the official net: reads only that region, zero elsewhere)."""
+
+    def forward(self, image, image2, x_t, t):
+        out = torch.zeros_like(x_t)
+        out[:, :10, :7] = x_t[:, :10, :7]
+        return out
+
+
+def test_delay_aligned_window_maps_gradient_and_network_output_back_to_their_indices():
+    x, v, d, t = torch.randn(1, 50, 32), torch.randn(1, 50, 32), 18, 0.6
+    # QGF: the critic sees the Tweedie estimate of chunk indices 18-27; the gradient lands on those indices only
+    g = OfficialAGFGuidance("qgf", weight=2.0, critic=QuadraticCritic(), qgf_max_norm=None)
+    g.begin_chunk(batch(1))
+    term = g(x, v, t, offset=d)
+    clean = (x - t * v)[:, d:d + 10, :7]
+    assert torch.allclose(term[:, d:d + 10, :7], -2.0 * 2.0 * clean, atol=1e-5)  # -w dQ/dx = -w * 2 * (x - t v) on the window
+    outside = term.clone()
+    outside[:, d:d + 10, :7] = 0
+    assert torch.count_nonzero(outside) == 0  # nothing on the frozen indices 0-17, the later indices or the padding dims
+    log = g.end_chunk()
+    assert log["window_start"] == d and log["guided_steps"] == 1
+    assert log["region_velocity_norm"] == torch.linalg.vector_norm(v[:, d:d + 10, :7]).item()  # norms are those of the window
+    # AGF: the network is fed the window in its input region; its output returns to the window; clamp uses the window's velocity
+    a = OfficialAGFGuidance("agf", weight=1.0, critic=None, guidance_net=EchoNet())
+    a.begin_chunk(batch(1))
+    out = a(x, 100.0 * v, t, offset=d)  # large velocity: the clamp is inactive
+    assert torch.allclose(out[:, d:d + 10, :7], -x[:, d:d + 10, :7])
+    assert torch.count_nonzero(out[:, :d]) == 0 and torch.count_nonzero(out[:, d + 10:]) == 0 and torch.count_nonzero(out[:, :, 7:]) == 0
+    small = torch.zeros_like(v)
+    small[:, d:d + 10, :7] = 1e-3
+    clamped = a(x, small, t, offset=d)
+    assert torch.allclose(clamped[:, d:d + 10, :7].norm(), small[:, d:d + 10, :7].norm(), rtol=1e-4)  # min(1, |v_window| / |g|)
+    assert a.end_chunk()["window_start"] == d
+
+
+def test_offset_zero_is_the_plain_rule_and_an_impossible_window_is_rejected():
+    import pytest
+
+    x, v = torch.randn(1, 50, 32), torch.randn(1, 50, 32)
+    g = OfficialAGFGuidance("qgf", weight=1.5, critic=QuadraticCritic(), qgf_max_norm=1.0)
+    g.begin_chunk(batch(1))
+    assert torch.equal(g(x, v, 0.4), g(x, v, 0.4, offset=0))
+    assert g.end_chunk()["window_start"] == 0
+    with pytest.raises(ValueError):
+        g(x, v, 0.4, offset=41)  # [41, 51) does not fit 50 actions

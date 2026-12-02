@@ -278,6 +278,7 @@ SCHEDULER_FIELDS = (
     "rtc_value_cosine_mean", "rtc_value_disp_cosine_mean", "value_corr_outside_max",
     "guided_region_generated", "guided_region_executed", "value_disp_executed_fraction",
     "guided_region_generated_later", "guided_region_executed_later", "value_disp_executed_fraction_later",
+    "value_corr_norm_premask_mean", "value_corr_norm_applied_mean", "value_frozen_max", "value_skipped_chunks", "value_window_start_mean",
 )  # fmt: skip
 OFFICIAL_GUIDANCE = {"official_qgf": "qgf", "official_agf": "agf"}  # guidance.type -> mode of guidance.agf_official
 
@@ -484,6 +485,10 @@ def main(argv: list[str] | None = None) -> Path:
         raise ValueError("official QGF / AGF guidance needs method.execution and no critic.checkpoint_dir (it loads the official checkpoints)")
     if guidance["type"] in OFFICIAL_GUIDANCE and cfg["method"]["rtc"]["enabled"] and cfg["method"]["rtc"]["jacobian"] != "identity":
         raise NotImplementedError("official QGF / AGF with RTC is evaluated with the identity RTC variant only (EXP010)")
+    if guidance.get("window", "fixed") not in ("fixed", "delay_aligned"):
+        raise ValueError(f"guidance.window must be fixed or delay_aligned, got {guidance.get('window')!r}")
+    if (guidance.get("hard_mask") or guidance.get("window", "fixed") != "fixed") and not (guidance["type"] in OFFICIAL_GUIDANCE and cfg["method"]["rtc"]["enabled"]):
+        raise ValueError("guidance.hard_mask / guidance.window delay_aligned need official QGF / AGF together with RTC (they refer to RTC's frozen indices)")
     if (guidance["type"] == "qgf" or (critic or {}).get("checkpoint_dir")) and not execution:
         raise ValueError("critic scoring / QGF need method.execution (chunk scheduler)")
     if guidance["type"] == "qgf" and not (critic or {}).get("checkpoint_dir"):
@@ -520,7 +525,8 @@ def main(argv: list[str] | None = None) -> Path:
         if guidance["type"] in OFFICIAL_GUIDANCE:
             recorder.official_guidance = {"mode": OFFICIAL_GUIDANCE[guidance["type"]], "m": guidance.get("m"),
                                           "weights": {k: float(v) for k, v in guidance["weights"].items()},
-                                          "qgf_max_norm": guidance.get("qgf_max_norm", 1.0), "horizon": int(guidance.get("horizon", 10))}  # fmt: skip
+                                          "qgf_max_norm": guidance.get("qgf_max_norm", 1.0), "horizon": int(guidance.get("horizon", 10)),
+                                          "hard_mask": bool(guidance.get("hard_mask", False)), "window": guidance.get("window", "fixed")}  # fmt: skip
         if execution["mode"] == "rtc":
             rtc = cfg["method"]["rtc"]
             recorder.rtc_settings = {

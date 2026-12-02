@@ -127,25 +127,33 @@ def test_fixed_delay_beyond_the_rest_of_the_chunk_underflows_on_every_chunk():
 
 
 class FakeProcessor:
-    """Stands in for GuidedRTCProcessor: one unit of value displacement on each of the 10 guided chunk indices."""
+    """Stands in for GuidedRTCProcessor: one unit of value displacement on each of the 10 guided chunk indices.
+
+    `aligned`: the window of a later chunk starts at the delay the scheduler passed as estimate (delay-aligned window)."""
 
     denoiser_calls = vjp_calls = 0
+
+    def __init__(self, aligned: bool = False):
+        self.aligned, self.policy = aligned, None
 
     def begin_chunk(self):
         pass
 
     def end_chunk(self):
+        start = int(self.policy.calls[-1].get("inference_delay", 0)) if self.aligned else 0
         return {"steps": 10, "rtc_steps": 0, "rtc_corr_norm": 0.0, "rtc_corr_norm_region": 0.0, "value_corr_norm": 1.0,
                 "value_corr_outside_max": 0.0, "rtc_velocity_ratio": 0.0, "rtc_velocity_ratio_region": 0.0,
                 "value_velocity_ratio_region": 0.1, "rtc_value_cosine": np.nan, "rtc_value_cosine_min": np.nan, "disp_cosine": np.nan,
+                "value_window_start": start, "frozen_indices": start, "value_skipped_steps": 0, "value_corr_norm_premask": 1.0,
+                "value_corr_norm_applied": 1.0, "value_frozen_max": 0.0,
                 "rtc_disp_by_index": np.zeros(H), "value_disp_by_index": np.arange(1.0, 11.0), "net_disp_by_index": np.arange(1.0, 11.0)}
 
 
-def _run_with_processor(cfg, n_steps, tmp_path=None):
+def _run_with_processor(cfg, n_steps, tmp_path=None, aligned=False):
     sched = cs.ChunkScheduler(cfg, chunk_size=H)
     sched.set_action_stats(torch.zeros(7), torch.ones(7))
-    sched.rtc_processor = FakeProcessor()
-    policy = FakePolicy()
+    sched.rtc_processor = FakeProcessor(aligned)
+    policy = sched.rtc_processor.policy = FakePolicy()
     sched.start_episode()
     for t in range(n_steps):
         sched.select_action(policy, {"t": t})
@@ -366,3 +374,29 @@ def test_timeout_protocol_is_validated():
         cs.ExecutionConfig(mode="delayed_sync", horizon=10, timeout_protocol="wall_clock").validate(H)
     with pytest.raises(ValueError):
         cs.ExecutionConfig(mode="delayed_sync", horizon=10, timeout_protocol="action_steps", env_step_cap_factor=0.5).validate(H)
+
+
+def test_delay_aligned_window_of_late_chunks_is_executed():
+    cfg = cs.ExecutionConfig(mode="rtc", horizon=10, delay=18, first_chunk_delay=True)  # every later chunk starts at index 18
+    summary, _ = _run_with_processor(cfg, 18 + 28 + 18 * 3, aligned=True)  # as the skipped case above, window = [18, 28)
+    assert summary["guided_region_generated_later"] == 40 and summary["guided_region_executed_later"] == 30  # the last chunk never starts
+    assert summary["value_window_start_mean"] == 18 and summary["value_skipped_chunks"] == 0
+    assert summary["value_disp_executed_fraction_later"] == pytest.approx(3 / 4)
+
+
+def test_window_ahead_of_the_actual_start_loses_its_first_actions(monkeypatch):
+    clock = {"now": 0.0}
+    monkeypatch.setattr(cs.time, "perf_counter", lambda: clock["now"])
+    cfg = cs.ExecutionConfig(mode="rtc", horizon=25, delay=0, delay_source="measured", initial_delay=15, first_chunk_delay=True)
+    sched = cs.ChunkScheduler(cfg, chunk_size=H)
+    sched.set_action_stats(torch.zeros(7), torch.ones(7))
+    sched.rtc_processor = FakeProcessor(aligned=True)
+    policy = sched.rtc_processor.policy = FakePolicy(clock=clock, latency_s=0.9)  # d = 18 for every chunk, the first estimate is 15
+    sched.start_episode()
+    for t in range(18 + 25 + 18 + 7):
+        sched.select_action(policy, {"t": t})
+    summary = sched.end_episode(18 + 25 + 18 + 7, None, None)
+    # second chunk: window [15, 25) from the estimate, executed from index 18 -> 7 of its 10 guided actions (deadline miss by 3);
+    # the episode ends before the third chunk is requested (at its index 25)
+    assert summary["deadline_misses"] == 1 and summary["guided_region_executed_later"] == 7 and summary["guided_region_generated_later"] == 10
+    assert summary["value_disp_executed_fraction_later"] == pytest.approx(sum(range(4, 11)) / 55)

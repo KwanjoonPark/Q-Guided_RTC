@@ -19,6 +19,14 @@ v_base, and added:  v = v_base + c_rtc + c_value.  `extra_guidance` always recei
 correction), so QGF's Tweedie estimate and AGF's velocity-norm clamp do not see the RTC term. With `collect` set the
 processor also accumulates, per chunk, the norms of the two corrections, their cosine on the value-guided region and
 the direct displacement each puts on every chunk index (`end_chunk`); nothing of this changes the sampled chunk.
+
+Hard mask and delay-aligned window (EXP010 Phase C), only with an RTC prefix:
+  hard_mask                       v = v_base + c_rtc + m * c_value with m = 0 on the frozen indices (the first
+                                  min(inference_delay, prefix length) indices, where RTC's prefix weight is 1) and 1 elsewhere
+  value_window = "delay_aligned"  the value guidance acts on chunk indices [frozen, frozen + h) instead of [0, h): the
+                                  guidance receives offset = frozen (the estimate RTC itself uses, known at request time);
+                                  if that window does not fit the chunk the value term of the step is omitted and counted
+The first chunk of an episode (no prefix) keeps the plain value guidance on indices [0, h).
 """
 
 from collections.abc import Callable
@@ -41,30 +49,44 @@ class GuidedRTCProcessor(RTCProcessor):
         # applied with and without an RTC prefix (first chunk, or RTC not used: sync / naive async + guidance).
         self.extra_guidance: Callable[..., Tensor] | None = None
         self.collect = False  # accumulate correction statistics per chunk (begin_chunk / end_chunk)
-        self.region = (10, 7)  # value-guided region: chunk indices < h, action dims < a (official critic horizon / action dim)
+        self.region = (10, 7)  # value-guided region: h chunk indices from the window start, action dims < a
+        self.hard_mask = False  # with a prefix: no value guidance on the frozen indices
+        self.value_window = "fixed"  # fixed: indices [0, h) | delay_aligned: [frozen, frozen + h) with a prefix
         self._acc: dict | None = None
 
     # ------------------------------------------------------------------ per-chunk correction statistics
     def begin_chunk(self) -> None:
-        self._acc = {"rtc_steps": 0, "scalars": [], "sum_rtc": None, "sum_val": None} if self.collect else None
+        self._acc = ({"rtc_steps": 0, "scalars": [], "sum_rtc": None, "sum_val": None, "offset": 0, "frozen": 0, "skipped": 0}
+                     if self.collect else None)  # fmt: skip
 
-    def _log(self, v_base: Tensor, c_rtc: Tensor | None, c_val: Tensor | None) -> None:
-        """One flow step: base velocity and the two additive corrections (None: not applied). Tensors stay on device."""
+    def _log(self, v_base: Tensor, c_rtc: Tensor | None, c_val: Tensor | None, premask: Tensor | None = None, offset: int = 0,
+             frozen: int = 0, skipped: bool = False) -> None:  # fmt: skip
+        """One flow step: base velocity and the two additive corrections (None: not applied). Tensors stay on device.
+
+        `c_val` is the value term as applied, `premask` the term before the hard mask (the same tensor without a mask);
+        `offset` the first chunk index of the value-guided window, `frozen` the number of frozen indices of this chunk.
+        """
         acc = self._acc
         if acc is None:
             return
         h, a = self.region
+        o = int(offset)
         v = v_base.detach().float().reshape(-1, *v_base.shape[-2:])[0]
         zero = torch.zeros_like(v)
         r = zero if c_rtc is None else c_rtc.detach().float().reshape(-1, *v.shape)[0]
         g = zero if c_val is None else c_val.detach().float().reshape(-1, *v.shape)[0]
-        rr, gr, vr = r[:h, :a], g[:h, :a], v[:h, :a]
+        pre = g if premask is None else premask.detach().float().reshape(-1, *v.shape)[0]
+        rr, gr, vr = r[o:o + h, :a], g[o:o + h, :a], v[o:o + h, :a]
+        outside = (g[:o].square().sum() + g[o + h:].square().sum() + g[o:o + h, a:].square().sum()).sqrt()
         acc["scalars"].append(torch.stack([
-            r[:, :a].norm(), rr.norm(), gr.norm(), (g[h:].square().sum() + g[:h, a:].square().sum()).sqrt(),  # value term outside its region
-            (rr * gr).sum(), v[:, :a].norm(), vr.norm()]))  # fmt: skip
+            r[:, :a].norm(), rr.norm(), gr.norm(), outside,  # outside: the applied value term beyond its window (must be 0)
+            (rr * gr).sum(), v[:, :a].norm(), vr.norm(), pre[:, :a].norm(), g[:, :a].norm(),
+            g[:frozen].abs().max() if frozen > 0 else gr.new_zeros(())]))  # fmt: skip
         acc["sum_rtc"] = r[:, :a].clone() if acc["sum_rtc"] is None else acc["sum_rtc"] + r[:, :a]
         acc["sum_val"] = gr.clone() if acc["sum_val"] is None else acc["sum_val"] + gr
         acc["rtc_steps"] += c_rtc is not None
+        acc["offset"], acc["frozen"] = o, int(frozen)
+        acc["skipped"] += bool(skipped)
 
     def end_chunk(self) -> dict | None:
         """Statistics of the chunk sampled since `begin_chunk` (None if nothing was collected).
@@ -79,15 +101,19 @@ class GuidedRTCProcessor(RTCProcessor):
             return None
         s = torch.stack(acc["scalars"]).double().cpu()
         n = s.shape[0]
-        rtc_all, rtc_reg, val_reg, val_out, dot, v_all, v_reg = s.unbind(1)
+        rtc_all, rtc_reg, val_reg, val_out, dot, v_all, v_reg, pre_all, val_all, frozen_max = s.unbind(1)
         both = (rtc_reg > 0) & (val_reg > 0)
         cos = dot[both] / (rtc_reg[both] * val_reg[both])
         mean_rtc, mean_val = (acc["sum_rtc"] / n).double().cpu(), (acc["sum_val"] / n).double().cpu()
-        h = mean_val.shape[0]
-        dr, dv = mean_rtc[:h].flatten(), mean_val.flatten()
+        h, o = mean_val.shape[0], acc["offset"]
+        dr, dv = mean_rtc[o:o + h].flatten(), mean_val.flatten()
         nan = float("nan")
         return {
             "steps": n, "rtc_steps": int(acc["rtc_steps"]),
+            # window of the value guidance, frozen indices, and what the hard mask removed (norms over the whole chunk)
+            "value_window_start": int(o), "frozen_indices": int(acc["frozen"]), "value_skipped_steps": int(acc["skipped"]),
+            "value_corr_norm_premask": float(pre_all.mean()), "value_corr_norm_applied": float(val_all.mean()),
+            "value_frozen_max": float(frozen_max.max()),
             "rtc_corr_norm": float(rtc_all.mean()), "rtc_corr_norm_region": float(rtc_reg.mean()),
             "value_corr_norm": float(val_reg.mean()), "value_corr_outside_max": float(val_out.max()),
             "rtc_velocity_ratio": float((rtc_all / v_all).mean()), "rtc_velocity_ratio_region": float((rtc_reg / v_reg).mean()),
@@ -95,7 +121,7 @@ class GuidedRTCProcessor(RTCProcessor):
             "rtc_value_cosine": float(cos.mean()) if len(cos) else nan, "rtc_value_cosine_min": float(cos.min()) if len(cos) else nan,
             "disp_cosine": float(dr @ dv / (dr.norm() * dv.norm())) if (dr.norm() > 0 and dv.norm() > 0) else nan,
             "rtc_disp_by_index": mean_rtc.norm(dim=1).numpy(), "value_disp_by_index": mean_val.norm(dim=1).numpy(),
-            "net_disp_by_index": (mean_rtc[:h] + mean_val).norm(dim=1).numpy(),
+            "net_disp_by_index": (mean_rtc[o:o + h] + mean_val).norm(dim=1).numpy(),
         }  # fmt: skip
 
     def denoise_step(self, x_t, prev_chunk_left_over, inference_delay, time, original_denoise_step_partial,
@@ -104,7 +130,7 @@ class GuidedRTCProcessor(RTCProcessor):
             self.denoiser_calls += 1
             v_t = original_denoise_step_partial(x_t)  # what RTCProcessor returns without a prefix
             extra = self.extra_guidance(x_t=x_t, v_t=v_t, time=time) if self.extra_guidance is not None else None
-            self._log(v_t, None, extra)
+            self._log(v_t, None, extra)  # no prefix: nothing is frozen, the value guidance keeps its window [0, h)
             return v_t if extra is None else v_t + extra
         if self.jacobian == "identity":
             self.denoiser_calls += 1
@@ -121,9 +147,23 @@ class GuidedRTCProcessor(RTCProcessor):
 
             result = super().denoise_step(x_t, prev_chunk_left_over, inference_delay, time, keep_base, execution_horizon)
             v_base = base["v"].detach().reshape(result.shape)
-            extra = self.extra_guidance(x_t=x_t.detach(), v_t=v_base, time=time) if self.extra_guidance is not None else None
-            self._log(v_base, result.detach() - v_base, extra)
-            return result if extra is None else result + extra  # v_base + c_rtc + c_value
+            # frozen indices = where LeRobot's prefix weight is 1: the first min(inference_delay, guided horizon, prefix length)
+            horizon = self.rtc_config.execution_horizon if execution_horizon is None else execution_horizon
+            frozen = int(min(int(inference_delay), int(horizon), prev_chunk_left_over.shape[-2]))
+            extra = premask = None
+            offset, skipped = 0, False
+            if self.extra_guidance is not None:
+                offset = frozen if self.value_window == "delay_aligned" else 0
+                if offset + self.region[0] > result.shape[-2]:  # no 10-action window left in the chunk: omit and count
+                    offset, skipped = 0, True
+                else:
+                    kwargs = {"offset": offset} if offset else {}
+                    extra = premask = self.extra_guidance(x_t=x_t.detach(), v_t=v_base, time=time, **kwargs)
+                    if self.hard_mask and frozen > 0:  # m = 0 on the frozen indices, 1 on the intermediate and new ones
+                        extra = premask.clone()
+                        extra[..., :frozen, :] = 0
+            self._log(v_base, result.detach() - v_base, extra, premask, offset, frozen, skipped)
+            return result if extra is None else result + extra  # v_base + c_rtc + m * c_value
         # --- identical to RTCProcessor.denoise_step except that v_t is computed with x_t requiring grad ---
         tau = 1 - time
         x_t = x_t.clone().detach()
