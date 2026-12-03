@@ -1,5 +1,6 @@
 """CPU checks of the official-AGF adapter's sampling rules with stand-in critic / guidance modules (no checkpoints)."""
 
+import pytest
 import torch
 
 from qguided_rtc.guidance.agf_official import IMAGE_KEYS, OfficialAGFGuidance, critic_images
@@ -130,7 +131,8 @@ def test_delay_aligned_window_maps_gradient_and_network_output_back_to_their_ind
     assert torch.count_nonzero(outside) == 0  # nothing on the frozen indices 0-17, the later indices or the padding dims
     log = g.end_chunk()
     assert log["window_start"] == d and log["guided_steps"] == 1
-    assert log["region_velocity_norm"] == torch.linalg.vector_norm(v[:, d:d + 10, :7]).item()  # norms are those of the window
+    # norms are those of the window (to float rounding: the adapter takes the norm of its own copy of the window)
+    assert log["region_velocity_norm"] == pytest.approx(torch.linalg.vector_norm(v[:, d:d + 10, :7]).item(), rel=1e-6)
     # AGF: the network is fed the window in its input region; its output returns to the window; clamp uses the window's velocity
     a = OfficialAGFGuidance("agf", weight=1.0, critic=None, guidance_net=EchoNet())
     a.begin_chunk(batch(1))
@@ -145,7 +147,6 @@ def test_delay_aligned_window_maps_gradient_and_network_output_back_to_their_ind
 
 
 def test_offset_zero_is_the_plain_rule_and_an_impossible_window_is_rejected():
-    import pytest
 
     x, v = torch.randn(1, 50, 32), torch.randn(1, 50, 32)
     g = OfficialAGFGuidance("qgf", weight=1.5, critic=QuadraticCritic(), qgf_max_norm=1.0)
