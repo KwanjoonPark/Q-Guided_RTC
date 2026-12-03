@@ -8,10 +8,10 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 |---|---|---|
 | E0 | SmolVLA (base policy) | full LIBERO baseline at s = 50 / 25 / 10 done (EXP002), with measured-latency waiting (EXP005, EXP006) |
 | E1 | SmolVLA + RTC | simulated-delay LIBERO evaluation done (EXP003); measured-latency horizon sweep vs naive async (EXP007) |
-| E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004); official QGF on the official base policy, 40 tasks in our pipeline (EXP009) |
-| E3 | SmolVLA + RTC + QGF | official QGF + RTC-Identity on the official base policy, measured latency, simple sum and delay-aligned hard mask (EXP010): not better than RTC alone, significantly worse at s = 25 with the plain sum |
+| E2 | SmolVLA + QGF | 4-task critic + QGF validation done (EXP004); official QGF on the official base policy, 40 tasks in our pipeline (EXP009); under real delay without RTC (EXP010): not significantly different with delayed sync, significantly worse with naive async at s = 10 |
+| E3 | SmolVLA + RTC + QGF | official QGF + RTC-Identity on the official base policy, measured latency, simple sum and delay-aligned hard mask (EXP010): not better than RTC alone, significantly worse at s = 25 with the plain sum; significantly better than naive async + QGF |
 | E4 | SmolVLA + AGF | official code and checkpoints audited and reproduced on 4 tasks with their own base policy (EXP008); official AGF M=4 on that policy, 40 tasks in our pipeline (EXP009); not yet on our checkpoint |
-| E5 | SmolVLA + RTC + AGF | official AGF M=4 + RTC-Identity on the official base policy, measured latency, simple sum and delay-aligned hard mask (EXP010): no significant difference to RTC alone |
+| E5 | SmolVLA + RTC + AGF | official AGF M=4 + RTC-Identity on the official base policy, measured latency, simple sum and delay-aligned hard mask (EXP010): no significant difference to RTC alone; significantly better than naive async + AGF M=4 |
 
 References and BibTeX: `references/README.md`.
 
@@ -159,15 +159,18 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   with zero. LIBERO-Long: 48 / 51 / 49 % at 520 steps but 40 / 35 / 40 % when cut at the official 300. Guidance is
   about 1 % of the flow velocity. Chunk latency 850 / 1,167 / 964 ms (Vanilla / QGF / AGF M=4, V100); ideal-sync
   success contains no effect of that latency.
-- **EXP010 (Phase 2): real-time execution with value guidance, measured latency**, 6,000 episodes in 15 of 23 planned
-  conditions (the plan was reduced, D55) — `experiments/EXP010_guided_realtime_execution/README.md`. Same policy,
-  critics and guidance networks as EXP009; action budget; s = 10 / 25. Ideal sync 68.2 / 64.2 %, action-budget
-  delayed sync 63.7 / 62.0 % (13 s / 5 s later), naive async 38.5 / 34.8 %, RTC-Identity 42.5 / 42.5 %. RTC + AGF M=4
-  42.5 / 40.8 % and RTC + QGF 39.2 / 35.2 % (−7.3 pts at s = 25, significant). With the plain sum no guided action
-  after the first chunk is executed (the window 0–9 lies before the chunk's start index 20–26). A hard mask with the
-  window moved to the executed indices raises that to 79–89 % but not success (QGF 39.0 / 38.0 %, AGF 43.2 / 40.8 %).
-  QGF's extra 265 ms per chunk pushes RTC into underflow; whether that causes its drop is a hypothesis. Value guidance
-  under delayed sync and naive async was not run.
+- **EXP010 (Phase 2): real-time execution with value guidance, measured latency**, 9,200 episodes in 23 conditions —
+  `experiments/EXP010_guided_realtime_execution/README.md`. Same policy, critics and guidance networks as EXP009;
+  action budget; s = 10 / 25. Without guidance: ideal sync 68.2 / 64.2 %, action-budget delayed sync 63.7 / 62.0 %
+  (13 s / 5 s later), naive async 38.5 / 34.8 %, RTC-Identity 42.5 / 42.5 %. With guidance no real-time mode improves
+  significantly: delayed sync + QGF 65.8 / 64.2 % and + AGF M=4 64.5 / 64.8 % (not significant; QGF 4.4 s / 2.0 s
+  slower), naive async + QGF 28.7 / 29.8 % (−9.8 pts at s = 10, significant) and + AGF M=4 36.2 / 32.5 %, RTC + QGF
+  39.2 / 35.2 % (−7.3 pts at s = 25, significant) and + AGF M=4 42.5 / 40.8 %. RTC is 5.5–10.5 pts above naive async
+  with the same guidance (significant); the RTC × value interaction is not distinguishable from zero. Delayed sync
+  executes 98 % of the guided actions; naive async and RTC with the plain sum execute none after the first chunk (the
+  window 0–9 lies before the chunk's start index 20–26). A hard mask with the window moved to the executed indices
+  raises that to 79–89 % under RTC but not success (QGF 39.0 / 38.0 %, AGF 43.2 / 40.8 %). QGF's extra 250–350 ms
+  per chunk causes underflow in naive async and RTC; whether that causes its drop is a hypothesis.
 
 ### Multi-arm evaluation (EXP002)
 
@@ -261,8 +264,7 @@ Pre-flight, latency benchmark and video commands: `experiments/EXP009_official_g
 
 ```bash
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp010_phase_a.yaml --gpus 0,1,2,3   # 2,800 episodes
-python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp010_phase_b.yaml --gpus 0,1,2,3 \
-  --arms rtc_qgf_s10,rtc_qgf_s25,rtc_agf_m4_s10,rtc_agf_m4_s25                                          # 1,600; the other 8 arms were not run
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp010_phase_b.yaml --gpus 0,1,2,3   # 4,800 episodes
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp010_phase_c.yaml --gpus 0,1,2,3   # 1,600 episodes
 python -m qguided_rtc.analysis.guided_realtime_evaluation                                               # gates, tables, figures
 ```

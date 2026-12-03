@@ -401,3 +401,47 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   soft masking, re-training for the executed window, a second seed.
 - Session notes: job dispatch was paused 11:31–12:22 at the project lead's request and the session restarted once
   during Phase A; no rollout was interrupted. The analysis for Phase C was written after the runs (`d4db26d`).
+
+## 2026-12-03 — EXP010 completed: value guidance under delayed sync and naive async, all 23 conditions
+
+- The project lead restored the eight conditions dropped on 2026-12-02 (D57): action-budget delayed sync and naive
+  async, each + QGF and + AGF M=4, s = 10 and 25. 3,200 episodes, 04:14–15:45, 32 jobs, none failed; gate passed.
+  EXP010 now has all 23 conditions: 9,200 main and 636 verify episodes (10,400 in the tables with EXP009's three).
+- Cross-commit check (K54, D58): the first chunk of an episode is identical across the conditions of one guidance in
+  every episode with an identical initial observation (23 condition pairs × 400 episodes; 0–3 episodes per pair
+  differ in the rendered observation and are the only differing first chunks).
+- Delayed sync + guidance (Spatial / Object / Goal / Long, all), against delayed sync 63.7 % (s = 10) and 62.0 %
+  (s = 25):
+  - + QGF 69 / 84 / 63 / 47 = 65.8 % and 60 / 83 / 68 / 46 = 64.2 %: +2.0 [−2.2, +6.0] pts (p 0.350) and +2.2
+    [−0.5, +5.0] (p 0.281).
+  - + AGF M=4 66 / 82 / 67 / 43 = 64.5 % and 63 / 85 / 70 / 41 = 64.8 %: +0.8 [−3.5, +4.8] (p 0.813) and +2.7
+    [−1.0, +6.5] (p 0.228).
+  - The guidance costs waiting time: QGF finishes 4.38 s and 1.97 s later than Vanilla on episodes both complete,
+    AGF M=4 1.59 s and 0.87 s. Cut at the budget in env steps: QGF 7.5 % and 46.5 % against 17.5 % and 55.8 %
+    (−10.0 and −9.2 pts, Holm < 0.001); AGF M=4 15.5 % and 54.8 % (not significant).
+- Naive async + guidance, against naive async 38.5 % and 34.8 %:
+  - + QGF 25 / 39 / 42 / 9 = 28.7 % and 26 / 34 / 50 / 9 = 29.8 %: −9.8 [−15.8, −3.5] pts (Holm 0.010) and −5.0
+    [−9.7, −0.5] (p 0.024, Holm 0.342).
+  - + AGF M=4 31 / 48 / 52 / 14 = 36.2 % and 28 / 39 / 50 / 13 = 32.5 %: −2.3 [−7.0, +2.8] (p 0.391) and −2.2
+    [−5.3, +1.0] (p 0.243).
+  - QGF runs with a delay of 25 steps instead of 18 and 3.6–6.1 underflow steps per episode; Vanilla and AGF M=4 have
+    no underflow.
+- Naive async → RTC with the same guidance: QGF +10.5 [+4.8, +16.5] (s = 10) and +5.5 [+0.7, +10.5] (s = 25);
+  AGF M=4 +6.2 [+1.2, +11.5] and +8.2 [+4.5, +12.3]; all four significant after Holm (largest 0.031).
+- RTC × value interaction (bootstrap over tasks): QGF +6.5 [−0.5, +13.8] and −2.3 [−8.2, +3.7]; AGF M=4 +2.2
+  [−4.5, +9.0] and +0.5 [−3.2, +4.2]. Every interval includes 0. RTC + QGF is at the level of naive async without
+  guidance (+0.7 and +0.5 pts).
+- Guidance utilization of later chunks: delayed sync 97.5–98.3 % (every chunk runs from index 0); naive async 0 % (0
+  of 190,170), like RTC with the simple sum (0 of 179,280).
+- Holm values of the RTC pairs changed with the larger family (D58): RTC → RTC + QGF at s = 25 is 0.018 (was 0.006)
+  and stays significant; RTC + QGF → RTC + AGF M=4 at s = 25 is 0.138 (was 0.046).
+- Latency per chunk: + QGF 1,199–1,255 ms in every mode (Vanilla 872–987), + AGF M=4 989–1,032.
+- Hypothesis, still not confirmed (K51): QGF's drop under naive async and RTC comes from its extra delay, not from the
+  direction of the guidance. Added evidence: with the same guidance and latency, delayed sync (the robot waits) loses
+  no success and executes 98 % of the guided actions; naive async loses 5–10 pts although none of its later guided
+  actions is executed. Missing as before: a condition with QGF's delay and no guidance.
+- Videos: 9,200 annotated demo videos in `outputs/EXP010/demo_videos/<phase>/<condition>/<suite>/`; 272 comparison
+  videos for the new conditions (each mode Vanilla / + QGF / + AGF, naive async vs RTC with the same guidance, one
+  guidance in every mode, s = 10 vs 25), 536 in 36 sets in total, in `outputs/EXP010/comparison_videos/`.
+- Not done: mask only at full scale, a delay-matched control, soft masking, re-training for the executed window, a
+  second seed, ideal sync + guidance at s = 25.

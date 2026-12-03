@@ -640,3 +640,21 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   analysis, the comparison-video layout, configs, tests and docs changed; no rollout code did.
 - Cross-commit check, added to the report: the first chunk of an episode has no prefix, so it must be identical in
   every execution mode that uses the same guidance (same observation, seeds and weights).
+
+## D58 — EXP010 final analysis with all 23 conditions (2026-12-03)
+
+- The eight restored conditions finished (3,200 episodes, 32 jobs, none failed, gate passed). EXP010 is reported with
+  all 23 conditions; the plan reduction of D55 no longer applies to the results. The 15-condition reports stay in the
+  history (`3866cee`).
+- Holm families: 6 execution tests; 18 guidance tests (three real-time modes × two horizons × Vanilla → QGF,
+  Vanilla → AGF M=4, QGF → AGF M=4); 4 tests naive async + g → RTC + g; 10 hard-mask tests; 12 horizon tests; EXP009's
+  3 ideal-sync tests stay their own family. The guidance family had 6 tests in the 15-condition report, so the Holm
+  values of the RTC pairs changed (RTC → RTC + QGF at s = 25: 0.006 → 0.018; RTC + QGF → RTC + AGF M=4 at s = 25:
+  0.046 → 0.138). Unadjusted p values and intervals are unchanged.
+- The RTC × value interaction of D46 is computed now (naive async + guidance exists): bootstrap over tasks on the
+  episodes all four conditions share.
+- Cross-commit check of D57 is a table of the analysis (`first_chunk_table`, results section 18): per guidance, every
+  condition against the first one. Episodes whose rendered initial observation differs between two runs (K23, K24)
+  are counted separately from a first chunk that differs on an identical observation. Result: 0 of the latter in
+  23 condition pairs.
+- p values below 0.001 are printed as `< 0.001`.
