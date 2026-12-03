@@ -45,7 +45,7 @@ The repository is one directory of a workspace. Paths below are relative to the 
 | `envs/agf_libero_config/` | no | 8 KB | LIBERO path config of that environment (absolute paths) | regenerate |
 | `data/libero/config/` | no | 4 KB | hf-libero path config (absolute paths) | written by the setup script |
 | `scratch/` | no | 1 MB | probes and working notes; the scripts needed to reproduce results were moved to `scripts/experiments/` (D61) | optional |
-| `paper/` | no | – | the three papers as PDF (RTC, QGF, AGF) | optional; BibTeX is in `references/` |
+| `paper/`, `q-guided_rtc/references/papers/` | no (PDFs are git-ignored) | 20 MB, 37 MB | the papers as PDF | optional: copy, or download again by arXiv id (section 15) |
 | `qgf/`, `real-time-chunking-kinetix-main/` | no | 2 MB, 39 GB | earlier Kinetix work (section 12) | not needed for the LIBERO study |
 
 ### 2.1 Moving the repository
@@ -515,3 +515,28 @@ of the same machine:
 Ideal sync only, because nothing else is independent of the latency: EXP000 as in the table above; EXP002 61.3 /
 75.8 / 81.0 % (s = 50 / 25 / 10; Wilson 95 % intervals about ±4.5 points at 400 episodes). The measured-latency
 results of the V100 (sections 7.1 and 7.2) are the reference for what changed, not targets to hit.
+
+## 15. Papers, official code and notes to read before designing an experiment
+
+The list of papers with arXiv ids, venues and code links is `references/README.md` (BibTeX: `references/bibliography.bib`).
+The PDFs are not in git (arXiv licences); they are in `references/papers/` and `../paper/` on the V100 server and can be
+downloaded again with `curl -L https://arxiv.org/pdf/<id>`.
+
+| Topic | Paper | Official code and where it is here | What this project takes from it | Where it is discussed in this repository |
+|---|---|---|---|---|
+| Policy | SmolVLA, arXiv 2506.01844 | LeRobot v0.7.0, `third_party/dependencies/lerobot/src/lerobot/policies/smolvla/` | the two LIBERO checkpoints (section 4); H = 50, 10 flow steps | `docs/architecture.md` §2. K21: the paper's LIBERO numbers re-plan after every action (s = 1) and are not comparable with ours; K9: no published success rate for the checkpoint; K36: the two checkpoints are different models |
+| Benchmark | LIBERO, arXiv 2306.03310 | hf-libero 0.1.5 (in the venv) | four suites, fixed init states, success check | `docs/experiment_protocol.md` §1–2. K23, K24 (resets and render noise), K33 (robosuite horizon) |
+| RTC | Real-Time Execution of Action Chunking Flow Policies, arXiv 2506.07339 | the authors' Kinetix code (`real-time-chunking-kinetix-main/src/model.py`: `realtime_action`, `get_prefix_weights`; V100 workspace, upstream github.com/Physical-Intelligence/real-time-chunking-kinetix) and LeRobot's port `policies/rtc/modeling_rtc.py` | Algorithm 1 (asynchronous loop, delay estimate = max of the last b delays), guidance weight bounded by β (Table 4: β = 5), exponential soft mask | docstring of `src/qguided_rtc/guidance/rtc.py`; D18–D20, D35, D47, D59. K25: LeRobot's port drops the network Jacobian (both variants exist here); K59, K60 |
+| QGF | Test-Time Gradient Guidance of Flow Policies in RL, arXiv 2606.11087 (v2 read; `../paper/` holds v1) | `qgf/` in the V100 workspace (github.com/zhouzypaul/qgf @ `60ca92e7`) | the guidance rule; our own implementation `guidance/qgf.py` (EXP004); the official AGF release's QGF baseline (EXP008–EXP010) | `references/notes/critic_training_qgf_agf.md`; D25 |
+| AGF | Adjoint Guidance Flow, arXiv 2609.34944 | `third_party/reference_impl/agf` (github.com/jeongsol-kim/agf @ `09ed9a9`) | released critics and AGF M=1 / M=4 networks, sampling rules, suite-level weights of Table 10 | READMEs of EXP008 and EXP009; D37–D45. Where the release differs from the paper or from our protocol: K37 (init states advance), K38 (the episode seed moves fixtures), K39 (300 steps for every suite), K40 (no normalisation by the flow velocity), K41 (QGF not vectorised) |
+| Critic recipe | QPILOTS, arXiv 2606.14801 | – | the critic architecture and training recipe that AGF adopts | `references/notes/critic_training_qgf_agf.md` (stated / inferred / not stated, per question); D24 |
+| Not used yet | LIBERO-Plus, arXiv 2510.13626; LIBERO-PRO, arXiv 2510.03827 (the benchmark of the AGF paper; another benchmark than LIBERO-Plus) | LeRobot v0.7.0 has a `libero_plus` environment and the checkpoint `lerobot/smolvla_libero_plus` | – | notes in `references/README.md` |
+
+Flagged in `references/README.md` as seen but **not read or verified**: *Q-learning with Adjoint Matching* (arXiv
+2601.14234) and *Guided Action Flow: Value-Guided Sampling for Frozen VLA Policies* (arXiv 2607.02092; reportedly
+guides a frozen SmolVLA with a critic, so it may be close prior work for value guidance on this policy). Also the
+workshop version of AGF with different speed-up figures. Read them before proposing a guidance method as new.
+
+Where to look for what an experiment left open: the "Limitations" (or "Not done") section at the end of each
+experiment README, the hypothesis section of EXP010's README (the delay-matched control that was never run), D59 for
+the questions EXP011 asks, and section 13 above.

@@ -13,7 +13,7 @@ PDFs under `papers/` are local copies downloaded from arxiv.org for reading. The
 | Benchmark | LIBERO-Plus: In-depth Robustness Analysis of Vision-Language-Action Models | Fei, Wang, Shi, Dai, Cai, Qian, Ji, He, Zhang, Fei, Fu, Gong, Qiu | [2510.13626](https://arxiv.org/abs/2510.13626) | – (arXiv) | [sylvestf/LIBERO-plus](https://github.com/sylvestf/LIBERO-plus) | `papers/benchmarks/fei2025_liberoplus.pdf` |
 | Core (RTC) | Real-Time Execution of Action Chunking Flow Policies | Black, Galliker, Levine | [2506.07339](https://arxiv.org/abs/2506.07339) | NeurIPS 2025 | [Physical-Intelligence/real-time-chunking-kinetix](https://github.com/Physical-Intelligence/real-time-chunking-kinetix) (Kinetix sim) | `papers/core/black2025_rtc.pdf` |
 | Core (QGF) | Test-Time Gradient Guidance of Flow Policies in Reinforcement Learning | Zhou, Peng, Xu, Li, Springenberg, Frans, Levine | [2606.11087](https://arxiv.org/abs/2606.11087) | – (arXiv) | [zhouzypaul/qgf](https://github.com/zhouzypaul/qgf) | `papers/core/zhou2026_qgf.pdf` |
-| Core (AGF) | Adjoint Guidance Flow: Amortized Critic Guidance for VLA Policies | Kim, Jun, Choi, Kim, Jin, Park, Park, Kim, Ye | [2609.34944](https://arxiv.org/abs/2609.34944) | – (arXiv preprint) | not released ("coming soon" on the [project page](https://jeongsol-kim.github.io/agf/project_page/)) | `papers/core/kim2026_agf.pdf` |
+| Core (AGF) | Adjoint Guidance Flow: Amortized Critic Guidance for VLA Policies | Kim, Jun, Choi, Kim, Jin, Park, Park, Kim, Ye | [2609.34944](https://arxiv.org/abs/2609.34944) | – (arXiv preprint) | [jeongsol-kim/agf](https://github.com/jeongsol-kim/agf), released after this table was first written; used at `09ed9a9` in EXP008–EXP011 ([project page](https://jeongsol-kim.github.io/agf/project_page/)) | `papers/core/kim2026_agf.pdf` |
 | Related (critic) | QPILOTS: Efficient Test-Time Q-Steering for Flow Policies | Ruan, Cao, Burger, Pesaranghader, Kamali, Kim, Vijaykumar, Aspuru-Guzik, Gilitschenski, Rhinehart | [2606.14801](https://arxiv.org/abs/2606.14801) | – (arXiv) | – | `papers/related_work/ruan2026_qpilots.pdf` |
 
 ## Notes relevant to the study
@@ -34,4 +34,7 @@ PDFs under `papers/` are local copies downloaded from arxiv.org for reading. The
 - **Critic training in QGF and AGF** (input, chunk-level Q, data, reward, shared critic, validity under RTC):
   `notes/critic_training_qgf_agf.md` (2026-11-28, written before Phase 2).
 - Already in the workspace (outside this repo): `../paper/` holds the RTC, QGF (v1) and AGF PDFs; `../qgf/` and
-  `../real-time-chunking-kinetix-main/` hold their reference implementations (see `dependencies.lock.yaml`).
+  `../real-time-chunking-kinetix-main/` hold the reference implementations of QGF and RTC, and
+  `../third_party/reference_impl/agf` the official AGF code (see `dependencies.lock.yaml`).
+- Which part of which paper this project relies on, where the released code differs from the paper, and what is
+  flagged as unread: `docs/handoff.md` §15 (written 2026-12-03). `bibliography.bib` has no entry for QPILOTS yet.
