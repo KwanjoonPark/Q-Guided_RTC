@@ -1,0 +1,419 @@
+# Handoff — state of the project and how to continue on another server
+
+Written on 2026-12-03 on the V100 server, before a planned move to a server with RTX A6000 GPUs. It is addressed to
+whoever continues the work from a fresh clone of this repository (a person or an AI agent that has not seen the earlier
+sessions). Everything here is either a pointer to the authoritative file or a fact that is recorded nowhere else in the
+repository. Where a value is not known it says so.
+
+Read in this order on a new machine: this file → `AGENTS.md` (rules; loaded automatically through `CLAUDE.md`) →
+`README.md` (results of every experiment) → `docs/known_issues.md` and `docs/decisions.md` (why things are the way they
+are) → the README of the experiment you are going to touch.
+
+## 1. Snapshot
+
+| Item | State on 2026-12-03, 21:30 KST |
+|---|---|
+| Repository | `q-guided_rtc/`, branch `main`, **no remote** (never pushed; pushing needs the project lead's approval) |
+| Experiments | EXP000, EXP002–EXP010 completed and reported; EXP001 only planned; **EXP011 running** (section 8) |
+| Episodes recorded | about 22,000 LIBERO rollouts under `outputs/` (26 GB on disk, most of it video) |
+| Hardware so far | NVIDIA DGX Station, 4 × Tesla V100 32 GB (`docs/environment.md` §1) |
+| Unit tests | `python -m pytest tests/unit -q` passes (CPU, about 10 s) |
+| Not in this repository | run outputs, checkpoints, model caches, the two extra environments, scratch code, the Kinetix work (section 2) |
+
+The project lead said on 2026-12-02 that the core idea of the research had changed and has not yet stated the new idea.
+EXP010 and EXP011 were then run on explicit request. Ask before proposing a new line of experiments.
+
+## 2. What lives where, and what to copy
+
+The repository is one directory of a workspace. Paths below are relative to the workspace root
+(`$QRTC_WORKSPACE`, on the V100 server `/home/reallab/parkkwanjoon/Q-guided_RTC`).
+
+| Path | In git | Size | Content | On a new server |
+|---|---|---:|---|---|
+| `q-guided_rtc/` | yes | about 100 MB without `.venv` | code, configs, docs, reports (tables + figures), tests | clone (see below) |
+| `q-guided_rtc/.venv/` | no | 8.3 GB | project environment | recreate: `scripts/setup/setup_environment.sh` (not portable) |
+| `outputs/` | no | 26 GB (5.6 GB without `*.mp4`) | every run directory, demo and comparison videos, gate reports, pre-flight JSONs | copy if old results are to be re-analysed or compared (section 2.2) |
+| `checkpoints/agf_official/` | no | 1.9 GB | official AGF release for SmolVLA / LIBERO: 40 critics, 40 AGF M=1 and 40 AGF M=4 networks | **copy** (the download location of the release is not recorded in this repository; per-file md5 in `metadata/MANIFEST.tsv`) |
+| `checkpoints/EXP004/` | no | 662 MB | our own critics of EXP004 (8 models) | copy if EXP004 is to be re-analysed; they cannot be downloaded |
+| `third_party/dependencies/lerobot/` | no (own clone) | 300 MB | huggingface/lerobot @ `v0.7.0` (`410c095e`), unmodified | cloned by the setup script |
+| `third_party/reference_impl/agf/` | no (own clone) | 65 MB | github.com/jeongsol-kim/agf @ `09ed9a9`, unmodified, read-only | cloned by the setup script; **imported at runtime** by EXP009–EXP011 |
+| `~/.cache/huggingface/hub/` | no | about 4 GB of it is ours | the two SmolVLA checkpoints and the VLM backbone files (section 4) | downloaded by the setup script (pinned revisions) |
+| `~/.cache/libero/assets/` | no | 409 MB | LIBERO meshes and textures | downloaded by hf-libero on first use |
+| `envs/agf_lerobot/` | no | 11 GB | environment of the official AGF code (EXP008 only) | recreate only for EXP008: `scripts/setup/setup_agf_environment.sh` |
+| `envs/agf_libero_config/` | no | 8 KB | LIBERO path config of that environment (absolute paths) | regenerate |
+| `data/libero/config/` | no | 4 KB | hf-libero path config (absolute paths) | written by the setup script |
+| `scratch/` | no | 1 MB | probes and working notes; the scripts needed to reproduce results were moved to `scripts/experiments/` (D61) | optional |
+| `paper/` | no | – | the three papers as PDF (RTC, QGF, AGF) | optional; BibTeX is in `references/` |
+| `qgf/`, `real-time-chunking-kinetix-main/` | no | 2 MB, 39 GB | earlier Kinetix work (section 12) | not needed for the LIBERO study |
+
+### 2.1 Moving the repository
+
+There is no remote. Two ways that do not need one:
+
+```bash
+# on the old server, from the workspace root
+git -C q-guided_rtc bundle create "$PWD/q-guided_rtc.bundle" --all      # one file with the whole history
+git -C q-guided_rtc bundle verify "$PWD/q-guided_rtc.bundle"
+# on the new server
+mkdir -p Q-guided_RTC && cd Q-guided_RTC
+git clone /path/to/q-guided_rtc.bundle q-guided_rtc && git -C q-guided_rtc remote remove origin
+```
+
+or `rsync -a --exclude .venv q-guided_rtc/ new:/path/Q-guided_RTC/q-guided_rtc/` (keeps `.git`). Creating a remote
+and pushing is the project lead's decision (`AGENTS.md`).
+
+### 2.2 Moving data
+
+```bash
+rsync -aH checkpoints/ new:/path/Q-guided_RTC/checkpoints/      # 2.5 GB; needed for every guided condition
+# on the new server, after the copy: the 240 files of the SmolVLA / LIBERO setting against the release manifest
+( cd checkpoints/agf_official && awk -F'\t' 'NR>1 && $1 ~ /smolvla_libero\// {print $3"  "$1}' metadata/MANIFEST.tsv | md5sum -c --quiet )
+rsync -aH outputs/ new:/path/Q-guided_RTC/outputs/              # 26 GB
+rsync -aH --exclude '*.mp4' outputs/ new:/path/Q-guided_RTC/outputs/   # records only, 5.6 GB
+```
+
+- `checkpoints/agf_official/metadata/MD5SUMS` lists the release's tar files (`smolvla_libero.tar` =
+  `9c38d27769b4d9f931b724cc7e8acc22`), which were not kept; the per-file md5 are in `MANIFEST.tsv`. All 240 files
+  matched it on the V100 server on 2026-12-03. `scripts/evaluation/verify_agf_official_assets.py` additionally loads
+  every checkpoint with the official loaders (needs the AGF environment of section 3.3).
+- `-H` matters for `outputs/`: the per-experiment video collections (`outputs/<EXP>/demo_videos/`) are hard links to
+  the videos inside the run directories. Without it the copy is 43.5 GB.
+- Without the videos the tables and figures can still be regenerated, but the gates fail their `frames` check (raw
+  video frames = env steps), and no comparison video can be rendered.
+- Run directories are found by their location (`$QRTC_OUTPUT_ROOT/<EXP>/libero/<arm>/seed_42/run_*`), so they work
+  from any workspace path. `metadata.json` of a run keeps the old absolute repository path as a record.
+- Analyses that compare with earlier experiments need those earlier records: EXP010's analysis reads EXP009's main
+  run, EXP011's reads EXP010's `phase_a` runs and its fixed-delay verify run, EXP011's pre-flight reads
+  `outputs/EXP010/verification/integration_checks.json`.
+
+## 3. Environment
+
+### 3.1 What was used (V100 server)
+
+Ubuntu 20.04, driver 570.133.07, no system CUDA toolkit, `uv` 0.13.7, CPython 3.12.16. Main packages: LeRobot v0.7.0
+(editable clone), torch 2.14.1+cu126, torchvision 0.29.1+cu126, transformers 5.22.1, hf-libero 0.1.5, robosuite 1.4.0,
+mujoco 3.8.1, numpy 2.2.6. Full record: `docs/environment.md`, `dependencies.lock.yaml`, `uv.lock`.
+
+torch is pinned to 2.14.1+cu126 because the V100 (sm_70) and its driver cannot run the CUDA 13 build LeRobot locks
+(K1, D4). The cu126 wheels also contain kernels for Ampere GPUs, so **the same lock is expected to install on an A6000
+server**; this was not tried. Keep the lock for the first runs on the new machine, so that a difference in results is
+a difference of hardware and not of library versions. Changing torch later is a decision to record in
+`docs/decisions.md`.
+
+### 3.2 Setting up a new server
+
+```bash
+cd Q-guided_RTC/q-guided_rtc
+bash scripts/setup/setup_environment.sh          # LeRobot clone, official AGF clone, venv from uv.lock, LIBERO config,
+                                                 # both SmolVLA checkpoints (needs network; no sudo)
+source scripts/setup/env.sh                      # every shell: QRTC_* paths, LIBERO_CONFIG_PATH, MUJOCO_GL=egl, .venv
+bash scripts/setup/verify_environment.sh --smoke # versions against dependencies.lock.yaml, CUDA, EGL render, GPU smoke tests
+python -m pytest tests/unit -q
+python -m qguided_rtc.utils.egl                  # prints the CUDA-device to EGL-device mapping of this machine
+```
+
+Requirements: Linux x86_64, NVIDIA driver with `libEGL_nvidia`, `git`, `uv`. The steps that clone the AGF repository
+and download `HuggingFaceVLA/smolvla_libero` were added to the setup script on 2026-12-03 and have not been run from
+scratch (on the V100 server both were fetched by hand); check their output the first time.
+
+Machine-specific facts that must be re-derived, not copied:
+
+- **EGL device order.** On the DGX, EGL device k is CUDA device 3 − k. `python -m qguided_rtc.utils.egl --env-for-gpu <i>`
+  computes the right pair for any machine, and the sweep scheduler applies it per job (`sweep.colocate_rendering`).
+  robosuite asserts that `MUJOCO_EGL_DEVICE_ID` appears in `CUDA_VISIBLE_DEVICES`; the tool handles that too.
+- **GPU count.** Experiment configs say `sweep.gpus: [0, 1, 2, 3]`; override with `--gpus` on the command line. The
+  rule so far was one rollout job per GPU for every measured-latency run, because a second job on the same GPU
+  changes the latency that the experiment measures.
+- **Other users.** On the V100 server GPU 0 also drove the display and was at times used by another person; check
+  `nvidia-smi` before scheduling and never stop a process that is not yours.
+- **Absolute paths** exist only in `data/libero/config/config.yaml` and `envs/agf_libero_config/config.yaml`; both
+  are regenerated by the setup scripts.
+
+### 3.3 The second environment (EXP008 only)
+
+The official AGF code was run unmodified in its own environment (`envs/agf_lerobot`: python 3.12.9, torch 2.8.0+cu126,
+lerobot 0.5.2, the repository's pip freeze): `bash scripts/setup/setup_agf_environment.sh`. EXP009–EXP011 do not use
+it: they import the official modules into the project environment through `qguided_rtc.guidance.agf_official`.
+
+## 4. Models and weights
+
+| Name | Revision | Used by | Where on the V100 server | How to get it |
+|---|---|---|---|---|
+| `lerobot/smolvla_libero` (450 M parameters, 16 VLM layers) | `a24f1f380461b665158d52acd140152c79e8b36d` | EXP000–EXP007 (`configs/policy/smolvla.yaml`) | HF cache, `model.safetensors` 907 MB | setup script (`hf download`) |
+| `HuggingFaceVLA/smolvla_libero` (605 M parameters, 32 VLM layers) | `6721902bc4d61e50a3bfdb11dfb4cb626f05d102` | EXP008–EXP011 (`configs/policy/smolvla_hf_libero.yaml`); the base policy of the official AGF critics and guidance networks | HF cache, `model.safetensors` 1.22 GB | setup script |
+| `HuggingFaceTB/SmolVLM2-500M-Video-Instruct`, `HuggingFaceTB/SmolVLM2-500M-Instruct` | `4cde9d208e19519c36917aa170fffc7e381aa0ad` (both; what was cached) | backbone config, tokenizer, processor of the two policies (weights are overwritten by the policy checkpoint) | HF cache | downloaded when a policy is first loaded; LeRobot asks for `main`, not for a revision |
+| Official AGF release, setting `smolvla_libero` | md5 per file in `checkpoints/agf_official/metadata/MANIFEST.tsv` | EXP008–EXP011: `critics/smolvla_libero/<suite>_<task>/qpilots_libero_q_step010000.pt` (QGF, and the image encoder of AGF), `agf/smolvla_libero/<suite>_<task>/m4/ckpt_step_5000.pt` (AGF M=4), `.../m1/` (EXP008 only) | `checkpoints/agf_official/` (243 files, 1.9 GB) | copy from the V100 server; the URL it was downloaded from is not recorded |
+| EXP004 critics (ours) | run `run_20261128-135658_critic_fa1dec` (Q) and `run_20261128-135658_critic-v_8f8e4b` (V control) | EXP004 only, task 0 of each suite, for `lerobot/smolvla_libero` | `checkpoints/EXP004/critics/` | copy; or retrain with `configs/training/critic_exp004.yaml` from the EXP004 collection runs |
+| `lerobot/libero-assets` (dataset) | `0b3ea86be5fe169d0fd036ae63d1070ec09e90f6` | LIBERO scenes | `~/.cache/libero/assets` | hf-libero downloads it on first use |
+
+The two SmolVLA checkpoints are different models (K36): critics and guidance networks of one cannot be used with the
+other. No model was trained or fine-tuned in this project except the EXP004 critics.
+
+## 5. Code map
+
+| Path | What it is |
+|---|---|
+| `src/qguided_rtc/evaluation/libero_eval.py` | runner: one arm of an experiment config through LeRobot's official `lerobot-eval`, with provenance (`metadata.json`, `config_resolved.yaml`) |
+| `src/qguided_rtc/evaluation/sweep.py` | multi-arm, multi-GPU scheduler; resumable (a finished task is never run again); one job = one arm × one suite |
+| `src/qguided_rtc/evaluation/instrumentation.py` | hooks into LeRobot's rollout: latency, per-episode records, the chunk scheduler, installation of RTC and guidance |
+| `src/qguided_rtc/execution/chunk_scheduler.py` | execution modes `sync`, `delayed_sync`, `naive_async`, `rtc`; fixed or measured delay in control steps (no sleeping); time-limit or action-budget protocol; probes. Its module docstring defines every term |
+| `src/qguided_rtc/guidance/rtc.py` | `GuidedRTCProcessor` on top of LeRobot's `RTCProcessor`: identity (as shipped) or full-VJP correction, value guidance added to the base velocity, hard mask / delay-aligned window, per-chunk and per-flow-step statistics |
+| `src/qguided_rtc/guidance/agf_official.py` | adapter that imports the official QGF / AGF modules and checkpoints (guidance types `official_qgf`, `official_agf`) |
+| `src/qguided_rtc/guidance/qgf.py`, `src/qguided_rtc/critics/` | our own QGF and chunk critic (EXP004) |
+| `src/qguided_rtc/evaluation/{demo_video,comparison_video,stop_and_go_video,official_demo_videos}.py` | annotated videos of every episode; side-by-side videos chosen by rule |
+| `src/qguided_rtc/evaluation/latency_benchmark.py` | controlled latency benchmark of sampling variants on one idle GPU |
+| `src/qguided_rtc/analysis/` | one module per experiment (below), shared `metrics.py` and `plotting.py` |
+| `configs/{policy,benchmark,method,experiment,training,external}/` | every hyperparameter; an experiment = a YAML with arms; arms differ by dotted overrides |
+| `scripts/setup/` | environment setup and verification |
+| `scripts/evaluation/` | pre-flight checks on the real model, official-code runner |
+| `scripts/experiments/` | the launchers, correctness checks and comparison-video sets as they were run |
+| `tests/unit` (CPU), `tests/smoke` (GPU) | |
+| `reports/tables`, `reports/figures` | generated by the analysis modules; never edited by hand |
+
+| Experiment | Analysis module (`python -m qguided_rtc.analysis.<name>`) |
+|---|---|
+| EXP002 | `horizon_sweep --config configs/experiment/exp002_baseline_horizon_sweep.yaml` |
+| EXP003 | `rtc_evaluation` |
+| EXP004 | `qgf_evaluation` |
+| EXP005 | `delayed_sync_evaluation` |
+| EXP006 | `budget_matched_evaluation` |
+| EXP007 | `async_horizon_evaluation` |
+| EXP008 | `agf_official_evaluation` |
+| EXP009 | `official_guidance_evaluation` |
+| EXP010 | `guided_realtime_evaluation` (`--config <stem> --gate-only` for one gate, `--source verify` for the verify runs) |
+| EXP011 | `rtc_guidance_strength` (same options) |
+
+## 6. Protocol shared by the experiments
+
+Full definitions: `docs/experiment_protocol.md`. The constants that every comparison depends on:
+
+- LIBERO, 4 suites × 10 tasks, 10 episodes per task; episode k starts from the suite's fixed init state k; a fresh
+  environment per task; batch size 1; reset seed 42 + k; one sampling seed per episode (`eval.rng: per_episode`). The
+  same task, init state and seeds in every condition, so conditions are compared episode by episode (exact McNemar
+  test, Holm within a family of tests, bootstrap over the 40 tasks for intervals).
+- Control at 20 Hz. A chunk has H = 50 actions; s of them are executed (execution horizon); 10 flow steps.
+- Step limits 280 / 280 / 300 / 520 (Spatial / Object / Goal / Long). Time-constrained protocol: the limit counts env
+  steps. Action-budget protocol (EXP006 on): the limit counts executed actions, hold steps come on top; the
+  time-constrained outcome and SR(T) are read from the same rollout.
+- Delay: the simulator never sleeps. A chunk requested at step t is released at t + d. `delay_source: fixed` uses a
+  constant d; `measured` uses d = ceil(chunk latency × 20 Hz) of that very chunk.
+- Rendering 256 × 256 for the official policy (EXP009 on); annotated demo video of every episode.
+- A result is reported only from a run directory under `outputs/`; unknown values are written `TBD`.
+
+## 7. Experiments and results
+
+Details, tables and figures of each experiment: `experiments/EXP0NN_*/README.md` and `reports/tables/EXP0NN_results.md`
+(or the files named there). Success rates are percentages of 400 episodes unless noted; S50 / S25 / S10 = execution
+horizon. All of it was measured on the V100 server.
+
+| ID | Question | Conditions | Episodes | Rollout commits | Status |
+|---|---|---|---:|---|---|
+| EXP000 | does the official pipeline run here | `lerobot/smolvla_libero`, 3 tasks × 10 | 30 + smoke | `93cd8d0` | completed |
+| EXP001 | E0–E5 main comparison | – | – | – | planned only |
+| EXP002 | execution horizon, ideal sync | s = 50 / 25 / 10, 40 tasks | 1,200 | `3ebda81` | completed |
+| EXP003 | RTC under a simulated delay | A–E: sync, delayed sync, naive async, RTC (full VJP), RTC-Identity; fixed d ∈ {0…20} and measured | 2,640 | `b618012` (+ 3) | completed |
+| EXP004 | own critic + QGF on 4 tasks | collection, critic training, weight sweep, test | 1,389 | several | completed |
+| EXP005 | delayed sync with the measured latency, time limit | s = 50 / 25 / 10 | 1,200 | `f13b752`, `84ee57e` | completed |
+| EXP006 | the same with an action budget | s = 50 / 25 / 10 | 1,200 | `693b8fb` | completed |
+| EXP007 | naive async and RTC-Identity, measured latency, action budget | naive s = 50 / 25 / 10, RTC-Identity s = 25 / 10 | 2,000 | `8b0ea52` | completed |
+| EXP008 | audit and reproduction of the official AGF release | official code, 4 tasks × 50 × {Vanilla, QGF, AGF M=1, AGF M=4} | 800 | official code `09ed9a9` | completed |
+| EXP009 | official QGF / AGF M=4 in our pipeline, ideal sync | 40 tasks × {Vanilla, QGF, AGF M=4}, s = 10 | 1,200 | `b34c08a`, `fd50891` | completed |
+| EXP010 | value guidance under real delay | 23 conditions: ideal sync, delayed sync, naive async, RTC-Identity × {–, QGF, AGF M=4} × s = 10 / 25, + delay-aligned hard mask | 9,200 | `837faef`, `2aa07d2`, `1f6bcc9` | completed |
+| EXP011 | does RTC's guidance strength explain the missing gain at s = 10 | RTC-Identity, max guidance weight β = 1 / 3 / 10 × s = 10 / 25 (β = 5 = EXP010) | 2,400 planned | `e20f49a` and later | **running** |
+
+### 7.1 Policy `lerobot/smolvla_libero` (450 M), chunk latency about 0.47 s on a V100 (d ≈ 10 steps)
+
+| Execution | S50 | S25 | S10 | Source |
+|---|---:|---:|---:|---|
+| Ideal sync (simulator paused during inference) | 61.3 | 75.8 | 81.0 | EXP002 |
+| Delayed sync, measured latency, time limit counts holds | 60.2 | 69.0 | 56.0 | EXP005 |
+| Delayed sync, measured latency, action budget | 60.5 | 71.5 | 78.5 | EXP006 |
+| Naive async, measured latency, action budget | 13.0 | 58.0 | 63.2 | EXP007 |
+| RTC-Identity, measured latency, action budget | – | 59.0 | 58.0 | EXP007 |
+
+EXP003 main benchmark (s = 25, fixed d = 10, time limit): sync 75.8, delayed sync 71.2, naive async 59.8, RTC full
+VJP 60.5, RTC-Identity 59.2; boundary jump 1.17 (naive) → 0.87 (full VJP) / 0.35 (identity). RTC smooths chunk
+switches and does not change success; the full-VJP variant needs 1.15 s per chunk on a V100.
+
+EXP004: critics trained on 100 rollouts per task learn time-to-success, not action ranking (too few failures); QGF at
+AGF's weights lowers success while Q̄ rises; at the selected w = 0.05 no measurable effect (77.5 % vs 75.0 %).
+
+### 7.2 Policy `HuggingFaceVLA/smolvla_libero` (605 M), chunk latency 0.87–1.25 s on a V100 (d = 18–26 steps)
+
+EXP008 (official code, 4 tasks × 50 episodes, 300-step limit): Vanilla 63.0, QGF 65.5, AGF M=1 62.5, AGF M=4 63.5; no
+difference significant.
+
+EXP009 and EXP010 (our pipeline, 40 tasks × 10 episodes, action budget; ideal sync + guidance exists at s = 10 only):
+
+| Execution | s | Vanilla | + QGF | + AGF M=4 |
+|---|---:|---:|---:|---:|
+| Ideal sync | 10 | 68.2 | 70.5 | 70.8 |
+| Ideal sync | 25 | 64.2 | – | – |
+| Action-budget delayed sync | 10 | 63.7 | 65.8 | 64.5 |
+| Action-budget delayed sync | 25 | 62.0 | 64.2 | 64.8 |
+| Naive async | 10 | 38.5 | 28.7 | 36.2 |
+| Naive async | 25 | 34.8 | 29.8 | 32.5 |
+| RTC-Identity (β = 5), simple sum with the guidance | 10 | 42.5 | 39.2 | 42.5 |
+| RTC-Identity (β = 5), simple sum | 25 | 42.5 | 35.2 | 40.8 |
+| RTC-Identity, delay-aligned hard mask | 10 | – | 39.0 | 43.2 |
+| RTC-Identity, delay-aligned hard mask | 25 | – | 38.0 | 40.8 |
+
+What EXP010 established (`experiments/EXP010_guided_realtime_execution/README.md`):
+
+- Value guidance improves no real-time mode significantly. Significant after Holm are two drops: naive async + QGF
+  at s = 10 (−9.8 points) and RTC + QGF at s = 25 (−7.3).
+- RTC is 5.5–10.5 points above naive async with the same guidance (significant); the RTC × value interaction is not
+  distinguishable from zero.
+- The official guidance acts on chunk indices 0–9. Delayed sync executes 98 % of those actions; naive async and RTC
+  execute none after the first chunk, because an asynchronous chunk starts at its index d ≈ 20–26. Moving the window
+  to the executed indices (delay-aligned) raises that to 79–89 % under RTC and does not raise success.
+- QGF costs 250–350 ms per chunk. Where the robot waits this costs time; where it keeps moving, success falls. That
+  the latency and not the guidance direction causes the fall is a hypothesis (no delay-matched control was run).
+
+Reference latencies on a V100 with four jobs on the machine, mean per chunk: plain sampling 872–897 ms, RTC-Identity
+985 ms, + AGF M=4 989–1,032 ms, + QGF 1,199–1,255 ms.
+
+## 8. EXP011 — in progress
+
+Specification: `docs/decisions.md` D59; verification outcome: D60; plan: `experiments/EXP011_rtc_guidance_strength_ablation/README.md`.
+
+- Question: from s = 25 to s = 10 ideal sync and naive async gain and RTC does not. Is that related to the strength
+  of RTC's guidance? RTC's max guidance weight β is set to 1, 3, 10; β = 5 is EXP010's `rtc_s10` / `rtc_s25` and is
+  not run again; EXP010's naive async is the reference without RTC.
+- β is the upper bound of a flow-time dependent weight, min(β, ((1 − τ)² + τ²) / (τ(1 − τ))). With 10 flow steps
+  β = 1 is the weight in all 10 steps, β = 3 in 5, β = 5 in 3, β = 10 in 1 (K60).
+- Done: code (`59ec6d2`, `4290d9c`), pre-flight on the real model (12 checks passed), fixed-delay verify run (gate
+  passed), measured-latency verify run (gate passed).
+- Running since 2026-12-03 20:54 on the V100 server: `scripts/experiments/run_exp011_main.sh` (24 jobs, 2,400
+  episodes, expected to end on 2026-12-04 between 03:30 and 04:00). Log:
+  `outputs/EXP011_scheduler_main_20261203-205403.log`; gate report: `outputs/EXP011/gates/main/`.
+- The first four jobs record commit `e20f49a`; jobs that start later record the commit of this handoff or a later
+  one. Between them only documentation, the analysis module, tests and scripts changed; nothing under
+  `src/qguided_rtc/{execution,guidance,evaluation}` or `configs/`
+  (`git diff e20f49a..HEAD --stat -- src/qguided_rtc/execution src/qguided_rtc/guidance src/qguided_rtc/evaluation configs` is empty).
+
+To finish EXP011 after the sweep ends (on the V100 server):
+
+```bash
+source scripts/setup/env.sh
+python -m qguided_rtc.analysis.rtc_guidance_strength                   # gate of the main run, tables, figures 1-13
+python -m qguided_rtc.analysis.rtc_guidance_strength --source verify   # the measured-latency verify run
+bash scripts/experiments/run_exp011_comparison_videos.sh               # CPU only
+# then: experiments/EXP011_*/README.md (the report: 12 items and the four research questions of D59),
+# experiments/registry.yaml (status, main sweep id), docs/research_log.md, README.md, this file
+```
+
+Structural facts that the report must take into account (K59, K62; from EXP010's β = 5 runs):
+
+- With a delay of about 20 steps every chunk at s = 10 is late; the robot re-plans every 21.1 steps at s = 10 and
+  every 28.1 steps at s = 25, and a chunk executes 20.2 and 25.0 actions. The comparison of the two horizons is a
+  comparison of 21 against 28 steps, and of which RTC region the executed actions come from (s = 10: 47 %
+  intermediate, 49 % new; s = 25: 16 %, 81 %).
+- The mean latency (about 985 ms) sits on the boundary between d = 20 and d = 21 (1,000 ms), and jobs differ by
+  about ±2 %; small differences between conditions cannot be separated from that.
+
+**EXP011 must be finished on the V100 server.** Its six new conditions are compared with EXP010's β = 5 runs, which
+were measured with the V100's latency. A remaining job run on another GPU would have another delay and could not be
+paired with them.
+
+## 9. What changes on other hardware
+
+The V100 has no native bf16 path for the policy's matmuls (K2), so its latencies are far above what an Ampere GPU is
+expected to need. The latency on an A6000 is not known; measure it before planning anything:
+
+```bash
+eval "$(python -m qguided_rtc.utils.egl --env-for-gpu 0)"
+python -m qguided_rtc.evaluation.latency_benchmark --config configs/experiment/exp010_phase_b.yaml \
+  --set eval.task_ids=[0] method.execution.horizon=10          # plain, RTC-Identity, QGF, AGF and their combinations
+```
+
+| Kind of result | Depends on the GPU? | On a new server |
+|---|---|---|
+| Ideal sync (EXP002, EXP009, the `sync_*` arms) | no latency enters the outcome | should reproduce statistically; not action for action (floating point differs between GPUs) |
+| Fixed-delay arms (EXP003 A–D, every `*_d<d>` verify arm) | the delay schedule is given | should reproduce statistically |
+| Measured-latency arms (EXP005–EXP007, EXP010, EXP011) | **yes**: d = ceil(latency × 20 Hz), and it also depends on how many jobs run on the machine | a different experiment: with a much smaller d the regime changes (d ≤ s instead of d > s at s = 10; fewer or no late chunks, another share of executed actions in RTC's regions) |
+| Bitwise checks against V100 records (first-chunk fingerprints, whole-episode equalities, the pre-flight's "reproduces EXP010's numbers") | yes | expected to fail across machines by construction; they are valid only between runs of one machine |
+
+Consequences:
+
+1. Do not mix conditions measured on different servers in one paired comparison of a measured-latency experiment.
+   Either re-run every condition of the comparison on the new server (including the baselines that EXP010 and
+   EXP011 reused), or use fixed delays.
+2. To study the V100's regime on a faster GPU, set the delay instead of measuring it:
+   `method.execution.delay_source: fixed` with `method.execution.delay: 20` (RTC's delay on the V100; 18 for plain
+   sampling, 25 for QGF). The simulator does not sleep, so the wall-clock time of such a run falls with the faster
+   GPU while the delay schedule stays the V100's. The verify configs `exp010_verify_fixed.yaml` and
+   `exp011_verify_fixed.yaml` show how arms are written.
+3. To study real-time execution of the faster machine, measure (`delay_source: measured`) and treat the results as
+   a new series; state the measured latency and d with every table.
+4. Suggested acceptance sequence on the new server, before any new experiment: unit and smoke tests → `smoke_test.yaml`
+   → the latency benchmark above → `exp009_verify.yaml` (64 ideal-sync episodes; compare success counts with
+   `reports/tables/EXP009_*`) → the pre-flights `scripts/evaluation/verify_exp009_integration.py`,
+   `verify_exp010_integration.py`, `verify_exp011_rtc_strength.py` (all checks except the comparison with the V100's
+   recorded numbers must pass).
+
+Full-benchmark runs, training runs and system-wide installs need the project lead's approval first (`AGENTS.md`).
+
+## 10. How the work is done here (rules and lessons that cost time to learn)
+
+Rules are in `AGENTS.md`. The points below are the ones that were violated or nearly violated at least once.
+
+- **Commit before running; never edit tracked files while a sweep runs.** Every job records the commit and a dirty
+  flag when it starts. Develop in `scratch/` (or a copy) during a run, or commit in one step between job starts.
+- **Outputs are never overwritten or deleted.** A sweep is resumable: run the same command again; finished tasks are
+  skipped. A failed job is fixed and resumed, not re-labelled.
+- **Never edit `third_party/`** (LeRobot, the official AGF code). Importing the AGF code must not write
+  `__pycache__` into its clone (the adapter disables bytecode).
+- **Long jobs:** start with `setsid nohup bash <launcher> > <log> 2>&1 < /dev/null &`; they then survive the end of
+  a terminal or agent session. The process id printed first can be a short-lived parent; read the launcher's id from
+  `ps`. To pause your own sweep, `kill -STOP` the sweep parent (running jobs finish; nothing new starts) and
+  `kill -CONT` to resume. Never edit a running bash launcher; write a new one.
+- **`pgrep -f` / `pkill -f` match the shell that runs them** when the pattern occurs in the command line. Wait on a
+  process id or a log line instead.
+- **One rollout job per GPU** for measured-latency runs; two concurrent sweeps on the same GPUs serialize or disturb
+  each other's latency.
+- **LIBERO details:** init states hold joint positions only, so objects without joints are re-sampled at every hard
+  reset: keep a fresh environment per task and episodes 0–9 in order, or episodes stop being paired (K23). Rare
+  pixel-level render noise splits otherwise identical episodes (K24, K48: 11.5 % of repeated episodes in EXP010's
+  verify runs); equalities between runs are judged with recorded input images. robosuite's horizon of 1,000 steps
+  must be raised for budgets beyond 990 policy steps (K33). hf-libero prompts on stdin when its config file is
+  missing (the setup script writes it).
+- **LeRobot details:** `RTCConfig.execution_horizon` is the end of the guided region (H − s), not the paper's
+  execution horizon s. `RTCConfig` rejects a max guidance weight of 0 (use 1e-30 for "off"). LeRobot's
+  `RTCProcessor` drops the network Jacobian (identity variant); `guidance/rtc.py` has both variants.
+- **Statistics:** one seed, 10 episodes per task. Adding conditions to a Holm family changes earlier Holm values;
+  say so when a report is regenerated (D58). Do not write that a method improves something unless the paired test
+  says so; label hypotheses as hypotheses.
+- **Git:** no identity is configured on the V100 server; commits were made with
+  `git -c user.name=reallab -c user.email=reallab@localhost commit`. Split commits by kind (code / reports / docs).
+  No push, no remote, no branch changes without the project lead's approval.
+
+## 11. Working agreements with the project lead
+
+- Conversation is in Korean; everything in the repository is in English.
+- Experiments arrive as written specifications; a specification that says to run the full benchmark is the approval
+  for that run. Completed conditions are not run again.
+- Every reported rollout has an annotated demo video: the instruction on top, policy information top-left
+  (checkpoint @ revision, method incl. RTC / guidance, chunk / execute / flow steps, latency), task information
+  top-right (suite / task, episode, seed, init state, live step counter), SUCCESS / FAILURE on the last frame.
+  Human-facing names are readable labels, never run ids. Reports name the video folders.
+- Comparison videos show recorded rollouts only, with episodes chosen by a stated rule, never by hand, and never
+  only the cases that favour a hypothesis.
+- Findings go to `docs/` (`research_log.md`, `decisions.md`, `known_issues.md`) and the experiment README; unknown
+  values are `TBD`; nothing is guessed.
+
+## 12. Other work in the workspace (not part of this repository)
+
+Before the LIBERO study, a value-guided RTC ("VG-RTC") was built in the Kinetix benchmark:
+`real-time-chunking-kinetix-main/` (the official RTC code from a zip, with its own `.venv`, results and logs) and
+`qgf/` (clone of zhouzypaul/qgf @ `60ca92e7`). Its own handoff document is
+`real-time-chunking-kinetix-main/results/vgrtc/VG-RTC_handoff.md`. It is not needed for anything in this repository.
+
+## 13. Open items
+
+- EXP011: main sweep running; analysis, videos and report to follow (section 8).
+- EXP001 (the E0–E5 main comparison) was never specified in detail and never run.
+- Not done anywhere: a second seed; AGF M=1 in our pipeline; guidance on `lerobot/smolvla_libero` (needs critics
+  trained for that model); a delay-matched control for QGF (QGF's delay without its guidance); soft masking;
+  re-training a critic or guidance network for the executed window; LIBERO-Plus; the real robot (SO-101).
+- The new core idea of the research (section 1) has not been stated.

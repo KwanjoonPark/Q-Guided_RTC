@@ -445,3 +445,20 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   guidance in every mode, s = 10 vs 25), 536 in 36 sets in total, in `outputs/EXP010/comparison_videos/`.
 - Not done: mask only at full scale, a delay-matched control, soft masking, re-training for the executed window, a
   second seed, ideal sync + guidance at s = 25.
+
+## 2026-12-03 — EXP011 started (RTC guidance strength); preparation for a move to another server
+
+- EXP011 (specification by the project lead, D59): RTC-Identity with max guidance weight β = 1, 3, 10 at s = 10 / 25
+  on the official base policy; β = 5 is EXP010's RTC condition, EXP010's naive async the reference without RTC.
+- β is the upper bound of a flow-time dependent weight in LeRobot and in the official RTC code alike. With 10 flow
+  steps it is the weight in 10 / 5 / 3 / 1 steps for β = 1 / 3 / 5 / 10 (K60).
+- Verification before the main run (D60): pre-flight on the real model 12 / 12; fixed-delay verify run: β = 5 at the
+  new commit executes EXP010's actions (8 / 8 and 8 / 8 episodes), β = 1e-30 executes naive async's (8 / 8, 7 / 8 + one
+  render-noise split); measured-latency verify run passed. No problem found in EXP010's scheduler.
+- Same-input probe on the verify run (8 episodes per horizon, not a result of the benchmark): the pull of the
+  executed overlap towards the replaced plan is 0.43 / 0.71 / 0.76 / 0.81 for β = 1 / 3 / 5 / 10 at s = 10.
+- Main sweep started 2026-12-03 20:54 (24 jobs, 2,400 episodes); results, figures and the report follow.
+- Structural facts recorded for the interpretation: under the measured delay of about 20 steps a chunk at s = 10
+  executes about 20 actions, not 10 (K59); the latency sits on the boundary between d = 20 and 21 (K62).
+- The project lead plans to move to a server with RTX A6000 GPUs. `docs/handoff.md` and D61 prepare it: what to
+  copy, what is downloaded again, which results depend on the V100's latency (K63).

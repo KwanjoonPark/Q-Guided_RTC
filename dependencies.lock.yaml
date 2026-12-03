@@ -1,7 +1,8 @@
 # Human-readable dependency record for Phase 0 (SmolVLA + LIBERO baseline).
 # The machine-resolved Python environment is uv.lock; this file records provenance and intent.
 # Paths are relative to $QRTC_WORKSPACE (the directory that contains this repository).
-# Last verified: 2026-11-26 (scripts/setup/verify_environment.sh checks installed versions against it).
+# Last verified: 2026-11-26 (scripts/setup/verify_environment.sh checks installed versions against it); the entries of
+# Phase 2 (agf, HuggingFaceVLA/smolvla_libero, local_checkpoints) were added on 2026-12-03 from what is installed.
 
 environment:
   python: "3.12.16"            # uv-managed CPython; LeRobot v0.7.0 requires >=3.12
@@ -36,6 +37,15 @@ repositories:
       LeRobot's official LIBERO path installs this Hugging Face packaging of LIBERO from PyPI, so no
       separate clone is needed. 0.1.5 differs from 0.1.4 (LeRobot v0.7.0 uv.lock) only in packaging
       (robomimic made optional; diff touches setup.py/pyproject.toml/requirements.txt/README only).
+
+  - name: agf
+    official_url: https://github.com/jeongsol-kim/agf
+    git_commit: 09ed9a9e72ad9d3b13b063029794856ee1317d09
+    local_path: third_party/reference_impl/agf
+    installation_method: "plain git clone, not installed; its modules are imported read-only by qguided_rtc.guidance.agf_official"
+    purpose: "official QGF / AGF sampling rules, critic and guidance-network loaders (EXP008-EXP011)"
+    modified: false
+    notes: "EXP008 runs the repository itself in a separate environment (envs/agf_lerobot, scripts/setup/setup_agf_environment.sh)."
 
 python_packages:   # key packages; everything else is pinned in uv.lock
   torch: "2.14.1+cu126"           # index https://download.pytorch.org/whl/cu126 (sm_70 kernels, driver <=12.8)
@@ -73,6 +83,32 @@ checkpoints:
     local_path: "~/.cache/huggingface/hub/models--HuggingFaceTB--SmolVLM2-500M-Video-Instruct (HF cache)"
     purpose: "VLM backbone config, tokenizer and processor; its weights are overwritten by the policy checkpoint"
     notes: "LeRobot loads it from the 'main' ref (no revision argument); the revision above is what was cached on 2026-11-26."
+
+  - id: HuggingFaceVLA/smolvla_libero
+    revision: 6721902bc4d61e50a3bfdb11dfb4cb626f05d102
+    source: https://huggingface.co/HuggingFaceVLA/smolvla_libero
+    local_path: "~/.cache/huggingface/hub/models--HuggingFaceVLA--smolvla_libero (HF cache)"
+    libero_finetuned: true
+    purpose: "base policy of the official AGF critics and guidance networks; EXP008-EXP011 (configs/policy/smolvla_hf_libero.yaml). A different model from lerobot/smolvla_libero (docs/known_issues.md K36)"
+  - id: HuggingFaceTB/SmolVLM2-500M-Instruct
+    revision: 4cde9d208e19519c36917aa170fffc7e381aa0ad
+    source: https://huggingface.co/HuggingFaceTB/SmolVLM2-500M-Instruct
+    local_path: "~/.cache/huggingface/hub/models--HuggingFaceTB--SmolVLM2-500M-Instruct (HF cache)"
+    purpose: "VLM backbone config, tokenizer and processor of HuggingFaceVLA/smolvla_libero; fetched when the policy is first loaded"
+    notes: "The revision is the snapshot directory found in the cache on 2026-12-03; LeRobot loads the 'main' ref."
+
+local_checkpoints:   # not downloadable by the setup script; paths relative to $QRTC_WORKSPACE (docs/handoff.md section 4)
+  - id: agf_official
+    local_path: checkpoints/agf_official
+    content: "official AGF release, setting smolvla_libero: critics/<suite>_<task>/qpilots_libero_q_step010000.pt and agf/<suite>_<task>/{m1,m4}/ckpt_step_5000.pt for the 40 LIBERO tasks"
+    integrity: "md5 of every file in metadata/MANIFEST.tsv (metadata/MD5SUMS lists the release tars, which were not kept; smolvla_libero.tar = 9c38d27769b4d9f931b724cc7e8acc22)"
+    source: "release of the AGF authors; the download location is not recorded in this repository"
+    purpose: "QGF / AGF conditions of EXP008-EXP011"
+  - id: exp004_critics
+    local_path: checkpoints/EXP004/critics
+    content: "run_20261128-135658_critic_fa1dec (Q, task 0 of each suite) and run_20261128-135658_critic-v_8f8e4b (V control)"
+    source: "trained in this project (configs/training/critic_exp004.yaml) for lerobot/smolvla_libero"
+    purpose: "EXP004 only"
 
 assets:
   - id: lerobot/libero-assets

@@ -48,9 +48,18 @@ Constraints that drove decisions (details in `docs/decisions.md`):
 | `lerobot/libero-assets` (meshes/textures, dataset repo) | `0b3ea86be5fe169d0fd036ae63d1070ec09e90f6` | `~/.cache/libero/assets` (path fixed by hf-libero) | 409 MB |
 | LIBERO BDDL files + fixed initial states | shipped in hf-libero 0.1.5 | `.venv/lib/python3.12/site-packages/libero/libero/{bddl_files,init_files}` | 14 MB |
 
-No LIBERO demonstration dataset is needed for evaluation; none was downloaded.
+| `HuggingFaceVLA/smolvla_libero` (policy of the official AGF code; EXP008–EXP011) | `6721902bc4d61e50a3bfdb11dfb4cb626f05d102` | `~/.cache/huggingface/hub/models--HuggingFaceVLA--smolvla_libero` | 1.22 GB |
+| `HuggingFaceTB/SmolVLM2-500M-Instruct` (backbone config/tokenizer of that policy) | `4cde9d208e19519c36917aa170fffc7e381aa0ad` (as cached) | `~/.cache/huggingface/hub/models--HuggingFaceTB--SmolVLM2-500M-Instruct` | 1.9 GB |
+| Official AGF release, setting `smolvla_libero` (40 critics, 40 AGF M=1, 40 AGF M=4) | md5 in `metadata/MANIFEST.tsv` | `$QRTC_CHECKPOINT_ROOT/agf_official` | 1.9 GB |
+| EXP004 critics (trained here) | runs `run_20261128-135658_critic_fa1dec`, `…_critic-v_8f8e4b` | `$QRTC_CHECKPOINT_ROOT/EXP004/critics` | 662 MB |
+| Official AGF code | `09ed9a9e72ad9d3b13b063029794856ee1317d09` | `third_party/reference_impl/agf` (read-only clone) | 65 MB |
+
+No LIBERO demonstration dataset is needed for evaluation; none was downloaded. The last three rows were added in
+Phase 2; what must be copied to another machine and what is downloaded again: `docs/handoff.md` §2 and §4.
 
 ## 4. Reproducing the environment
+
+On another machine read `docs/handoff.md` §3 first (what is machine-specific, what the V100 forced).
 
 ```bash
 cd $QRTC_WORKSPACE/q-guided_rtc                   # workspace root = parent of this repo
@@ -69,7 +78,7 @@ Environment variables (all overridable, defined in `scripts/setup/env.sh`):
 | `QRTC_WORKSPACE` | parent of `QRTC_REPO` | |
 | `QRTC_THIRD_PARTY` | `$QRTC_WORKSPACE/third_party` | external clones |
 | `QRTC_DATA_ROOT` | `$QRTC_WORKSPACE/data` | datasets, LIBERO config |
-| `QRTC_CHECKPOINT_ROOT` | `$QRTC_WORKSPACE/checkpoints` | our own trained checkpoints (none yet) |
+| `QRTC_CHECKPOINT_ROOT` | `$QRTC_WORKSPACE/checkpoints` | the official AGF release (`agf_official/`) and our own critics (`EXP004/`) |
 | `QRTC_OUTPUT_ROOT` | `$QRTC_WORKSPACE/outputs` | run directories |
 | `QRTC_SCRATCH` | `$QRTC_WORKSPACE/scratch` | debugging code |
 | `LIBERO_CONFIG_PATH` | `$QRTC_DATA_ROOT/libero/config` | hf-libero `config.yaml` (otherwise `~/.libero`, created via an interactive prompt) |

@@ -332,7 +332,7 @@ Table 10 itself matches: the weights in the config, on the command lines and in 
 
 ```bash
 source scripts/setup/env.sh
-bash $QRTC_SCRATCH/setup_agf_env.sh                                   # envs/agf_lerobot (the AGF repository's pip freeze)
+bash scripts/setup/setup_agf_environment.sh                               # envs/agf_lerobot (the AGF repository's pip freeze)
 AGF_PY=$QRTC_WORKSPACE/envs/agf_lerobot/bin/python
 export PYTHONDONTWRITEBYTECODE=1 LIBERO_CONFIG_PATH=$QRTC_WORKSPACE/envs/agf_libero_config MUJOCO_GL=egl
 
@@ -352,7 +352,7 @@ CUDA_VISIBLE_DEVICES=1 $AGF_PY scripts/evaluation/benchmark_agf_official_latency
    --ref $QRTC_OUTPUT_ROOT/EXP008/integration/official_reference_4suites.pt --out $QRTC_OUTPUT_ROOT/EXP008/latency/official_latency.json
 
 # 4. videos from the recorded rollouts (CPU), then tables and figures
-bash $QRTC_SCRATCH/run_exp008_videos.sh
+bash scripts/experiments/run_exp008_videos.sh
 python -m qguided_rtc.analysis.agf_official_evaluation
 ```
 

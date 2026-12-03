@@ -13,6 +13,9 @@ later **LIBERO-Plus**, followed by real-robot validation on an SO-101 arm.
 | E4 | SmolVLA + AGF | official code and checkpoints audited and reproduced on 4 tasks with their own base policy (EXP008); official AGF M=4 on that policy, 40 tasks in our pipeline (EXP009); not yet on our checkpoint |
 | E5 | SmolVLA + RTC + AGF | official AGF M=4 + RTC-Identity on the official base policy, measured latency, simple sum and delay-aligned hard mask (EXP010): no significant difference to RTC alone; significantly better than naive async + AGF M=4 |
 
+**Continuing on another machine or in a new session: read `docs/handoff.md` first** (what is not in this
+repository, weights, the state of every experiment, which results depend on the hardware, what is running).
+
 References and BibTeX: `references/README.md`.
 
 ## Workspace layout
@@ -22,14 +25,15 @@ Q-guided_RTC/                       workspace ($QRTC_WORKSPACE)
 ├── q-guided_rtc/                   this git repository: code, configs, docs ($QRTC_REPO)
 │   ├── configs/{policy,benchmark,method,training,experiment}/
 │   ├── src/qguided_rtc/            our package (evaluation/, utils/; other subpackages reserved)
-│   ├── scripts/{setup,training,evaluation,analysis}/
+│   ├── scripts/{setup,training,evaluation,analysis,experiments}/
 │   ├── experiments/                registry.yaml + one README per experiment ID
 │   ├── docs/                       architecture, protocol, environment, decisions, known issues, log
 │   ├── references/                 bibliography + local paper PDFs (PDFs git-ignored)
 │   ├── tests/{unit,smoke,integration}/
 │   └── reports/{tables,figures,weekly}/
 ├── third_party/dependencies/lerobot/   huggingface/lerobot @ v0.7.0, unmodified
-├── data/  checkpoints/  outputs/  scratch/
+├── third_party/reference_impl/agf/     official AGF code @ 09ed9a9, unmodified (imported by the official QGF / AGF guidance)
+├── data/  checkpoints/  outputs/  scratch/   (checkpoints/agf_official: the official critics and AGF networks)
 ├── qgf/  real-time-chunking-kinetix-main/  paper/   pre-existing reference code and papers
 ```
 
@@ -46,9 +50,11 @@ bash scripts/setup/setup_environment.sh     # re-runnable; pins in dependencies.
 bash scripts/setup/verify_environment.sh    # add --smoke for the GPU smoke tests
 ```
 
-The setup clones LeRobot v0.7.0 into `../third_party/dependencies/lerobot` (or verifies an existing clone), creates
-`.venv` from `uv.lock` (torch 2.14.1+cu126 for the V100; see `docs/decisions.md`), writes the hf-libero config and
-caches the checkpoint and LIBERO assets. Details: `docs/environment.md`.
+The setup clones LeRobot v0.7.0 into `../third_party/dependencies/lerobot` and the official AGF code into
+`../third_party/reference_impl/agf` (or verifies existing clones), creates `.venv` from `uv.lock` (torch 2.14.1+cu126
+for the V100; see `docs/decisions.md`), writes the hf-libero config and caches both SmolVLA checkpoints and the LIBERO
+assets. The official AGF critics and guidance networks (`../checkpoints/agf_official`) are not downloaded by it and
+have to be copied (`docs/handoff.md` §2). Details: `docs/environment.md`.
 
 ## Activating the environment
 
@@ -171,6 +177,11 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   window 0–9 lies before the chunk's start index 20–26). A hard mask with the window moved to the executed indices
   raises that to 79–89 % under RTC but not success (QGF 39.0 / 38.0 %, AGF 43.2 / 40.8 %). QGF's extra 250–350 ms
   per chunk causes underflow in naive async and RTC; whether that causes its drop is a hypothesis.
+- **EXP011 (Phase 2): RTC guidance strength ablation — running since 2026-12-03** —
+  `experiments/EXP011_rtc_guidance_strength_ablation/README.md`. RTC-Identity with max guidance weight β = 1, 3, 10
+  at s = 10 / 25 (2,400 episodes); β = 5 is EXP010's RTC condition, EXP010's naive async the reference. β is the upper
+  bound of a flow-time dependent weight (the weight in 10 / 5 / 3 / 1 of the 10 flow steps for β = 1 / 3 / 5 / 10).
+  Pre-flight and both verify runs passed; results: TBD.
 
 ### Multi-arm evaluation (EXP002)
 
@@ -272,6 +283,19 @@ python -m qguided_rtc.analysis.guided_realtime_evaluation                       
 Pre-flight, verify runs, latency benchmarks: `experiments/EXP010_guided_realtime_execution/README.md`
 ("Reproduction"). Tables: `reports/tables/EXP010_*`; figures: `reports/figures/EXP010_fig1–14`; demo videos:
 `outputs/EXP010/demo_videos/<phase>/<condition>/<suite>/`; comparison videos: `outputs/EXP010/comparison_videos/<set>/`.
+
+### RTC guidance strength ablation (EXP011)
+
+```bash
+bash scripts/experiments/run_exp011_verify.sh                           # pre-flight + fixed-delay and measured-latency verify runs + gates
+bash scripts/experiments/run_exp011_main.sh                             # 2,400 episodes, 1 job / GPU, then the gate
+python -m qguided_rtc.analysis.rtc_guidance_strength                    # gate, tables, figures (reads EXP010's naive async and RTC runs)
+python -m qguided_rtc.analysis.rtc_guidance_strength --source verify
+```
+
+Tables: `reports/tables/EXP011_*`; figures: `reports/figures/EXP011_fig1–13`; demo videos:
+`outputs/EXP011/demo_videos/<run>/<condition>/<suite>/`; comparison videos: `outputs/EXP011/comparison_videos/<set>/`
+(`scripts/experiments/run_exp011_comparison_videos.sh`).
 
 ## Next phases
 

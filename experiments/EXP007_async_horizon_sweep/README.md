@@ -36,7 +36,7 @@ order as EXP002 / EXP005 / EXP006. One job per GPU (GPUs 0–3); 2 untimed warm-
 Arms (`configs/experiment/exp007_async_horizon_sweep.yaml`): `naive_s{50,25,10}_action_budget`,
 `rtcid_s{25,10}_action_budget`.
 
-## Correctness checks (`exp007_verify_*.yaml`; script `scratch/check_exp007_correctness.py`)
+## Correctness checks (`exp007_verify_*.yaml`; script `scripts/experiments/check_exp007_correctness.py`)
 
 | Check | Result |
 |---|---|
@@ -200,9 +200,9 @@ The asynchronous curves rise first (no per-chunk waiting) and flatten lower. AB-
 source scripts/setup/env.sh
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp007_verify_budget.yaml --gpus 0,1,2,3
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp007_verify_exp003.yaml --gpus 0,1,2,3
-python ../scratch/check_exp007_correctness.py --arms verify        # from the workspace root
+python scripts/experiments/check_exp007_correctness.py --arms verify
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp007_async_horizon_sweep.yaml --gpus 0,1,2,3
-python ../scratch/check_exp007_correctness.py --arms main
+python scripts/experiments/check_exp007_correctness.py --arms main
 python -m qguided_rtc.analysis.async_horizon_evaluation
-bash ../scratch/run_exp007_comparison_videos.sh
+bash scripts/experiments/run_exp007_comparison_videos.sh
 ```

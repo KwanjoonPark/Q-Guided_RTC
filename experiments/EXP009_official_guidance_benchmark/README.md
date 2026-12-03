@@ -379,7 +379,7 @@ python -m qguided_rtc.analysis.official_guidance_evaluation --gate-only
    --config configs/experiment/exp009_official_guidance.yaml --set eval.task_ids=[0] method.execution.horizon=10)
 
 # 5. comparison videos from the recorded rollouts (CPU), then tables and figures
-bash $QRTC_SCRATCH/run_exp009_comparison_videos.sh
+bash scripts/experiments/run_exp009_comparison_videos.sh
 python -m qguided_rtc.analysis.official_guidance_evaluation
 ```
 
@@ -392,6 +392,6 @@ python -m qguided_rtc.analysis.official_guidance_evaluation
 | Main run, all 12 jobs | `b34c08a`, clean |
 | Latency benchmark | `b34c08a`, tracked files clean (one untracked file: the gate report written a few seconds earlier) |
 | Analysis code | `edd1335`; tables and figures committed in `962549b` |
-| Comparison videos | `evaluation/comparison_video.py` as of `ca41d13`, script `scratch/run_exp009_comparison_videos.sh` |
+| Comparison videos | `evaluation/comparison_video.py` as of `ca41d13`, script `scripts/experiments/run_exp009_comparison_videos.sh` |
 
 Nothing was pushed; the repository has no remote.

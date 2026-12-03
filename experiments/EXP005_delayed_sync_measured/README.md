@@ -33,7 +33,7 @@ No method is expected to win.
 Scope: task 0 of each suite first (120 episodes), then extended to all 40 tasks at the project lead's request (D31);
 the sweep resumed, so task 0 was not re-run. The task-0 subset is reported separately (`EXP005_task0_*`).
 
-## Correctness checks (`exp005_verify.yaml`, libero_spatial task 0; script `scratch/check_exp005_correctness.py`)
+## Correctness checks (`exp005_verify.yaml`, libero_spatial task 0; script `scripts/experiments/check_exp005_correctness.py`)
 
 | Check | Result |
 |---|---|
@@ -169,8 +169,8 @@ completion 7.15 / 10.27 / 11.36 s. Same direction as the 40-task result, with 40
 source scripts/setup/env.sh
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp005_verify.yaml --gpus 1,2,3                 # 50 correctness episodes
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp005_delayed_sync_measured.yaml --gpus 1,2,3  # 1,200 episodes, 1 job / GPU
-python ../scratch/check_exp005_correctness.py --arms verify    # run from the workspace root: checks 1-3 on the verify runs
-python ../scratch/check_exp005_correctness.py --arms main      # scheduler invariants on all main episodes
+python scripts/experiments/check_exp005_correctness.py --arms verify   # checks 1-3 on the verify runs
+python scripts/experiments/check_exp005_correctness.py --arms main     # scheduler invariants on all main episodes
 python -m qguided_rtc.analysis.delayed_sync_evaluation         # tables, figures, integrity gate
 E5=exp005_delayed_sync_measured; E2=exp002_baseline_horizon_sweep; OUT=$QRTC_OUTPUT_ROOT/EXP005/comparison_videos
 python -m qguided_rtc.evaluation.comparison_video --name ds_s50_s25_s10 --out-dir $OUT \

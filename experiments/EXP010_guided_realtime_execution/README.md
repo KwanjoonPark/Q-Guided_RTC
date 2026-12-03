@@ -430,7 +430,9 @@ and, for guided asynchronous panels, whether the value-guided actions of the exe
 | `horizon_rtc_guidance` | s = 10 vs s = 25: RTC + QGF and RTC + AGF M=4, simple sum and delay-aligned | success, failure |
 | `horizon_qgf`, `horizon_agf` | s = 10 vs s = 25: AB delayed sync + g, naive async + g, RTC + g | success, failure |
 
-Recovery / regression compare the first panel with the last one. Example:
+Recovery / regression compare the first panel with the last one. The sets as rendered:
+`scripts/experiments/run_exp010_comparison_videos.sh` and `run_exp010_comparison_videos_phase_b.sh`; the sweeps as
+launched: `scripts/experiments/run_exp010_{verify,main,phase_c,phase_a_rest,phase_b_rest}.sh`. Example:
 
 ```bash
 python -m qguided_rtc.evaluation.comparison_video --out-dir $QRTC_OUTPUT_ROOT/EXP010/comparison_videos \

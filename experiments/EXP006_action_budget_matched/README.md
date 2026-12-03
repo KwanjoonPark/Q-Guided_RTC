@@ -33,7 +33,7 @@ held, 2 untimed warm-up calls, one job per GPU (here GPUs 0–3).
   timestep 1000, i.e. after 990 policy steps (LeRobot spends 10 settle steps first, K33).
 - Arms: `ds_s{50,25,10}_action_budget` (`configs/experiment/exp006_action_budget_matched.yaml`).
 
-## Correctness checks (`exp006_verify_*.yaml`; script `scratch/check_exp006_correctness.py`)
+## Correctness checks (`exp006_verify_*.yaml`; script `scripts/experiments/check_exp006_correctness.py`)
 
 | # | Check | Result |
 |---|---|---|
@@ -195,9 +195,9 @@ The AB-DS leader changes with the budget: S50 up to ≈ 10.5 s, S50 and S25 alte
 source scripts/setup/env.sh
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp006_verify_budget.yaml --gpus 1,2,3
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp006_verify_time_and_sync.yaml --gpus 1,2,3
-python ../scratch/check_exp006_correctness.py --arms verify     # from the workspace root
+python scripts/experiments/check_exp006_correctness.py --arms verify
 python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp006_action_budget_matched.yaml --gpus 0,1,2,3
-python ../scratch/check_exp006_correctness.py --arms main
+python scripts/experiments/check_exp006_correctness.py --arms main
 python -m qguided_rtc.analysis.budget_matched_evaluation
-bash ../scratch/run_exp006_comparison_videos.sh                 # + recovery_s10 / recovery_s25 (rule recovery)
+bash scripts/experiments/run_exp006_comparison_videos.sh                 # + recovery_s10 / recovery_s25 (rule recovery)
 ```

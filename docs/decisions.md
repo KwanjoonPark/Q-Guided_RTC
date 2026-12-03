@@ -733,3 +733,27 @@ Each entry: decision, alternatives considered, evidence. Newest last.
 - No problem was found in EXP010's scheduler. The verification makes one of its properties explicit: with a delay of
   about 20 steps every chunk at s = 10 is late (d > s), the next request is made when the chunk is released, and a
   chunk executes about d actions. The nominal horizon of 10 is never what is executed (K59).
+
+## D61 — Preparing the move to another server: handoff document, reproduction scripts in the repository (2026-12-03)
+
+- The project lead plans to continue on a server with RTX A6000 GPUs. A fresh clone must be enough to understand
+  what was done and to repeat it; `docs/handoff.md` is the entry point (snapshot, what is not in git and what to
+  copy, weights, results of every experiment, what depends on the hardware, how to finish EXP011).
+- `scripts/experiments/`: the launchers, the recorded-run correctness checks of EXP005–EXP007 and the
+  comparison-video sets as they were run, moved from the workspace `scratch/` directory with the V100 server's
+  absolute paths replaced by the `QRTC_*` variables of `env.sh`. `scripts/setup/setup_agf_environment.sh`: the
+  environment of the official AGF code (EXP008). The READMEs that pointed to `scratch/` point there now.
+- Rule 9 of `AGENTS.md` stays: throw-away debugging code belongs in `scratch/`. A script belongs in the repository
+  once a README names it as a step towards a reported result. The probes cited as evidence in earlier decisions
+  (`scratch/probe_*.py`, `scratch/profile_chunk_latency.py`) stay where they are; what they showed is written in the
+  decisions that cite them.
+- `setup_environment.sh` also clones the official AGF code at `09ed9a9`, downloads `HuggingFaceVLA/smolvla_libero` @
+  `6721902` and reports a missing `checkpoints/agf_official`; `verify_environment.sh` checks the AGF commit;
+  `dependencies.lock.yaml` records the Phase 2 additions.
+- Not re-executed after the move (the GPUs are running EXP011): the shell scripts (syntax-checked only) and the new
+  steps of `setup_environment.sh` as part of a full setup (their commands were run on their own).
+  `check_exp007_correctness.py --arms verify` was run from its new location on the recorded runs.
+- The official checkpoint files were checked against the release manifest (240 of 240 md5 match).
+- These changes were committed while EXP011's main sweep was running. Jobs that start afterwards record a newer
+  commit than the first four (`e20f49a`); no file under `src/qguided_rtc/{execution,guidance,evaluation}` or
+  `configs/` changed between them.

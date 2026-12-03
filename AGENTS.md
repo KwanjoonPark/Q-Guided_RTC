@@ -41,7 +41,8 @@ Q-guided_RTC/                    workspace ($QRTC_WORKSPACE), not a git reposito
 ```
 
 Inside this repository: `configs/` (policy, benchmark, method, training, experiment), `src/qguided_rtc/`
-(code), `scripts/` (setup / training / evaluation / analysis entry points), `experiments/` (one README per
+(code), `scripts/` (setup / training / evaluation / analysis entry points; `experiments/`: launchers, checks and
+comparison-video sets as they were run), `experiments/` (one README per
 EXP id + `registry.yaml`), `docs/`, `references/`, `tests/` (unit = CPU, smoke = GPU, integration), `reports/`.
 
 ## Working in this repository
