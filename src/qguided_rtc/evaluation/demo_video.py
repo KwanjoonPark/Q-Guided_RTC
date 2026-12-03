@@ -170,7 +170,7 @@ def _method_lines(method: dict, checked: dict, suite: str | None = None) -> dict
     """Method and horizon lines; with a chunk scheduler (EXP003+) s / d come from method.execution, not n_action_steps."""
     execution = method.get("execution")
     rtc = method["rtc"]
-    rtc_text = RTC_VARIANT.get(rtc.get("jacobian"), "RTC on") if rtc["enabled"] else "RTC off"
+    rtc_text = (RTC_VARIANT.get(rtc.get("jacobian"), "RTC on") + f" · beta {float(rtc['max_guidance_weight']):g}") if rtc["enabled"] else "RTC off"
     if not execution:
         return {"method_line": f"method: {method['name']} · {rtc_text} · {guidance_text(method, suite)}",
                 "chunk_line": f"chunk {checked.get('chunk_size', '?')} · execute {checked.get('n_action_steps', '?')} · "

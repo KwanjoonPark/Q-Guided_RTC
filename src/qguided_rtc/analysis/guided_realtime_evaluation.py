@@ -321,6 +321,11 @@ def equalities(stem: str, ep: pd.DataFrame) -> dict:
     elif stem == "exp010_verify_measured":
         e9, _, _ = load_sweep(cfg("exp009_official_guidance"))
         checks["sync_s10 == EXP009 vanilla_s10"] = {**compare(by("sync_s10"), by("vanilla_s10", e9)), "must_be": "identical"}
+    return judge(checks)
+
+
+def judge(checks: dict) -> dict:
+    """Set `passed` on every comparison according to its `must_be` (identical | different | reported)."""
     for c in checks.values():
         if c["must_be"] == "identical":  # whole episodes, or a verified render-noise split in the recorded pairing
             c["passed"] = c["episodes"] > 0 and not c.get("unexplained", [None] * (c["episodes"] - c["identical"]))

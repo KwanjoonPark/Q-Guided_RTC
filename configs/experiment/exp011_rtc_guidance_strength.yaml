@@ -1,0 +1,43 @@
+# EXP011 RTC guidance strength ablation: RTC-Identity with max guidance weight beta = 1, 3, 10 at s = 10 / 25 on the
+# official AGF base policy (HuggingFaceVLA/smolvla_libero). 6 conditions x 40 tasks x 10 episodes = 2,400 episodes.
+# beta = 5 is EXP010's rtc_s10 / rtc_s25 (exp010_phase_a.yaml), reused and not run again; EXP010's naive_s10 / naive_s25
+# are the reference without an RTC correction (another sampling path and latency: not a beta = 0 condition).
+# Every setting but method.rtc.max_guidance_weight is that of EXP010's RTC arms: LeRobot's processor (identity
+# Jacobian), exponential prefix mask, d = ceil(measured chunk latency x 20 Hz), d_est = max of the last 10 measured
+# delays (initial estimate 20), the first chunk held and run from index 0, later chunks from their index d, late
+# chunks (d > s) re-requested at release, a buffer underflow holds, the suite limit (280 / 280 / 300 / 520) counts
+# non-hold actions. beta is the upper bound of LeRobot's flow-time dependent guidance weight
+# min(beta, ((1 - tau)^2 + tau^2) / (tau (1 - tau))), not a factor on the correction (guidance/rtc.py).
+# Episodes: fresh env per task, episode k = init state k, reset seed 42 + k, one sampling seed per episode - the same
+# as in EXP009 / EXP010.
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3   (one job per GPU; resumable)
+experiment_id: EXP011
+run_tag: main
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: rtc_identity}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009 / EXP010: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null             # all 40 tasks
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: rtc_b1_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 1.0}}
+    - {name: rtc_b3_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 3.0}}
+    - {name: rtc_b10_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 10.0}}
+    - {name: rtc_b1_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 1.0}}
+    - {name: rtc_b3_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 3.0}}
+    - {name: rtc_b10_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 10.0}}

@@ -1,0 +1,36 @@
+# EXP011 verification 2 (task 0 of each suite x 2 episodes): every main-run condition with the measured latency, i.e.
+# exactly the arms of exp011_rtc_guidance_strength.yaml, plus beta = 5 at this commit (rtc_b5_*: the settings of EXP010's
+# rtc_s10 / rtc_s25, to compare the latency and the recorded statistics with EXP010's runs under the same load).
+# Checked by python -m qguided_rtc.analysis.rtc_guidance_strength --config exp011_verify_measured --gate-only
+experiment_id: EXP011
+run_tag: verify_measured
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: rtc_identity}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009 / EXP010: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 2
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: rtc_b1_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 1.0}}
+    - {name: rtc_b3_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 3.0}}
+    - {name: rtc_b5_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 5.0}}
+    - {name: rtc_b10_s10, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 10.0}}
+    - {name: rtc_b1_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 1.0}}
+    - {name: rtc_b3_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 3.0}}
+    - {name: rtc_b5_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 5.0}}
+    - {name: rtc_b10_s25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 20, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps, method.rtc.max_guidance_weight: 10.0}}

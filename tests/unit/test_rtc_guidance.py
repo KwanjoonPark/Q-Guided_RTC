@@ -268,3 +268,52 @@ def test_first_chunk_keeps_the_plain_window_under_hard_mask_and_delay_alignment(
     stats = proc.end_chunk()
     assert calls == [0] and torch.allclose((out - x @ mat.T)[:, :10, :7], torch.full((1, 10, 7), 0.25))
     assert stats["value_window_start"] == 0 and stats["frozen_indices"] == 0 and stats["rtc_steps"] == 0
+
+
+FLOW_TIMES = [1.0 + k * (-1.0 / 10) for k in range(10)]  # LeRobot's uniform schedule of 10 Euler steps (euler_integrate)
+
+
+@pytest.mark.parametrize(("beta", "capped"), [(1.0, 10), (3.0, 5), (5.0, 3), (10.0, 1)])
+def test_max_guidance_weight_is_an_upper_bound_of_the_flow_time_weight_and_is_recorded_per_step(beta, capped):
+    mat, x, prev = _toy(8)
+    cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=beta, execution_horizon=25)
+    denoise = lambda z: z @ mat.T  # noqa: E731
+    proc = GuidedRTCProcessor(cfg, jacobian="identity")
+    proc.collect = True
+    proc.begin_chunk()
+    outs = [proc.denoise_step(x, prev, 10, t, denoise, 25) for t in FLOW_TIMES]
+    stats = proc.end_chunk()
+    for t, out in zip(FLOW_TIMES, outs, strict=True):  # recording changes nothing: LeRobot's processor bit for bit
+        assert torch.equal(out, RTCProcessor(cfg).denoise_step(x, prev, 10, t, denoise, 25))
+    tau = 1 - np.array(FLOW_TIMES)
+    with np.errstate(divide="ignore"):
+        free = ((1 - tau) ** 2 + tau**2) / (tau * (1 - tau))  # the paper's weight; infinite at tau = 0
+    np.testing.assert_allclose(stats["rtc_weight_by_step"], np.minimum(free, beta), rtol=1e-5)
+    assert int((stats["rtc_weight_by_step"] == beta).sum()) == capped  # steps in which beta is the weight
+    np.testing.assert_allclose(stats["rtc_flow_time_by_step"], FLOW_TIMES)
+    v = denoise(x)
+    np.testing.assert_allclose(stats["rtc_corr_norm_by_step"], [float((out - v)[0, :, :7].norm()) for out in outs], rtol=1e-5)
+    np.testing.assert_allclose(stats["velocity_norm_by_step"], np.full(10, float(v[0, :, :7].norm())), rtol=1e-6)
+    # the correction of a step is weight x weighted error: where beta is not reached it does not depend on beta
+    padded = torch.zeros_like(x)
+    padded[:, :25, :5] = prev
+    err = (padded - (x - 0.5 * v)) * RTCProcessor(cfg).get_prefix_weights(10, 25, 50)[None, :, None]
+    torch.testing.assert_close(outs[5], v - min(beta, 2.0) * err)  # tau = 0.5: the free weight is 2
+
+
+def test_zero_max_guidance_weight_removes_the_rtc_correction_exactly():
+    mat, x, prev = _toy(9)
+    with pytest.raises(ValueError, match="max_guidance_weight"):
+        RTCConfig(max_guidance_weight=0.0)  # LeRobot's config accepts positive weights only
+    cfg = RTCConfig(prefix_attention_schedule=RTCAttentionSchedule.EXP, max_guidance_weight=5.0, execution_horizon=25)
+    denoise = lambda z: z @ mat.T  # noqa: E731
+    proc = GuidedRTCProcessor(cfg, jacobian="identity")
+    proc.collect = True
+    for beta in (0.0, 1e-30):  # 0 set on the config object; 1e-30 is what a config file can ask for
+        cfg.max_guidance_weight = beta
+        proc.begin_chunk()
+        for t in FLOW_TIMES:
+            assert torch.equal(proc.denoise_step(x, prev, 10, t, denoise, 25), denoise(x))
+        stats = proc.end_chunk()
+        assert stats["rtc_corr_norm"] == 0.0 and stats["rtc_steps"] == 10
+        np.testing.assert_allclose(stats["rtc_weight_by_step"], np.full(10, beta), rtol=1e-6, atol=0)

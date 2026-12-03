@@ -13,6 +13,7 @@ execution:                 # qguided_rtc.execution.chunk_scheduler (definitions 
   warmup_calls: 0          # untimed predictions before the job's first timed chunk (measured latency)
   timeout_protocol: env_steps  # env_steps: the step limit counts holds | action_steps: only non-hold actions (EXP006+)
   env_step_cap_factor: 4.0 # action_steps: safety cap on env steps = ceil(4 x action budget)
+  shadow_rtc_betas: null   # probe arms only (EXP011): every chunk with a prefix is sampled again from the same noise at these max guidance weights
 rtc:
   enabled: true
   jacobian: identity

@@ -146,7 +146,9 @@ class FakeProcessor:
                 "value_velocity_ratio_region": 0.1, "rtc_value_cosine": np.nan, "rtc_value_cosine_min": np.nan, "disp_cosine": np.nan,
                 "value_window_start": start, "frozen_indices": start, "value_skipped_steps": 0, "value_corr_norm_premask": 1.0,
                 "value_corr_norm_applied": 1.0, "value_frozen_max": 0.0,
-                "rtc_disp_by_index": np.zeros(H), "value_disp_by_index": np.arange(1.0, 11.0), "net_disp_by_index": np.arange(1.0, 11.0)}
+                "rtc_disp_by_index": np.zeros(H), "value_disp_by_index": np.arange(1.0, 11.0), "net_disp_by_index": np.arange(1.0, 11.0),
+                "rtc_corr_norm_by_step": np.zeros(10), "velocity_norm_by_step": np.ones(10), "rtc_flow_time_by_step": np.array([]),
+                "rtc_weight_by_step": np.array([])}
 
 
 def _run_with_processor(cfg, n_steps, tmp_path=None, aligned=False):
@@ -400,3 +402,56 @@ def test_window_ahead_of_the_actual_start_loses_its_first_actions(monkeypatch):
     # the episode ends before the third chunk is requested (at its index 25)
     assert summary["deadline_misses"] == 1 and summary["guided_region_executed_later"] == 7 and summary["guided_region_generated_later"] == 10
     assert summary["value_disp_executed_fraction_later"] == pytest.approx(sum(range(4, 11)) / 55)
+
+
+class BetaPolicy(FakePolicy):
+    """Chunk = global-RNG noise + the processor's max guidance weight where a prefix is given (10 denoiser calls per chunk)."""
+
+    def __init__(self, proc):
+        super().__init__()
+        self.proc = proc
+
+    def predict_action_chunk(self, batch, **kwargs):
+        guided = "prev_chunk_left_over" in kwargs
+        self.calls.append({"t": batch["t"], "guided": guided})
+        self.proc.denoiser_calls += 10
+        return torch.randn(1, H, 7) + (self.proc.rtc_config.max_guidance_weight if guided else 0.0)
+
+
+def test_rtc_weight_probe_resamples_every_chunk_with_a_prefix_from_the_same_noise(tmp_path):
+    from types import SimpleNamespace
+
+    def rollout(betas):
+        torch.manual_seed(3)
+        cfg = cs.ExecutionConfig(mode="rtc", horizon=10, delay=20, first_chunk_delay=True, shadow_rtc_betas=betas)
+        sched = cs.ChunkScheduler(cfg, chunk_size=H)
+        sched.set_action_stats(torch.zeros(7), torch.ones(7))
+        proc = sched.rtc_processor = FakeProcessor()
+        proc.rtc_config = SimpleNamespace(max_guidance_weight=5.0)
+        policy = proc.policy = BetaPolicy(proc)
+        sched.start_episode()
+        actions = torch.cat([sched.select_action(policy, {"t": t}) for t in range(90)])
+        path = tmp_path / f"probe_{betas is not None}.npz"
+        return actions, sched, policy, sched.end_episode(90, None, path), np.load(path)
+
+    plain, _, policy_plain, summary_plain, z_plain = rollout(None)
+    probed, sched, policy, summary, z = rollout([0.0, 1.0, 5.0])
+    assert torch.equal(plain, probed)  # the rollout itself is unchanged: same noise, same executed actions
+    assert sched.rtc_processor.rtc_config.max_guidance_weight == 5.0 and summary["denoiser_calls_rtc"] == summary_plain["denoiser_calls_rtc"]
+    guided = sum(c["guided"] for c in policy_plain.calls)
+    assert guided >= 2 and len(policy.calls) == len(policy_plain.calls) + 3 * guided
+    assert "chunk_shadow_rtc_actions" not in z_plain.files and list(z["shadow_rtc_betas"]) == [0.0, 1.0, 5.0]
+    shadow, chunks = z["chunk_shadow_rtc_actions"], z["chunks_norm"]
+    assert shadow.shape == (len(chunks), 3, H, 7) and np.isnan(shadow[0]).all()  # the first chunk has no prefix
+    for c in range(1, len(chunks)):
+        assert np.array_equal(shadow[c, 2], chunks[c])  # at the rollout's own weight the probe is the executed chunk
+        np.testing.assert_allclose(shadow[c, 1] - shadow[c, 0], 1.0, atol=1e-6)  # same noise, weight 1 vs 0
+    assert z["chunk_shadow_rtc_velocity_norm_by_step"].shape == (len(chunks), 3, 10) and z["chunk_velocity_norm_by_step"].shape == (len(chunks), 10)
+    assert np.isnan(z["chunk_rtc_weight_by_step"]).all()  # the fake processor reports no guided step
+
+
+def test_rtc_weight_probe_is_for_rtc_execution_only():
+    with pytest.raises(ValueError, match="shadow_rtc_betas"):
+        cs.ExecutionConfig(mode="naive_async", horizon=10, delay=5, shadow_rtc_betas=[1.0]).validate(H)
+    with pytest.raises(ValueError, match="shadow_rtc_betas"):
+        cs.ExecutionConfig(mode="rtc", horizon=10, delay=5, shadow_rtc_betas=[-1.0]).validate(H)

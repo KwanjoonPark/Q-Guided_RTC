@@ -27,6 +27,13 @@ Hard mask and delay-aligned window (EXP010 Phase C), only with an RTC prefix:
                                   guidance receives offset = frozen (the estimate RTC itself uses, known at request time);
                                   if that window does not fit the chunk the value term of the step is omitted and counted
 The first chunk of an episode (no prefix) keeps the plain value guidance on indices [0, h).
+
+Guidance weight (EXP011). In LeRobot's processor and in the official implementation alike the weight of a flow step is
+min(beta, ((1 - tau)^2 + tau^2) / (tau (1 - tau))) with tau = 1 - time: `max_guidance_weight` (beta) is an upper bound
+of a flow-time dependent weight, not a factor on the correction. With `collect` set, the weight LeRobot applied in
+every guided flow step is kept (`track`, which the processor calls with it) next to the per-step norms of the RTC
+correction and of the base velocity; they are converted after the chunk is sampled (`end_chunk`), so nothing is added
+to the timed sampling.
 """
 
 from collections.abc import Callable
@@ -56,8 +63,14 @@ class GuidedRTCProcessor(RTCProcessor):
 
     # ------------------------------------------------------------------ per-chunk correction statistics
     def begin_chunk(self) -> None:
-        self._acc = ({"rtc_steps": 0, "scalars": [], "sum_rtc": None, "sum_val": None, "offset": 0, "frozen": 0, "skipped": 0}
-                     if self.collect else None)  # fmt: skip
+        self._acc = ({"rtc_steps": 0, "scalars": [], "sum_rtc": None, "sum_val": None, "offset": 0, "frozen": 0, "skipped": 0,
+                      "weights": []} if self.collect else None)  # fmt: skip
+
+    def track(self, time, guidance_weight=None, **kwargs) -> None:
+        """LeRobot's processor reports every guided flow step here, with the guidance weight it applied: keep it per chunk."""
+        if self._acc is not None and guidance_weight is not None:
+            self._acc["weights"].append((float(time), guidance_weight))  # a host float and a CPU scalar: no device sync
+        super().track(time=time, guidance_weight=guidance_weight, **kwargs)
 
     def _log(self, v_base: Tensor, c_rtc: Tensor | None, c_val: Tensor | None, premask: Tensor | None = None, offset: int = 0,
              frozen: int = 0, skipped: bool = False) -> None:  # fmt: skip
@@ -105,6 +118,8 @@ class GuidedRTCProcessor(RTCProcessor):
         both = (rtc_reg > 0) & (val_reg > 0)
         cos = dot[both] / (rtc_reg[both] * val_reg[both])
         mean_rtc, mean_val = (acc["sum_rtc"] / n).double().cpu(), (acc["sum_val"] / n).double().cpu()
+        flow_time = torch.tensor([t for t, _ in acc["weights"]], dtype=torch.float64)
+        weight = torch.tensor([float(w) for _, w in acc["weights"]], dtype=torch.float64)
         h, o = mean_val.shape[0], acc["offset"]
         dr, dv = mean_rtc[o:o + h].flatten(), mean_val.flatten()
         nan = float("nan")
@@ -122,6 +137,10 @@ class GuidedRTCProcessor(RTCProcessor):
             "disp_cosine": float(dr @ dv / (dr.norm() * dv.norm())) if (dr.norm() > 0 and dv.norm() > 0) else nan,
             "rtc_disp_by_index": mean_rtc.norm(dim=1).numpy(), "value_disp_by_index": mean_val.norm(dim=1).numpy(),
             "net_disp_by_index": (mean_rtc[o:o + h] + mean_val).norm(dim=1).numpy(),
+            # per flow step (EXP011): RTC correction and base velocity norms of every step, and for the guided steps the
+            # flow time and the guidance weight LeRobot applied (empty without a prefix)
+            "rtc_corr_norm_by_step": rtc_all.numpy(), "velocity_norm_by_step": v_all.numpy(),
+            "rtc_flow_time_by_step": flow_time.numpy(), "rtc_weight_by_step": weight.numpy(),
         }  # fmt: skip
 
     def denoise_step(self, x_t, prev_chunk_left_over, inference_delay, time, original_denoise_step_partial,

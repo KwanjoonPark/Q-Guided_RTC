@@ -63,6 +63,13 @@ def _set_rng_state(state: tuple) -> None:
         torch.cuda.set_rng_state_all(state[1])
 
 
+def _padded(values, width: int) -> np.ndarray:
+    """`values` as a float array of length `width`, NaN where there is no value (e.g. no guided flow step without a prefix)."""
+    out = np.full(width, np.nan)
+    out[: len(values)] = values
+    return out
+
+
 def delay_steps(latency_ms: float, control_hz: float) -> int:
     """Controller steps that elapse while a chunk of this latency is computed (d = ceil(latency x control_hz))."""
     return math.ceil(latency_ms * control_hz / 1e3 - 1e-9)  # guard float noise at exact multiples
@@ -83,6 +90,7 @@ class ExecutionConfig:
     timeout_protocol: str = "env_steps"  # env_steps | action_steps (see module docstring)
     env_step_cap_factor: float = 4.0  # action_steps: safety cap on env steps = ceil(factor x action budget)
     shadow_unguided: bool = False  # probe: re-sample every guided chunk from the same noise at guidance weight 0 (untimed)
+    shadow_rtc_betas: list[float] | None = None  # probe (rtc): re-sample every chunk that has a prefix at these max guidance weights
 
     def validate(self, chunk_size: int) -> None:
         if self.mode not in MODES:
@@ -99,6 +107,8 @@ class ExecutionConfig:
             raise ValueError(f"execution.env_step_cap_factor must be >= 1, got {self.env_step_cap_factor}")
         if self.first_chunk_delay and self.mode == "sync":
             raise ValueError("first_chunk_delay needs an inference delay (delayed_sync, naive_async or rtc), not sync")
+        if self.shadow_rtc_betas and (self.mode != "rtc" or min(self.shadow_rtc_betas) < 0):
+            raise ValueError("execution.shadow_rtc_betas is a probe of execution mode 'rtc' and takes non-negative weights")
         if self.mode in ("naive_async", "rtc") and self.delay_source == "fixed" and not 0 <= self.delay < chunk_size:
             raise ValueError(f"asynchronous execution needs 0 <= d < H: a chunk starts at its index d (got d={self.delay}, H={chunk_size})")
 
@@ -177,7 +187,10 @@ class ChunkScheduler:
             g = torch.Generator().manual_seed(int(self.cfg.first_chunk_noise_seed))
             kwargs["noise"] = torch.randn(1, self.H, policy.config.max_action_dim, generator=g)  # global RNG untouched
         shadow = self.cfg.shadow_unguided and self.guidance is not None
-        rng_before = _rng_state() if shadow else None
+        shadow_rtc = bool(self.cfg.shadow_rtc_betas) and prefix is not None
+        if shadow_rtc and self.guidance is not None:
+            raise RuntimeError("execution.shadow_rtc_betas probes RTC alone (no value guidance)")
+        rng_before = _rng_state() if (shadow or shadow_rtc) else None
         if self.rtc_processor is not None:
             self.rtc_processor.begin_chunk()
         start = time.perf_counter()
@@ -218,7 +231,29 @@ class ChunkScheduler:
                 proc.denoiser_calls, proc.vjp_calls = proc_calls
             _set_rng_state(rng_after)
             extras["shadow"] = plain[0].detach().float().cpu().numpy()
+        if shadow_rtc:
+            extras["shadow_rtc"] = self._shadow_rtc(policy, batch, kwargs, rng_before)
         return actions[0].detach().float().cpu().numpy(), latency_ms, extras
+
+    def _shadow_rtc(self, policy, batch, kwargs: dict, rng_before: tuple) -> dict:
+        """Probe: the chunk just sampled, sampled again at each of cfg.shadow_rtc_betas from the same observation, noise,
+        prefix and delay estimate; only the processor's max guidance weight changes (0 is exact: the correction is
+        multiplied by 0). Untimed; the RNG, the processor's counters and its weight are restored."""
+        proc = self.rtc_processor
+        rng_after, beta, calls = _rng_state(), proc.rtc_config.max_guidance_weight, (proc.denoiser_calls, proc.vjp_calls)
+        out: dict[str, list] = {"actions": [], "corr": []}
+        for b in self.cfg.shadow_rtc_betas:
+            _set_rng_state(rng_before)
+            proc.rtc_config.max_guidance_weight = float(b)
+            proc.begin_chunk()
+            with torch.inference_mode(False), torch.no_grad():
+                chunk = policy.predict_action_chunk(batch, **kwargs)
+            out["actions"].append(chunk[0].detach().float().cpu().numpy())
+            out["corr"].append(proc.end_chunk())
+        proc.rtc_config.max_guidance_weight = beta
+        proc.denoiser_calls, proc.vjp_calls = calls
+        _set_rng_state(rng_after)
+        return out
 
     def _request(self, policy, batch) -> None:
         ep, cfg = self.episode, self.cfg
@@ -428,6 +463,20 @@ class ChunkScheduler:
                 out[f"chunk_{key}"] = np.array([c.get("corr", {}).get(key, np.nan) for c in chunks], dtype=float)
             for key, width in (("rtc_disp_by_index", self.H), ("value_disp_by_index", h), ("net_disp_by_index", h)):
                 out[f"chunk_{key}"] = np.stack([c["corr"][key] if "corr" in c else np.full(width, np.nan) for c in chunks])
+            steps = max(len(c["corr"]["velocity_norm_by_step"]) for c in chunks if "corr" in c)
+            for key in ("rtc_corr_norm_by_step", "velocity_norm_by_step", "rtc_flow_time_by_step", "rtc_weight_by_step"):  # NaN: no such step
+                out[f"chunk_{key}"] = np.stack([_padded(c["corr"][key] if "corr" in c else (), steps) for c in chunks])
+        if any("shadow_rtc" in c for c in chunks):  # probe: the same chunk at other max guidance weights, (chunk, weight, ...)
+            probe = next(c["shadow_rtc"] for c in chunks if "shadow_rtc" in c)
+            steps, betas = len(probe["corr"][0]["velocity_norm_by_step"]), self.cfg.shadow_rtc_betas
+            out["shadow_rtc_betas"] = np.array(betas, dtype=float)
+            out["chunk_shadow_rtc_actions"] = np.stack([np.stack(c["shadow_rtc"]["actions"]) if "shadow_rtc" in c
+                                                        else np.full((len(betas), *probe["actions"][0].shape), np.nan, np.float32) for c in chunks])  # fmt: skip
+            for key, width in (("rtc_corr_norm_by_step", steps), ("velocity_norm_by_step", steps), ("rtc_weight_by_step", steps),
+                               ("rtc_disp_by_index", self.H)):  # fmt: skip
+                out[f"chunk_shadow_rtc_{key}"] = np.stack([
+                    np.stack([_padded(x[key], width) for x in c["shadow_rtc"]["corr"]]) if "shadow_rtc" in c
+                    else np.full((len(betas), width), np.nan) for c in chunks])  # fmt: skip
         if any("shadow" in c for c in chunks):  # probe: |guided chunk - chunk at guidance weight 0| per chunk index
             out["chunk_shadow_delta_by_index"] = np.stack([
                 np.linalg.norm(c["actions"] - c["shadow"], axis=1) if "shadow" in c else np.full(self.H, np.nan) for c in chunks])  # fmt: skip
