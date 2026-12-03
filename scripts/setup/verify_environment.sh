@@ -42,6 +42,10 @@ for repo in lock["repositories"]:
         check("lerobot clean working tree", not dirty)
         import lerobot
         check("lerobot import path", lerobot.__file__.startswith(path), lerobot.__file__)
+    if repo["name"] == "agf":  # read-only reference clone, imported at runtime by the official QGF / AGF guidance
+        path = os.path.join(ws, repo["local_path"])
+        head = subprocess.run(["git", "-C", path, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        check("agf reference commit", head == repo["git_commit"], head or f"no clone at {path}")
     if repo["name"] == "hf-libero":
         check("hf-libero version", md.version("hf-libero") == repo["installed_version"], md.version("hf-libero"))
 

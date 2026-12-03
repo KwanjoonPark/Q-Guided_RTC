@@ -12,6 +12,12 @@ POLICY_REPO="lerobot/smolvla_libero"
 POLICY_REVISION="a24f1f380461b665158d52acd140152c79e8b36d"
 VLM_REPO="HuggingFaceTB/SmolVLM2-500M-Video-Instruct"
 VLM_REVISION="4cde9d208e19519c36917aa170fffc7e381aa0ad"
+# Phase 2 (EXP008+): the official AGF code (read-only reference, imported at runtime by the official QGF / AGF guidance)
+# and its base policy. Its VLM backbone files (HuggingFaceTB/SmolVLM2-500M-Instruct) are fetched when the policy loads.
+AGF_URL="https://github.com/jeongsol-kim/agf.git"
+AGF_COMMIT="09ed9a9e72ad9d3b13b063029794856ee1317d09"
+HF_POLICY_REPO="HuggingFaceVLA/smolvla_libero"
+HF_POLICY_REVISION="6721902bc4d61e50a3bfdb11dfb4cb626f05d102"
 
 DOWNLOAD=1
 [[ "${1:-}" == "--no-download" ]] && DOWNLOAD=0
@@ -44,6 +50,21 @@ if [[ -n "$(git -C "$LEROBOT_DIR" status --porcelain --untracked-files=no)" ]]; 
 fi
 log "LeRobot OK ($LEROBOT_TAG, $head_commit)"
 
+# 1b) Official AGF clone (outside the main repo), pinned to the commit EXP008-EXP011 used. Never modified.
+AGF_DIR="$QRTC_THIRD_PARTY/reference_impl/agf"
+if [[ ! -d "$AGF_DIR/.git" ]]; then
+    log "cloning the official AGF code -> $AGF_DIR"
+    git clone --quiet "$AGF_URL" "$AGF_DIR"
+    git -C "$AGF_DIR" checkout --quiet "$AGF_COMMIT"
+fi
+agf_head="$(git -C "$AGF_DIR" rev-parse HEAD)"
+if [[ "$agf_head" != "$AGF_COMMIT" ]]; then
+    echo "AGF clone is at $agf_head, expected $AGF_COMMIT."
+    echo "Not touching it. Check it out manually if this is intended: git -C $AGF_DIR checkout $AGF_COMMIT"
+    exit 1
+fi
+log "AGF reference OK ($agf_head)"
+
 # 2) Project venv from the committed lock (torch cu126 for V100; see docs/decisions.md).
 (cd "$QRTC_REPO" && uv sync --frozen)
 source "$QRTC_REPO/.venv/bin/activate"
@@ -69,9 +90,16 @@ if [[ "$DOWNLOAD" == 1 ]]; then
     export HF_HUB_DISABLE_PROGRESS_BARS=1
     hf download "$POLICY_REPO" --revision "$POLICY_REVISION" >/dev/null
     hf download "$VLM_REPO" --revision "$VLM_REVISION" --exclude "onnx/*" >/dev/null
+    hf download "$HF_POLICY_REPO" --revision "$HF_POLICY_REVISION" >/dev/null
     # hf-libero downloads lerobot/libero-assets into ~/.cache/libero/assets on first use.
     python -c "from libero.libero import get_assets_path; print('[setup] LIBERO assets:', get_assets_path())"
-    log "checkpoints cached: $POLICY_REPO@$POLICY_REVISION, $VLM_REPO@$VLM_REVISION"
+    log "checkpoints cached: $POLICY_REPO@$POLICY_REVISION, $VLM_REPO@$VLM_REVISION, $HF_POLICY_REPO@$HF_POLICY_REVISION"
+fi
+
+# 5) Checkpoints that cannot be downloaded by this script (docs/handoff.md section 4): only reported.
+if [[ ! -f "$QRTC_CHECKPOINT_ROOT/agf_official/metadata/MD5SUMS" ]]; then
+    log "NOTE: $QRTC_CHECKPOINT_ROOT/agf_official is missing (official critics and AGF networks, needed by every QGF / AGF"
+    log "      condition of EXP008-EXP011). Copy it from the previous server and check it (docs/handoff.md section 2.2)."
 fi
 
 log "done. Activate with: source scripts/setup/env.sh ; verify with: bash scripts/setup/verify_environment.sh"
