@@ -32,9 +32,10 @@ Holm per family: beta against 5, the other beta pairs, naive async against every
 over tasks), the horizon effect dSR(beta) = SR(s = 10) - SR(s = 25) and its interaction with beta = 5, action continuity
 and RTC correction by region of the chunk (frozen / intermediate / new), guidance weight per flow step, real-time
 quantities (latency, delay, re-planning interval, late chunks, deadline misses, delay-estimate error, underflow, holds),
+chunk latency and delay per rollout job (one condition on one suite),
 suite-level comparisons, the episodes only one of two betas solves, and from exp011_verify_fixed the same-input probe
 and the fixed-delay rollouts per beta.
-Outputs: reports/tables/EXP011_*.{md,csv,json}, reports/figures/EXP011_fig1-13 (+ _data.csv)
+Outputs: reports/tables/EXP011_*.{md,csv,json}, reports/figures/EXP011_fig1-14 (+ _data.csv)
 Usage:  python -m qguided_rtc.analysis.rtc_guidance_strength --config exp011_verify_fixed --gate-only
         python -m qguided_rtc.analysis.rtc_guidance_strength            # gate of the main run + tables + figures
 """
@@ -497,6 +498,41 @@ def realtime_table(ep: pd.DataFrame, chunks: pd.DataFrame, master: pd.DataFrame,
     return pd.DataFrame(rows)
 
 
+def job_latency_table(ep: pd.DataFrame, chunks: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
+    """Chunk latency and delay of the later chunks per rollout job. A job is one condition on one suite (one process on one
+    GPU); jobs differ in their latency level, and near a multiple of the control period a few per cent move a whole job to
+    another number of delay steps, for a reason that is not the condition. `*_vs_beta5`: against the beta = 5 job of the
+    same horizon and suite. Delay bins around 20 steps, RTC's initial delay estimate."""
+    rows = []
+    for m in methods:
+        i, rtc = INFO[m], INFO[m]["exec"] == "rtc"
+        for suite in SUITES:
+            e = ep[(ep["method"] == m) & (ep["suite"] == suite)]
+            c = chunks[(chunks["method"] == m) & (chunks["suite"] == suite) & ~chunks["first"]]
+            if not len(e) or not len(c):
+                continue
+            lat, d = c["latency_ms"].to_numpy(dtype=float), c["d_actual"].to_numpy(dtype=float)
+            stamps = sorted(Path(x).name.split("_")[1] for x in e["run_dir"].astype(str).unique())  # run_<YYYYmmdd-HHMMSS>_...
+            t0 = stamps[0]
+            rows.append({"method": m, "label": LABEL[m], **i, "suite": suite, "runs": len(stamps),
+                         "started": f"{t0[:4]}-{t0[4:6]}-{t0[6:8]} {t0[9:11]}:{t0[11:13]}", "episodes": len(e),
+                         "successes": int(e["success"].astype(bool).sum()), "later_chunks": len(c),
+                         "latency_median_ms": float(np.median(lat)), "latency_mean_ms": float(lat.mean()),
+                         "latency_p5_ms": float(np.percentile(lat, 5)), "latency_p95_ms": float(np.percentile(lat, 95)),
+                         "delay_steps_mean": float(d.mean()), "delay_le19_share": float((d <= 19).mean()), "delay_20_share": float((d == 20).mean()),
+                         "delay_21_share": float((d == 21).mean()), "delay_ge22_share": float((d >= 22).mean()),
+                         "d_est_mean": float(c["d_est"].mean()) if rtc else np.nan,
+                         "deadline_miss_rate": float((c["d_actual"] > c["d_est"]).mean()) if rtc else np.nan})  # fmt: skip
+    t = pd.DataFrame(rows)
+    if len(t):
+        ref = t[t["beta"] == REFERENCE_BETA].set_index(["horizon", "suite"])
+        keys = list(zip(t["horizon"], t["suite"], strict=True))
+        for col, name in (("latency_median_ms", "latency_median_vs_beta5_ms"), ("delay_steps_mean", "delay_steps_mean_vs_beta5")):
+            base = np.array([ref[col].get(k, np.nan) for k in keys], dtype=float)
+            t[name] = np.where(t["exec"] == "rtc", t[col] - base, np.nan)
+    return t
+
+
 def transitions(ep: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
     """Per episode and horizon: the outcome under every beta (and naive async), for the lists of episodes only some betas solve."""
     rows = []
@@ -934,6 +970,42 @@ def figures(prefix: Path, d: dict) -> list[str]:
         fig.suptitle("Executed actions of rule-selected episode pairs (normalised units; holds are zero-motion steps)", fontsize=9, y=1.0)
         fig.tight_layout()
         finish(fig, "fig13_selected_episode_actions", pd.DataFrame(rows13))
+
+    # fig14 (supplementary) chunk latency per rollout job = one condition on one suite. y ticks are multiples of the control
+    # period, so every grid line is a boundary between two numbers of delay steps
+    jobs = d.get("jobs")
+    if jobs is not None and len(jobs):
+        from matplotlib.lines import Line2D
+
+        period = 1000.0 / CONTROL_HZ
+        marker = dict(zip(SUITES, ("o", "s", "^", "D"), strict=True))
+        offset = dict(zip(SUITES, np.linspace(-0.27, 0.27, len(SUITES)), strict=True))
+        series = [None, *betas]
+        names = ["Naive async\n(EXP010)", *[f"β = {b:g}" + ("\n(EXP010)" if b == REFERENCE_BETA else "") for b in betas]]
+        lo = np.floor(float(jobs["latency_p5_ms"].min()) / period) * period
+        hi = np.ceil(float(jobs["latency_p95_ms"].max()) / period) * period
+        fig, axes = plt.subplots(1, 2, figsize=(10.4, 3.9), sharey=True)
+        for ax, s in zip(axes, HORIZONS, strict=True):
+            for k, b in enumerate(series):
+                g = jobs[jobs["method"] == cond(b, s)] if have(b, s) else jobs.iloc[:0]
+                for _, r in g.iterrows():
+                    x = k + offset[r["suite"]]
+                    ax.plot([x, x], [r["latency_p5_ms"], r["latency_p95_ms"]], color=INK_2, linewidth=0.8, zorder=2)
+                    ax.plot([x], [r["latency_median_ms"]], linestyle="", marker=marker[r["suite"]], markersize=7, markeredgecolor="white", markeredgewidth=1.0,
+                            color="#b0b0b0" if b is None else BETA_COLOR[b], zorder=3)  # fmt: skip
+            ax.set_xticks(range(len(series)), names)
+            ax.set_xlim(-0.55, len(series) - 0.45)
+            ax.set_yticks(np.arange(lo, hi + 1, period))
+            ax.set_ylim(lo, hi)
+            ax.set_title(f"Execution horizon s = {s}", fontsize=9)
+        axes[0].set_ylabel("Chunk latency (ms)")
+        for edge in np.arange(lo, hi, period):  # the band between two grid lines is one number of delay steps
+            axes[1].annotate(f"d = {int(round((edge + period) / period))}", (1.01, edge + period / 2), xycoords=("axes fraction", "data"), va="center", fontsize=7, color=INK_2)
+        handles = [Line2D([], [], linestyle="", marker=marker[x], markersize=7, color=INK_2, markeredgecolor="white", label=metrics.SUITE_LABELS[x]) for x in SUITES]
+        fig.legend(handles=handles, loc="lower center", ncol=len(SUITES), fontsize=8, bbox_to_anchor=(0.5, -0.08))
+        fig.suptitle("Chunk latency per rollout job (one condition on one suite): median of the later chunks, whiskers 5th to 95th percentile;\n"
+                     "d = delay in control steps, ceil(latency x 20 Hz)", fontsize=9, y=1.04)  # fmt: skip
+        finish(fig, "fig14_latency_by_rollout_job", jobs)
     return out
 
 
@@ -995,6 +1067,7 @@ def analyse(source: str, reports_dir: Path) -> None:
     pr, pr_tc, pr_suite = G.paired(ep, families, "success"), G.paired(ep, families, "success_tc"), paired_suites(ep, families)
     hz, hz_tc = horizon_effect(ep, methods), horizon_effect(ep, methods, "success_tc")
     cont, rt, wt = continuity_table(ep, chunks, methods), realtime_table(ep, chunks, master, methods), weights_table(steps, methods)
+    jobs = job_latency_table(ep, chunks, methods)
     tr = transitions(ep, methods)
     counts = transition_counts(tr)
     probe, fixed = probe_tables(), fixed_delay_table()
@@ -1005,7 +1078,7 @@ def analyse(source: str, reports_dir: Path) -> None:
     task = ep.pivot_table(index=["suite", "task_id"], columns="method", values="success", aggfunc="sum").reindex(columns=methods).reset_index()
     for name, df in (("master_metrics", master), ("suite_success", suite), ("task_success", task), ("paired", pr), ("paired_time_constrained", pr_tc),
                      ("paired_by_suite", pr_suite), ("horizon_effect", hz), ("horizon_effect_time_constrained", hz_tc), ("continuity", cont),
-                     ("realtime", rt), ("guidance_weight_by_step", wt), ("episode_outcomes_by_beta", tr), ("transition_counts", counts),
+                     ("realtime", rt), ("latency_by_rollout_job", jobs), ("guidance_weight_by_step", wt), ("episode_outcomes_by_beta", tr), ("transition_counts", counts),
                      ("adaptability_probe", None if probe is None else probe[1]), ("adaptability_probe_by_step", None if probe is None else probe[2]),
                      ("fixed_delay_rollouts", fixed), ("success_within_time", sr_t.reset_index())):  # fmt: skip
         if df is not None and len(df):
@@ -1091,6 +1164,14 @@ def analyse(source: str, reports_dir: Path) -> None:
         [[r["arm"], f"{r['episodes']} ({r['successes']})", str(r["request_schedule_as_expected"]), f"{r['replan_interval_steps']:.1f}", f"{r['boundary_jump']:.3f}",
           f"{r['within_chunk_jump']:.3f}", f"{r['frozen_error']:.3f} / {r['intermediate_error']:.3f} / {r['executed_overlap_error']:.3f}",
           f"{r['rtc_velocity_ratio']:.3f}", f"{r['disp_executed']:.3f}"] for _, r in fixed.iterrows()], ["l"] + ["r"] * 8)  # fmt: skip
+    job_md = _md_table(["Condition", "Suite", "Started", "Successes", "Latency median [p5, p95] ms", "vs β = 5 job ms", "Delay d mean (vs β = 5 job)",
+                        "d ≤ 19 / 20 / 21 / ≥ 22 %", "d_est mean", "Deadline miss %"],
+                       [[r["label"], metrics.SUITE_LABELS[r["suite"]], r["started"] + ("" if r["runs"] == 1 else f" ({r['runs']} runs)"),
+                         f"{r['successes']} / {r['episodes']}", f"{r['latency_median_ms']:.0f} [{r['latency_p5_ms']:.0f}, {r['latency_p95_ms']:.0f}]",
+                         f"{r['latency_median_vs_beta5_ms']:+.0f}" if pd.notna(r["latency_median_vs_beta5_ms"]) and r["beta"] != REFERENCE_BETA else "–",
+                         f"{r['delay_steps_mean']:.2f}" + (f" ({r['delay_steps_mean_vs_beta5']:+.2f})" if pd.notna(r["delay_steps_mean_vs_beta5"]) and r["beta"] != REFERENCE_BETA else ""),
+                         " / ".join(pc(r[k], ".0f") for k in ("delay_le19_share", "delay_20_share", "delay_21_share", "delay_ge22_share")),
+                         F(r["d_est_mean"], ".2f"), pc(r["deadline_miss_rate"])] for _, r in jobs.iterrows()], ["l", "l", "l"] + ["r"] * 7)  # fmt: skip
     pairing = integrity["pairing"]
     md = (f"# EXP011 — RTC guidance strength ablation: tables ({source})\n\n"
           "Generated by `python -m qguided_rtc.analysis.rtc_guidance_strength`. Base policy `HuggingFaceVLA/smolvla_libero`, RTC-Identity (LeRobot's "
@@ -1118,7 +1199,7 @@ def analyse(source: str, reports_dir: Path) -> None:
           + "\n## 9. Real-time quantities\n\nLater chunks = every chunk after the first of an episode. Late chunk: d_actual > s. Deadline miss (RTC): "
           "d_actual > d_est, where d_est = min(max of the last 10 measured delays or the initial estimate 20, prefix length) is what RTC was given when "
           "the chunk was requested; denominator = all later chunks. Delay-estimate error: d_actual − d_est. Underflow: hold steps because the current "
-          "chunk ran out. Inference / success: total inference time of the condition divided by its successes.\n\n" + rt_md
+          "chunk ran out. Inference / success: total inference time of the condition divided by its successes. Latency per rollout job: section 14.\n\n" + rt_md
           + "\n## 10. Suite-level comparisons with β = 5\n\n" + sp_md
           + "\n## 11. Episodes only one of two β solves\n\nSame task, init state and seeds. Last column: the episodes only the lower β solves in which "
           "the higher β had the smaller mean boundary jump.\n\n" + cnt_md
@@ -1127,16 +1208,20 @@ def analyse(source: str, reports_dir: Path) -> None:
           "way from the chunk without RTC to the replaced plan (projection). These are proxies of how much the guidance holds the new chunk to the old "
           "plan; they do not measure adaptation to a changed scene.\n\n" + probe_md
           + "\n## 13. Fixed-delay rollouts per β (delay 20 steps, 8 episodes each)\n\nThe request schedule is the same for every β; too few episodes for "
-          "success rates.\n\n" + fixed_md)  # fmt: skip
+          "success rates.\n\n" + fixed_md
+          + "\n## 14. Chunk latency per rollout job\n\nA rollout job is one condition on one suite: one process on one GPU. Later chunks only; [p5, p95] is the "
+          "spread inside the job. β = 5 and naive async are EXP010's jobs, run on another day. vs β = 5 job: median latency, or mean delay, minus that "
+          "of the β = 5 job of the same horizon and suite; a difference there is a difference between two jobs and is not caused by β (the sampling "
+          "cost does not depend on β). Delay d = ceil(latency x 20 Hz): 1,000 ms is the boundary between 20 and 21 steps.\n\n" + job_md)  # fmt: skip
     Path(f"{tp}_results.md").write_text(md)
     made = figures(fp, {"master": master, "continuity": cont, "realtime": rt, "methods": methods, "ep": ep, "chunks": chunks, "curve": curve, "suite": suite,
-                        "paired": pr, "horizon_effect": hz, "weights": wt, "probe_summary": None if probe is None else probe[1],
+                        "paired": pr, "horizon_effect": hz, "weights": wt, "jobs": jobs, "probe_summary": None if probe is None else probe[1],
                         "probe_by_step": None if probe is None else probe[2], "cases": selected_cases(ep, methods)})  # fmt: skip
     Path(f"{tp}_analysis.json").write_text(json.dumps({
         "source": source, "conditions": methods, "joint_integrity": integrity, "master": master.to_dict("records"), "paired": pr.to_dict("records"),
         "paired_time_constrained": pr_tc.to_dict("records"), "horizon_effect": hz.to_dict("records"),
         "horizon_effect_time_constrained": hz_tc.to_dict("records"), "continuity": cont.to_dict("records"), "realtime": rt.to_dict("records"),
-        "transition_counts": counts.to_dict("records"), "adaptability_probe": None if probe is None else probe[1].to_dict("records"),
+        "latency_by_rollout_job": jobs.to_dict("records"), "transition_counts": counts.to_dict("records"), "adaptability_probe": None if probe is None else probe[1].to_dict("records"),
         "fixed_delay_rollouts": None if fixed is None else fixed.to_dict("records")}, indent=2, default=str))  # fmt: skip
     print(f"[analysis] EXP011 tables -> {tp}_*; figures -> {made}")
 

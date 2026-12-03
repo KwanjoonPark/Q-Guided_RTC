@@ -143,3 +143,26 @@ def test_chunk_table_splits_a_chunk_into_the_three_rtc_regions(tmp_path):
     assert c1["steps_at_beta"] == 5 and bool(c1["started"]) and bool(c1["last_started"])
     assert (c2["frozen_len"], c2["intermediate_len"], c2["new_len"]) == (25, 0, 25) and not c2["started"]  # d_est capped by the prefix of 25
     assert steps["rtc_b3_s10"]["rtc_weight_by_step"].shape == (2, 10)
+
+
+def test_job_latency_table_compares_each_job_with_the_beta_5_job_of_its_suite(tmp_path):
+    def job(method, latencies, successes, stamp):
+        run = tmp_path / method / f"run_{stamp}_main_abc123"
+        ep = pd.DataFrame({"method": method, "suite": "libero_10", "success": [k < successes for k in range(2)], "run_dir": str(run)})
+        chunks = pd.DataFrame({"method": method, "suite": "libero_10", "first": [True] + [False] * len(latencies), "latency_ms": [5000.0, *latencies],
+                               "d_actual": [100.0, *np.ceil(np.asarray(latencies) / 50.0)], "d_est": 20.0})  # fmt: skip
+        return ep, chunks
+
+    parts = [job("rtc_s25", [960.0, 980.0, 1000.0, 1020.0], 1, "20261202-020240"), job("rtc_b1_s25", [1010.0, 1030.0, 1050.0, 1070.0], 0, "20261203-205409"),
+             job("naive_s25", [860.0, 880.0], 2, "20261202-150222")]  # fmt: skip
+    ep, chunks = (pd.concat([p[k] for p in parts], ignore_index=True) for k in (0, 1))
+    t = R.job_latency_table(ep, chunks, ["naive_s25", "rtc_b1_s25", "rtc_s25"]).set_index("method")
+    shares = ["delay_le19_share", "delay_20_share", "delay_21_share", "delay_ge22_share"]
+    assert t.loc["rtc_s25", "latency_median_ms"] == 990.0 and t.loc["rtc_b1_s25", "latency_median_ms"] == 1040.0  # without the first chunk
+    assert t.loc["rtc_b1_s25", "latency_median_vs_beta5_ms"] == 50.0 and t.loc["rtc_s25", "latency_median_vs_beta5_ms"] == 0.0
+    assert t.loc["rtc_b1_s25", "delay_steps_mean_vs_beta5"] == pytest.approx(1.0)
+    assert np.isnan(t.loc["naive_s25", "latency_median_vs_beta5_ms"]) and np.isnan(t.loc["naive_s25", "deadline_miss_rate"])
+    assert t.loc["rtc_s25", shares].tolist() == [0.0, 0.75, 0.25, 0.0] and t.loc["rtc_b1_s25", shares].tolist() == [0.0, 0.0, 0.75, 0.25]
+    assert t.loc["rtc_s25", "deadline_miss_rate"] == 0.25 and t.loc["rtc_b1_s25", "deadline_miss_rate"] == 1.0  # d_actual > d_est = 20
+    assert t.loc["rtc_b1_s25", "started"] == "2026-12-03 20:54" and t.loc["rtc_b1_s25", "runs"] == 1
+    assert (t.loc["naive_s25", "successes"], t.loc["rtc_s25", "successes"], t.loc["rtc_b1_s25", "successes"]) == (2, 1, 0)
