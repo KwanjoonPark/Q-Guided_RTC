@@ -804,6 +804,29 @@ def variant_table(ep: pd.DataFrame, chunks: pd.DataFrame, rt: pd.DataFrame, alig
     return pd.DataFrame(rows)
 
 
+def first_chunk_table(ep: pd.DataFrame, methods: list[str], runs: dict) -> pd.DataFrame:
+    """First chunk of an episode across the conditions of one guidance. No previous chunk exists when it is generated, so the execution mode, the horizon
+    and the hard-mask variant must not change it; the conditions ran at different commits, which makes this the check that they stayed comparable.
+    Reference = the first condition of the guidance. Episodes whose rendered initial observation differs between two runs are counted separately."""
+    rows = []
+    commit = ep["run_dir"].map(lambda r: runs[r]["commit"][:7])
+    for g in GUIDES:
+        group = [m for m in methods if BASE_GUIDE[INFO[m]["guide"]] == g]
+        ref = ep[ep["method"] == group[0]].set_index("episode_id") if group else None
+        for m in group[1:]:
+            e = ep[ep["method"] == m].set_index("episode_id")
+            ids = ref.index.intersection(e.index)
+            obs = (ref.loc[ids, "init_obs_fingerprint"] == e.loc[ids, "init_obs_fingerprint"]).to_numpy()
+            chunk = (ref.loc[ids, "first_chunk_fingerprint"] == e.loc[ids, "first_chunk_fingerprint"]).to_numpy()
+            rows.append({"guidance": GUIDE_LABEL[g], "reference": group[0], "reference_label": LABEL[group[0]], "method": m, "label": LABEL[m],
+                         "episodes": len(ids), "initial_observation_identical": int(obs.sum()), "first_chunk_identical": int(chunk.sum()),
+                         "first_chunk_differs_same_observation": int((obs & ~chunk).sum()),
+                         "first_chunk_identical_other_observation": int((~obs & chunk).sum()),
+                         "commits_reference": ", ".join(sorted(set(commit[ep["method"] == group[0]]))),
+                         "commits": ", ".join(sorted(set(commit[ep["method"] == m])))})  # fmt: skip
+    return pd.DataFrame(rows)
+
+
 def shadow_table(chunks: pd.DataFrame) -> pd.DataFrame | None:
     """Verify-run probe: |chunk with value guidance - the same chunk at weight 0| per index group (normalised action units)."""
     if "shadow_region" not in chunks or not chunks["shadow_region"].notna().any():
@@ -905,7 +928,8 @@ def figures(prefix: Path, d: dict) -> list[str]:
     ax.grid(axis="x", color=GRID, linewidth=0.8)
     ax.grid(axis="y", visible=False)
     ax.set_title("Time per episode: executing vs holding (all episodes)", fontsize=9)
-    finish(fig, "fig4_action_hold_decomposition", pd.DataFrame({"method": order, "action_s": act, "hold_s": hold}), ax, ncol=2, y=-0.06)
+    ax.legend(loc="lower right", fontsize=7.5)  # inside the axes: a legend below a figure this tall leaves an empty band
+    finish(fig, "fig4_action_hold_decomposition", pd.DataFrame({"method": order, "action_s": act, "hold_s": hold}))
 
     # fig5 success vs completion time
     fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.6), sharey=True)
@@ -922,8 +946,9 @@ def figures(prefix: Path, d: dict) -> list[str]:
         ax.set_xlabel("Completion time of successes (s, mean)")
     axes[0].set_ylabel("Success rate (%)")
     handles = [plt.Line2D([], [], marker="o", linestyle="", color=EXEC_COLOR[e], label=EXEC_LABEL[e]) for e in EXECS]
-    handles += [plt.Line2D([], [], marker=GUIDE_MARKER[g], linestyle="", color=INK_2, label=GUIDE_LABEL[g]) for g in GUIDES]
-    fig.legend(handles=handles, loc="lower center", ncol=7, fontsize=7.5, bbox_to_anchor=(0.5, -0.1))
+    drawn = [g for g in GUIDE_MARKER if any(INFO[x]["guide"] == g for x in methods)]
+    handles += [plt.Line2D([], [], marker=GUIDE_MARKER[g], linestyle="", color=INK_2, label=GUIDE_LABEL[g]) for g in drawn]
+    fig.legend(handles=handles, loc="lower center", ncol=5, fontsize=7.5, bbox_to_anchor=(0.5, -0.16))
     fig.suptitle("Success vs completion time (colour: execution, marker: guidance)", fontsize=9, y=1.0)
     finish(fig, "fig5_success_vs_completion_time", pd.DataFrame(rows5))
 
@@ -1072,7 +1097,7 @@ def figures(prefix: Path, d: dict) -> list[str]:
         for yy, r in zip(yp, pr.itertuples(), strict=True):
             ax.annotate(f"{r.improved}", (r.improved, yy), xytext=(3, 0), textcoords="offset points", va="center", fontsize=6.5)
             ax.annotate(f"{r.regressed}", (-r.regressed, yy), xytext=(-3, 0), textcoords="offset points", va="center", ha="right", fontsize=6.5)
-            ax.annotate(f"{100 * r.sr_change:+.1f} pts, p {r.mcnemar_p:.3f}", (1.02, yy), xycoords=("axes fraction", "data"), va="center", fontsize=6.5, color=INK_2, annotation_clip=False)
+            ax.annotate(f"{100 * r.sr_change:+.1f} pts, p {_p(r.mcnemar_p)}", (1.02, yy), xycoords=("axes fraction", "data"), va="center", fontsize=6.5, color=INK_2, annotation_clip=False)
         ax.set_yticks(yp, [f"{LABEL[r['from']]}  →  {LABEL[r['to']]}" for _, r in pr.iterrows()], fontsize=7)
         ax.set_xlim(-lim, lim)
         ax.axvline(0, color=INK_2, linewidth=0.8)
@@ -1144,12 +1169,16 @@ def figures(prefix: Path, d: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------------------------------------- report
+def _p(v: float) -> str:
+    return "< 0.001" if v < 1e-3 else f"{v:.3f}"
+
+
 def _pair_md(df: pd.DataFrame) -> str:
     return _md_table(["Family", "Comparison", "SR % from → to", "Δ pts [95% CI, task bootstrap]", "Only-to / only-from succeeds", "McNemar p", "Holm p",
                       "Tasks better / worse / tied"],
                      [[r["family"], f"{LABEL[r['from']]} → {LABEL[r['to']]}", f"{100 * r['sr_from']:.1f} → {100 * r['sr_to']:.1f}",
                        f"{100 * r['sr_change']:+.1f} [{100 * r['bootstrap_ci95_low']:+.1f}, {100 * r['bootstrap_ci95_high']:+.1f}]",
-                       f"{r['improved']} / {r['regressed']}", f"{r['mcnemar_p']:.3f}", f"{r['mcnemar_p_holm']:.3f}",
+                       f"{r['improved']} / {r['regressed']}", _p(r["mcnemar_p"]), _p(r["mcnemar_p_holm"]),
                        f"{r['tasks_improved']} / {r['tasks_regressed']} / {r['tasks_tied']}"] for _, r in df.iterrows()], ["l", "l"] + ["r"] * 6)  # fmt: skip
 
 
@@ -1182,6 +1211,7 @@ def analyse(source: str, reports_dir: Path) -> None:
     guide, align, shadow = guidance_table(chunks, methods), alignment_table(chunks, ep, methods), shadow_table(chunks)
     err, err_bins = delay_estimate_tables(chunks, methods)
     qt, variants = q_table(ep, chunks, methods), variant_table(ep, chunks, rt, align, methods)
+    first = first_chunk_table(ep, methods, data["sources"]["runs"])
     not_run = {stem: list(cfg(stem)["sweep"].get("not_run") or []) for stem in SOURCES[source] if stem.startswith("exp010")}
     t_max = float(np.ceil(ep["n_steps"].max() / CONTROL_HZ))
     curve = B.time_budget_curve(ep, t_max, 0.25, methods, label, proto)
@@ -1193,7 +1223,8 @@ def analyse(source: str, reports_dir: Path) -> None:
                      ("rtc_value_interaction_time_constrained", inter_tc), ("realtime", rt), ("latency_rollout", lat), ("latency_benchmark", bench),
                      ("guidance", guide), ("guidance_execution_alignment", align), ("shadow_probe", shadow),
                      ("delay_estimate_error", err), ("delay_estimate_error_bins", err_bins), ("q_critic_window", qt),
-                     ("rtc_value_guidance_variants", variants), ("success_within_time", sr_t.reset_index())):  # fmt: skip
+                     ("rtc_value_guidance_variants", variants), ("first_chunk_across_conditions", first),
+                     ("success_within_time", sr_t.reset_index())):  # fmt: skip
         if df is not None and len(df):
             df.to_csv(f"{tp}_{name}.csv", index=False, na_rep="N/A")
     ep.drop(columns=[c for c in ("init_obs_fingerprint", "first_chunk_fingerprint") if c in ep]).to_csv(f"{tp}_episodes.csv.gz", index=False, compression="gzip")
@@ -1282,6 +1313,11 @@ def analyse(source: str, reports_dir: Path) -> None:
                      [[r["label"], r["part"], str(r["chunks"]), f"{r['q_first_step_mean']:.4f}", f"{r['q_last_step_mean']:.4f}", f"{r['q_change_over_flow_mean']:+.4f}",
                        F(r["q_last_step_success_episodes"], ".4f"), F(r["q_last_step_failure_episodes"], ".4f")] for _, r in qt.iterrows()],
                      ["l", "l"] + ["r"] * 6) if len(qt) else "no condition with a critic call recorded Q\n"  # fmt: skip
+    first_md = _md_table(["Guidance", "Reference", "Condition", "Episodes", "Initial observation identical", "First chunk identical",
+                          "First chunk differs, same observation", "Commits: reference / condition"],
+                         [[r["guidance"], r["reference_label"], r["label"], str(r["episodes"]), str(r["initial_observation_identical"]), str(r["first_chunk_identical"]),
+                           str(r["first_chunk_differs_same_observation"]), f"{r['commits_reference']} / {r['commits']}"] for _, r in first.iterrows()],
+                         ["l", "l", "l"] + ["r"] * 4 + ["l"]) if len(first) else "fewer than two conditions per guidance\n"  # fmt: skip
     dropped_md = "; ".join(f"`{stem}`: {', '.join(a)}" for stem, a in not_run.items() if a)
     shadow_md = "not recorded in this source (the shadow probe runs in exp010_verify_measured only)\n" if shadow is None else _md_table(
         ["Condition", "Part", "Chunks", "|Δ| on guided indices 0-9", "|Δ| on the executed indices", "|Δ| on the other indices", "Guided actions executed %"],
@@ -1295,7 +1331,7 @@ def analyse(source: str, reports_dir: Path) -> None:
     comp_md = _md_table(["Comparison", "Both succeed", "Completion s from → to", "Δ s mean / median", "Δ action steps", "Faster / slower", "Wilcoxon p"],
                         [[f"{LABEL[r['from']]} → {LABEL[r['to']]}", str(r["both_succeed"]), f"{r['completion_s_from']:.2f} → {r['completion_s_to']:.2f}",
                           f"{r['completion_s_diff_mean']:+.2f} / {r['completion_s_diff_median']:+.2f}", f"{r['action_steps_diff_mean']:+.1f}",
-                          f"{r['faster']} / {r['slower']}", "< 0.001" if r["wilcoxon_p"] < 1e-3 else F(r["wilcoxon_p"], ".3f")] for _, r in completion.iterrows()],
+                          f"{r['faster']} / {r['slower']}", _p(r["wilcoxon_p"]) if pd.notna(r["wilcoxon_p"]) else "N/A"] for _, r in completion.iterrows()],
                         ["l"] + ["r"] * 6) if len(completion) else "no pairs\n"  # fmt: skip
     pairing = integrity["pairing"]
     md = (f"# EXP010 — real-time execution with value-guided flow policies: tables ({source})\n\n"
@@ -1332,7 +1368,11 @@ def analyse(source: str, reports_dir: Path) -> None:
           + "\n## 16. Delay estimate d_est vs actual delay, and utilization by that error (RTC + guidance, later chunks)\n\n" + err_md + "\n" + err_bins_md
           + "\n## 17. Q of the critic's window during QGF\n\nTweedie clean estimate of the window the critic was given (0-9, or [d_est, d_est + 10) when delay-aligned): "
           "not Q of the same actions across variants, and no chunk without guidance exists in these rollouts, so the change over the flow steps is not the effect of the "
-          "guidance. Conditions without a critic call (Vanilla, AGF) record no Q.\n\n" + q_md)  # fmt: skip
+          "guidance. Conditions without a critic call (Vanilla, AGF) record no Q.\n\n" + q_md
+          + "\n## 18. First chunk of an episode across the conditions of one guidance\n\nThe first chunk is generated before any chunk was executed: the execution mode, "
+          "the horizon and the hard-mask variant must not change it. The conditions ran at several commits; an identical first chunk on every episode with an identical "
+          "initial observation shows that the policy, the guidance and the sampling noise stayed the same. A differing initial observation is LIBERO's "
+          "reset / render noise (docs/known_issues.md K23, K24).\n\n" + first_md)  # fmt: skip
     Path(f"{tp}_results.md").write_text(md)
     made = figures(fp, {"master": master, "realtime": rt, "latency_rollout": lat, "latency_benchmark": bench, "methods": methods, "ep": ep, "chunks": chunks,
                         "curve": curve, "alignment": align, "guidance": guide, "suite": suite, "paired": pr, "variants": variants,
@@ -1343,7 +1383,8 @@ def analyse(source: str, reports_dir: Path) -> None:
         "latency_rollout": lat.to_dict("records"), "latency_benchmark": None if bench is None else bench.to_dict("records"),
         "latency_benchmark_settings": bench_meta, "guidance": guide.to_dict("records"), "alignment": align.to_dict("records"),
         "shadow_probe": None if shadow is None else shadow.to_dict("records"), "not_run": not_run, "rtc_value_guidance_variants": variants.to_dict("records"),
-        "delay_estimate_error": err.to_dict("records"), "delay_estimate_error_bins": err_bins.to_dict("records"), "q_critic_window": qt.to_dict("records")},
+        "delay_estimate_error": err.to_dict("records"), "delay_estimate_error_bins": err_bins.to_dict("records"), "q_critic_window": qt.to_dict("records"),
+        "first_chunk_across_conditions": first.to_dict("records")},
         indent=2, default=str))  # fmt: skip
     print(f"[analysis] EXP010 tables -> {tp}_*; figures -> {made}")
 

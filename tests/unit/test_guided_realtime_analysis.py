@@ -88,3 +88,26 @@ def test_phase_b_expects_all_twelve_arms_again():
     assert not config["sweep"].get("not_run")  # the eight arms dropped on 2026-12-02 were restored (D57)
     assert len(arm_names(config)) == 12
     assert {G.INFO[a]["exec"] for a in arm_names(config)} == {"ds", "naive", "rtc"}
+
+
+def test_first_chunk_table_separates_observation_noise_from_a_changed_first_chunk():
+    def rows(method, obs, chunk, run):
+        return [{"method": method, "episode_id": f"libero_goal/0/{i}", "init_obs_fingerprint": o, "first_chunk_fingerprint": c, "run_dir": run}
+                for i, (o, c) in enumerate(zip(obs, chunk, strict=True))]
+
+    # rtc_qgf_s10: one episode with another rendered observation (and therefore another chunk); rtc_qgf_da_s25: a changed chunk on an identical observation
+    ep = pd.DataFrame(rows("naive_s10", "abc", "klm", "r1") + rows("ds_qgf_s10", "abc", "xyz", "r1") + rows("rtc_qgf_s10", "abC", "xyZ", "r2")
+                      + rows("rtc_qgf_da_s25", "abc", "xyQ", "r3"))  # fmt: skip
+    runs = {"r1": {"commit": "1111111aaaa"}, "r2": {"commit": "2222222bbbb"}, "r3": {"commit": "3333333cccc"}}
+    t = G.first_chunk_table(ep, ["naive_s10", "ds_qgf_s10", "rtc_qgf_s10", "rtc_qgf_da_s25"], runs).set_index("method")
+    assert list(t.index) == ["rtc_qgf_s10", "rtc_qgf_da_s25"]  # Vanilla has a single condition: nothing to compare
+    assert set(t["reference"]) == {"ds_qgf_s10"}
+    a, b = t.loc["rtc_qgf_s10"], t.loc["rtc_qgf_da_s25"]
+    assert (a["episodes"], a["initial_observation_identical"], a["first_chunk_identical"], a["first_chunk_differs_same_observation"]) == (3, 2, 2, 0)
+    assert (b["initial_observation_identical"], b["first_chunk_identical"], b["first_chunk_differs_same_observation"]) == (3, 2, 1)
+    assert (a["commits_reference"], a["commits"]) == ("1111111", "2222222")
+
+
+def test_p_values_below_one_in_a_thousand_are_not_printed_as_zero():
+    assert G._p(0.0004) == "< 0.001"
+    assert G._p(0.0314) == "0.031"
