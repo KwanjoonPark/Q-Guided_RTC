@@ -1,0 +1,2183 @@
+{
+  "config": "exp011_verify_fixed",
+  "arms": [
+    "rtc_s10_d18",
+    "naive_s10_d18",
+    "rtc_b0_s10_d18",
+    "rtc_s10_d18_rerun",
+    "naive_s10_d18_rerun",
+    "rtc_b0_s10_d18_rerun",
+    "rtc_s25_d27",
+    "naive_s25_d27",
+    "rtc_b0_s25_d27",
+    "rtc_b1_s10_d20",
+    "rtc_b3_s10_d20",
+    "rtc_b5_s10_d20",
+    "rtc_b10_s10_d20",
+    "rtc_b1_s25_d20",
+    "rtc_b3_s25_d20",
+    "rtc_b5_s25_d20",
+    "rtc_b10_s25_d20"
+  ],
+  "integrity": {
+    "expected_episodes_per_method": 8,
+    "per_method": {
+      "rtc_s10_d18": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 5,
+          "success": 3
+        },
+        "passed": true
+      },
+      "naive_s10_d18": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_b0_s10_d18": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_s10_d18_rerun": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 5,
+          "success": 3
+        },
+        "passed": true
+      },
+      "naive_s10_d18_rerun": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_b0_s10_d18_rerun": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_s25_d27": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "naive_s25_d27": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_b0_s25_d27": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_b1_s10_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 5,
+          "success": 3
+        },
+        "passed": true
+      },
+      "rtc_b3_s10_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_b5_s10_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 7,
+          "success": 1
+        },
+        "passed": true
+      },
+      "rtc_b10_s10_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 6,
+          "success": 2
+        },
+        "passed": true
+      },
+      "rtc_b1_s25_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 5,
+          "success": 3
+        },
+        "passed": true
+      },
+      "rtc_b3_s25_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 4,
+          "success": 4
+        },
+        "passed": true
+      },
+      "rtc_b5_s25_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 5,
+          "success": 3
+        },
+        "passed": true
+      },
+      "rtc_b10_s25_d20": {
+        "episodes": 8,
+        "unique_episode_ids": 8,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 5,
+          "success": 3
+        },
+        "passed": true
+      }
+    },
+    "image_mismatch_episodes": [],
+    "pairing": {
+      "seed": {
+        "identical_across_methods": 8,
+        "of": 8
+      },
+      "sampling_seed": {
+        "identical_across_methods": 8,
+        "of": 8
+      },
+      "init_state_index": {
+        "identical_across_methods": 8,
+        "of": 8
+      },
+      "init_obs_fingerprint": {
+        "identical_across_methods": 8,
+        "of": 8
+      },
+      "first_chunk_fingerprint": {
+        "identical_across_methods": 8,
+        "of": 8
+      },
+      "init_state_vector": {
+        "identical_across_methods": 8,
+        "of": 8
+      },
+      "init_images_within_tolerance": {
+        "identical_across_methods": 8,
+        "of": 8,
+        "tolerance_sum_0_1_units": 1.0,
+        "max_abs_delta_sum": 0.0
+      }
+    },
+    "pairing_passed": true,
+    "duplicates": [],
+    "duplicates_conflicting": [],
+    "system_errors": [],
+    "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18/seed_42/run_20261203-194931_verify_fixed_ea11bd",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18/seed_42/run_20261203-200634_verify_fixed_d229f9",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18/seed_42/run_20261203-201401_verify_fixed_e7e997",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18/seed_42/run_20261203-201402_verify_fixed_e4de7a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18_rerun/seed_42/run_20261203-195222_verify_fixed_a36c12",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18_rerun/seed_42/run_20261203-200854_verify_fixed_13e4a4",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18_rerun/seed_42/run_20261203-201653_verify_fixed_763211",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s10_d18_rerun/seed_42/run_20261203-201730_verify_fixed_125db0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s25_d27/seed_42/run_20261203-200010_verify_fixed_6be1a2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s25_d27/seed_42/run_20261203-202504_verify_fixed_82d8fb",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s25_d27/seed_42/run_20261203-202853_verify_fixed_0b8652",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/naive_s25_d27/seed_42/run_20261203-202928_verify_fixed_74ef0d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18/seed_42/run_20261203-194931_verify_fixed_b64214",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18/seed_42/run_20261203-200725_verify_fixed_8c1ab6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18/seed_42/run_20261203-201409_verify_fixed_2e5202",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18/seed_42/run_20261203-201526_verify_fixed_b32c30",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18_rerun/seed_42/run_20261203-195224_verify_fixed_8db387",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18_rerun/seed_42/run_20261203-200911_verify_fixed_f45bf3",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18_rerun/seed_42/run_20261203-201741_verify_fixed_f91764",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s10_d18_rerun/seed_42/run_20261203-201842_verify_fixed_cea015",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s25_d27/seed_42/run_20261203-200042_verify_fixed_2dc657",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s25_d27/seed_42/run_20261203-202534_verify_fixed_21bd8a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s25_d27/seed_42/run_20261203-203014_verify_fixed_501e75",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b0_s25_d27/seed_42/run_20261203-203018_verify_fixed_8c651c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s10_d20/seed_42/run_20261203-195726_verify_fixed_3e8a97",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s10_d20/seed_42/run_20261203-201110_verify_fixed_8e356d",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s10_d20/seed_42/run_20261203-202148_verify_fixed_f0fcd5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s10_d20/seed_42/run_20261203-202337_verify_fixed_eb4d2a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s25_d20/seed_42/run_20261203-200453_verify_fixed_916523",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s25_d20/seed_42/run_20261203-202730_verify_fixed_500f3c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s25_d20/seed_42/run_20261203-203351_verify_fixed_847d35",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b10_s25_d20/seed_42/run_20261203-203534_verify_fixed_b9e7ed",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s10_d20/seed_42/run_20261203-195509_verify_fixed_6e6e8e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s10_d20/seed_42/run_20261203-200922_verify_fixed_91ff27",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s10_d20/seed_42/run_20261203-201854_verify_fixed_d642be",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s10_d20/seed_42/run_20261203-201933_verify_fixed_d457d3",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s25_d20/seed_42/run_20261203-200219_verify_fixed_a97853",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s25_d20/seed_42/run_20261203-202608_verify_fixed_601e28",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s25_d20/seed_42/run_20261203-203108_verify_fixed_7e48d2",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b1_s25_d20/seed_42/run_20261203-203138_verify_fixed_0e30e7",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s10_d20/seed_42/run_20261203-195511_verify_fixed_c200ef",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s10_d20/seed_42/run_20261203-201023_verify_fixed_ad43d5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s10_d20/seed_42/run_20261203-202009_verify_fixed_208222",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s10_d20/seed_42/run_20261203-202020_verify_fixed_5eed20",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s25_d20/seed_42/run_20261203-200252_verify_fixed_1ab52e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s25_d20/seed_42/run_20261203-202630_verify_fixed_780bd6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s25_d20/seed_42/run_20261203-203202_verify_fixed_1e8e0e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b3_s25_d20/seed_42/run_20261203-203229_verify_fixed_288011",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s10_d20/seed_42/run_20261203-195517_verify_fixed_17318b",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s10_d20/seed_42/run_20261203-201041_verify_fixed_801713",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s10_d20/seed_42/run_20261203-202059_verify_fixed_4763a8",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s10_d20/seed_42/run_20261203-202136_verify_fixed_f7b136",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s25_d20/seed_42/run_20261203-200332_verify_fixed_84a616",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s25_d20/seed_42/run_20261203-202704_verify_fixed_818081",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s25_d20/seed_42/run_20261203-203300_verify_fixed_bc00a7",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_b5_s25_d20/seed_42/run_20261203-203324_verify_fixed_6e932e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18/seed_42/run_20261203-194931_verify_fixed_f9fdb9",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18/seed_42/run_20261203-200525_verify_fixed_b7d6f6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18/seed_42/run_20261203-201211_verify_fixed_ed8b25",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18/seed_42/run_20261203-201239_verify_fixed_84b0a1",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18_rerun/seed_42/run_20261203-195218_verify_fixed_8c0a07",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18_rerun/seed_42/run_20261203-200802_verify_fixed_c3075c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18_rerun/seed_42/run_20261203-201549_verify_fixed_be89ec",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s10_d18_rerun/seed_42/run_20261203-201601_verify_fixed_7918bc",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s25_d27/seed_42/run_20261203-195754_verify_fixed_28fea0",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s25_d27/seed_42/run_20261203-202504_verify_fixed_3eb3fb",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s25_d27/seed_42/run_20261203-202734_verify_fixed_d8ad97",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP011/libero/rtc_s25_d27/seed_42/run_20261203-202834_verify_fixed_56aaf9"
+    ],
+    "dirty_runs_used": [],
+    "commits_used": [
+      "59ec6d2aa48361b38574e522a6fad72f1952665e"
+    ],
+    "colocated_rendering_all": true,
+    "passed": true
+  },
+  "invariants": {
+    "rtc_s10_d18": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 133,
+      "later_chunks": 125,
+      "late_chunks": 125,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 5,
+        "success": 3
+      },
+      "successes": 3
+    },
+    "naive_s10_d18": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 142,
+      "later_chunks": 134,
+      "late_chunks": 134,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_b0_s10_d18": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 142,
+      "later_chunks": 134,
+      "late_chunks": 134,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_s10_d18_rerun": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 133,
+      "later_chunks": 125,
+      "late_chunks": 125,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 5,
+        "success": 3
+      },
+      "successes": 3
+    },
+    "naive_s10_d18_rerun": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 142,
+      "later_chunks": 134,
+      "late_chunks": 134,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_b0_s10_d18_rerun": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 142,
+      "later_chunks": 134,
+      "late_chunks": 134,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_s25_d27": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 104,
+      "later_chunks": 96,
+      "late_chunks": 96,
+      "deadline_misses": 96,
+      "underflow_steps": 336,
+      "delay_over_rest": 96,
+      "estimate_capped": 96,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "naive_s25_d27": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 104,
+      "later_chunks": 96,
+      "late_chunks": 96,
+      "deadline_misses": 0,
+      "underflow_steps": 336,
+      "delay_over_rest": 96,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_b0_s25_d27": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 104,
+      "later_chunks": 96,
+      "late_chunks": 96,
+      "deadline_misses": 96,
+      "underflow_steps": 336,
+      "delay_over_rest": 96,
+      "estimate_capped": 96,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_b1_s10_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 117,
+      "later_chunks": 109,
+      "late_chunks": 109,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 5,
+        "success": 3
+      },
+      "successes": 3
+    },
+    "rtc_b3_s10_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 129,
+      "later_chunks": 121,
+      "late_chunks": 121,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_b5_s10_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 138,
+      "later_chunks": 130,
+      "late_chunks": 130,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 7,
+        "success": 1
+      },
+      "successes": 1
+    },
+    "rtc_b10_s10_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 131,
+      "later_chunks": 123,
+      "late_chunks": 123,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 6,
+        "success": 2
+      },
+      "successes": 2
+    },
+    "rtc_b1_s25_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 93,
+      "later_chunks": 85,
+      "late_chunks": 0,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 5,
+        "success": 3
+      },
+      "successes": 3
+    },
+    "rtc_b3_s25_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 87,
+      "later_chunks": 79,
+      "late_chunks": 0,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 4,
+        "success": 4
+      },
+      "successes": 4
+    },
+    "rtc_b5_s25_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 95,
+      "later_chunks": 87,
+      "late_chunks": 0,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 5,
+        "success": 3
+      },
+      "successes": 3
+    },
+    "rtc_b10_s25_d20": {
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "chunks": 96,
+      "later_chunks": 88,
+      "late_chunks": 0,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 0,
+      "guided_region_executed": 0,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 5,
+        "success": 3
+      },
+      "successes": 3
+    }
+  },
+  "settings": {},
+  "strength": {
+    "rtc_s10_d18": {
+      "beta": 5.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 125,
+      "steps_at_beta": 375,
+      "guided_steps": 1250,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 0.3
+    },
+    "rtc_b0_s10_d18": {
+      "beta": 1e-30,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 134,
+      "steps_at_beta": 1340,
+      "guided_steps": 1340,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 1.0
+    },
+    "rtc_s10_d18_rerun": {
+      "beta": 5.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 125,
+      "steps_at_beta": 375,
+      "guided_steps": 1250,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 0.3
+    },
+    "rtc_b0_s10_d18_rerun": {
+      "beta": 1e-30,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 134,
+      "steps_at_beta": 1340,
+      "guided_steps": 1340,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 1.0
+    },
+    "rtc_s25_d27": {
+      "beta": 5.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 96,
+      "steps_at_beta": 288,
+      "guided_steps": 960,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 0.3
+    },
+    "rtc_b0_s25_d27": {
+      "beta": 1e-30,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 96,
+      "steps_at_beta": 960,
+      "guided_steps": 960,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 1.0
+    },
+    "rtc_b1_s10_d20": {
+      "beta": 1.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 109,
+      "steps_at_beta": 1090,
+      "guided_steps": 1090,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 1.0
+    },
+    "rtc_b3_s10_d20": {
+      "beta": 3.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 121,
+      "steps_at_beta": 605,
+      "guided_steps": 1210,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 0.5
+    },
+    "rtc_b5_s10_d20": {
+      "beta": 5.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 130,
+      "steps_at_beta": 390,
+      "guided_steps": 1300,
+      "probed_chunks": 130,
+      "share_of_steps_at_beta": 0.3
+    },
+    "rtc_b10_s10_d20": {
+      "beta": 10.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 123,
+      "steps_at_beta": 123,
+      "guided_steps": 1230,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 0.1
+    },
+    "rtc_b1_s25_d20": {
+      "beta": 1.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 85,
+      "steps_at_beta": 850,
+      "guided_steps": 850,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 1.0
+    },
+    "rtc_b3_s25_d20": {
+      "beta": 3.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 79,
+      "steps_at_beta": 395,
+      "guided_steps": 790,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 0.5
+    },
+    "rtc_b5_s25_d20": {
+      "beta": 5.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 87,
+      "steps_at_beta": 261,
+      "guided_steps": 870,
+      "probed_chunks": 87,
+      "share_of_steps_at_beta": 0.3
+    },
+    "rtc_b10_s25_d20": {
+      "beta": 10.0,
+      "episodes": 8,
+      "failures": [],
+      "passed": true,
+      "later_chunks": 88,
+      "steps_at_beta": 88,
+      "guided_steps": 880,
+      "probed_chunks": 0,
+      "share_of_steps_at_beta": 0.1
+    }
+  },
+  "first_chunk": {},
+  "equalities": {
+    "rtc_s10_d18 == exp010:rtc_s10_d18": {
+      "episodes": 8,
+      "identical": 8,
+      "identical_first_runs": 7,
+      "never_identical": [],
+      "explained_by_render_noise": [],
+      "unexplained": [],
+      "splits": [
+        {
+          "runs": "rtc_s10_d18 vs exp010:rtc_s10_d18",
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 100,
+          "first_differing_chunk": 4,
+          "chunk_request_step": 82,
+          "chunk_max_abs_diff": 0.02479684352874756,
+          "earlier_chunks_identical": true,
+          "observation_recorded": false
+        },
+        {
+          "runs": "rtc_s10_d18_rerun vs exp010:rtc_s10_d18_rerun",
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 100,
+          "first_differing_chunk": 4,
+          "chunk_request_step": 82,
+          "chunk_max_abs_diff": 0.02479684352874756,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 1,
+          "image_max_level_diff": 1,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "identical",
+      "passed": true
+    },
+    "naive_s10_d18 == exp010:naive_s10_d18": {
+      "episodes": 8,
+      "identical": 7,
+      "identical_first_runs": 7,
+      "never_identical": [
+        "libero_spatial/0/1"
+      ],
+      "explained_by_render_noise": [
+        "libero_spatial/0/1"
+      ],
+      "unexplained": [],
+      "splits": [
+        {
+          "runs": "naive_s10_d18 vs exp010:naive_s10_d18",
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 280,
+          "first_differing_chunk": 14,
+          "chunk_request_step": 262,
+          "chunk_max_abs_diff": 0.020966947078704834,
+          "earlier_chunks_identical": true,
+          "observation_recorded": false
+        },
+        {
+          "runs": "naive_s10_d18 vs exp010:naive_s10_d18_rerun",
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 100,
+          "first_differing_chunk": 4,
+          "chunk_request_step": 82,
+          "chunk_max_abs_diff": 1.764625072479248,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 5,
+          "image_max_level_diff": 1,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "runs": "naive_s10_d18_rerun vs exp010:naive_s10_d18",
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 280,
+          "first_differing_chunk": 14,
+          "chunk_request_step": 262,
+          "chunk_max_abs_diff": 0.020966947078704834,
+          "earlier_chunks_identical": true,
+          "observation_recorded": false
+        },
+        {
+          "runs": "naive_s10_d18_rerun vs exp010:naive_s10_d18_rerun",
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 100,
+          "first_differing_chunk": 4,
+          "chunk_request_step": 82,
+          "chunk_max_abs_diff": 1.764625072479248,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 5,
+          "image_max_level_diff": 1,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "identical",
+      "passed": true
+    },
+    "rtc_b0_s10_d18 == naive_s10_d18": {
+      "episodes": 8,
+      "identical": 8,
+      "identical_first_runs": 8,
+      "never_identical": [],
+      "explained_by_render_noise": [],
+      "unexplained": [],
+      "splits": [],
+      "must_be": "identical",
+      "passed": true
+    },
+    "rtc_b0_s25_d27 == naive_s25_d27": {
+      "episodes": 8,
+      "identical": 7,
+      "identical_first_runs": 7,
+      "never_identical": [
+        "libero_spatial/0/1"
+      ],
+      "explained_by_render_noise": [
+        "libero_spatial/0/1"
+      ],
+      "unexplained": [],
+      "splits": [
+        {
+          "runs": "rtc_b0_s25_d27 vs naive_s25_d27",
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 133,
+          "first_differing_chunk": 3,
+          "chunk_request_step": 106,
+          "chunk_max_abs_diff": 0.07378709316253662,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 5,
+          "image_max_level_diff": 1,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "identical",
+      "passed": true
+    },
+    "rtc_s25_d27 ~ exp010:rtc_s25_d27": {
+      "episodes": 8,
+      "identical": 8,
+      "splits": [],
+      "must_be": "reported",
+      "passed": true
+    },
+    "naive_s25_d27 ~ exp010:naive_s25_d27": {
+      "episodes": 8,
+      "identical": 7,
+      "splits": [
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 133,
+          "first_differing_chunk": 3,
+          "chunk_request_step": 106,
+          "chunk_max_abs_diff": 0.07378709316253662,
+          "earlier_chunks_identical": true,
+          "observation_recorded": false
+        }
+      ],
+      "must_be": "reported",
+      "passed": true
+    },
+    "rtc_b0_s10_d18 != rtc_s10_d18": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 2.007864475250244,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 1.1815849542617798,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 1.9404597282409668,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 2.6762046813964844,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 2.0372138023376465,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 0.8660725355148315,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 2.8384525775909424,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 46,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 28,
+          "chunk_max_abs_diff": 2.007746696472168,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "rtc_b0_s25_d27 != rtc_s25_d27": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 2.006662368774414,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 1.9830690622329712,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 2.3894479274749756,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 2.0802457332611084,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 2.0077829360961914,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 1.9950504302978516,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 2.222703456878662,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 79,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 52,
+          "chunk_max_abs_diff": 2.0447616577148438,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "rtc_b1_s10_d20 != rtc_b5_s10_d20": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 1.9845571517944336,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.5491196513175964,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.7770352363586426,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 1.3792434930801392,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 2.009920597076416,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.41285622119903564,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 1.3011720180511475,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 1.9091262817382812,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "rtc_b3_s10_d20 != rtc_b5_s10_d20": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.08415037393569946,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.12142211198806763,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.12384915351867676,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.26097702980041504,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.1375240683555603,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.0797494649887085,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.32208627462387085,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.15463948249816895,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "rtc_b10_s10_d20 != rtc_b5_s10_d20": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.12424719333648682,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.13666307926177979,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.2010023593902588,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.2891361713409424,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.1438262164592743,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.09105297923088074,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 1.3710284233093262,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 50,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 30,
+          "chunk_max_abs_diff": 0.269160658121109,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 5,
+          "image_max_level_diff": 1,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "rtc_b1_s25_d20 != rtc_b5_s25_d20": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 2.00087308883667,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 1.9716233015060425,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 1.2625163793563843,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.995375394821167,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.6261094212532043,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 1.871232271194458,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.8816392421722412,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 1.755411982536316,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "rtc_b3_s25_d20 != rtc_b5_s25_d20": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 2.0125203132629395,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.16000553965568542,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.19031286239624023,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.21591830253601074,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.09364032745361328,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.14815407991409302,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.2277016043663025,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.16694462299346924,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "rtc_b10_s25_d20 != rtc_b5_s25_d20": {
+      "episodes": 8,
+      "identical": 0,
+      "splits": [
+        {
+          "episode_id": "libero_10/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 1.9963773488998413,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_10/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 1.9685392379760742,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.21559810638427734,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.21358394622802734,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.12215816974639893,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_object/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.29183733463287354,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/0",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.5238867998123169,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        },
+        {
+          "episode_id": "libero_spatial/0/1",
+          "first_differing_step": 65,
+          "first_differing_chunk": 1,
+          "chunk_request_step": 45,
+          "chunk_max_abs_diff": 0.23663896322250366,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 0,
+          "image_max_level_diff": 0,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "different",
+      "passed": true
+    },
+    "naive_s10_d18 ~ naive_s10_d18_rerun": {
+      "episodes": 8,
+      "identical": 8,
+      "splits": [],
+      "must_be": "reported",
+      "passed": true
+    },
+    "rtc_b0_s10_d18 ~ rtc_b0_s10_d18_rerun": {
+      "episodes": 8,
+      "identical": 8,
+      "splits": [],
+      "must_be": "reported",
+      "passed": true
+    },
+    "rtc_s10_d18 ~ rtc_s10_d18_rerun": {
+      "episodes": 8,
+      "identical": 7,
+      "splits": [
+        {
+          "episode_id": "libero_goal/0/1",
+          "first_differing_step": 100,
+          "first_differing_chunk": 4,
+          "chunk_request_step": 82,
+          "chunk_max_abs_diff": 0.02479684352874756,
+          "earlier_chunks_identical": true,
+          "observation_recorded": true,
+          "image_values_differing": 1,
+          "image_max_level_diff": 1,
+          "state_max_abs_diff": 0.0,
+          "earlier_observations_identical": true
+        }
+      ],
+      "must_be": "reported",
+      "passed": true
+    }
+  },
+  "success": {
+    "rtc_s10_d18": "3/8",
+    "naive_s10_d18": "2/8",
+    "rtc_b0_s10_d18": "2/8",
+    "rtc_s10_d18_rerun": "3/8",
+    "naive_s10_d18_rerun": "2/8",
+    "rtc_b0_s10_d18_rerun": "2/8",
+    "rtc_s25_d27": "2/8",
+    "naive_s25_d27": "2/8",
+    "rtc_b0_s25_d27": "2/8",
+    "rtc_b1_s10_d20": "3/8",
+    "rtc_b3_s10_d20": "2/8",
+    "rtc_b5_s10_d20": "1/8",
+    "rtc_b10_s10_d20": "2/8",
+    "rtc_b1_s25_d20": "3/8",
+    "rtc_b3_s25_d20": "4/8",
+    "rtc_b5_s25_d20": "3/8",
+    "rtc_b10_s25_d20": "3/8"
+  },
+  "passed": true
+}

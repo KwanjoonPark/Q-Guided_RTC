@@ -1,0 +1,5 @@
+suite,task_id,rtc_b1_s10,rtc_b3_s10,rtc_s10,rtc_b10_s10,rtc_b1_s25,rtc_b3_s25,rtc_s25,rtc_b10_s25
+libero_10,0,0,0,0,0,0,0,0,0
+libero_goal,0,0,1,0,2,1,2,2,2
+libero_object,0,1,1,1,1,1,1,1,1
+libero_spatial,0,1,1,0,0,1,1,0,0
