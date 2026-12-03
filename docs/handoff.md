@@ -13,7 +13,7 @@ are) → the README of the experiment you are going to touch.
 
 | Item | State on 2026-12-03, 21:30 KST |
 |---|---|
-| Repository | `q-guided_rtc/`, branch `main`, **no remote** (never pushed; pushing needs the project lead's approval) |
+| Repository | `q-guided_rtc/`, branch `main`; remote `origin` = `https://github.com/KwanjoonPark/Q-Guided_RTC.git`, created by the project lead on 2026-12-03 for the move (`git log origin/main..main` lists what is not pushed) |
 | Experiments | EXP000, EXP002–EXP010 completed and reported; EXP001 only planned; **EXP011 running** (section 8) |
 | Episodes recorded | about 22,000 LIBERO rollouts under `outputs/` (26 GB on disk, most of it video) |
 | Hardware so far | NVIDIA DGX Station, 4 × Tesla V100 32 GB (`docs/environment.md` §1) |
@@ -48,7 +48,19 @@ The repository is one directory of a workspace. Paths below are relative to the 
 
 ### 2.1 Moving the repository
 
-There is no remote. Two ways that do not need one:
+The project lead created a GitHub repository for the move (`origin`, section 1). On the new server:
+
+```bash
+mkdir -p Q-guided_RTC && cd Q-guided_RTC          # the workspace: outputs/, checkpoints/, third_party/ are created next to the clone
+git clone https://github.com/KwanjoonPark/Q-Guided_RTC.git q-guided_rtc
+```
+
+The documents assume the clone is called `q-guided_rtc`; `env.sh` derives every path from where the repository is.
+The V100 server holds no GitHub credentials that an agent session can use (no credential helper, no SSH key, no
+`gh`), so pushes from there are made by the project lead: `git -C q-guided_rtc push -u origin main`. When this
+section was written the remote was still empty; check `git ls-remote origin` before relying on it.
+
+Two ways that do not need the remote:
 
 ```bash
 # on the old server, from the workspace root
@@ -59,8 +71,8 @@ mkdir -p Q-guided_RTC && cd Q-guided_RTC
 git clone /path/to/q-guided_rtc.bundle q-guided_rtc && git -C q-guided_rtc remote remove origin
 ```
 
-or `rsync -a --exclude .venv q-guided_rtc/ new:/path/Q-guided_RTC/q-guided_rtc/` (keeps `.git`). Creating a remote
-and pushing is the project lead's decision (`AGENTS.md`).
+or `rsync -a --exclude .venv q-guided_rtc/ new:/path/Q-guided_RTC/q-guided_rtc/` (keeps `.git`). Every push is the
+project lead's decision (`AGENTS.md`).
 
 ### 2.2 Moving data
 
@@ -386,7 +398,7 @@ Rules are in `AGENTS.md`. The points below are the ones that were violated or ne
   says so; label hypotheses as hypotheses.
 - **Git:** no identity is configured on the V100 server; commits were made with
   `git -c user.name=reallab -c user.email=reallab@localhost commit`. Split commits by kind (code / reports / docs).
-  No push, no remote, no branch changes without the project lead's approval.
+  No push, no change of remotes or branches without the project lead's approval.
 
 ## 11. Working agreements with the project lead
 
