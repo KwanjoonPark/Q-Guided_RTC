@@ -774,3 +774,15 @@ Each entry: decision, alternatives considered, evidence. Newest last.
 - `verify_exp011_rtc_strength.py --skip-exp010-reference`: the comparison with EXP010's recorded pre-flight is a
   check between two runs on one machine and can be left out elsewhere.
 - Details and the order of the runs: `docs/handoff.md` §14.
+
+## D63 — The baseline designs are also to be run with the official checkpoint on the new server (project lead, 2026-12-03)
+
+- EXP000–EXP007 ran with `lerobot/smolvla_libero`; the official QGF / AGF release and EXP008–EXP011 use
+  `HuggingFaceVLA/smolvla_libero`, a different model (K36). The project lead asked for the designs of EXP000, EXP002,
+  EXP006 and EXP007 with the official checkpoint as well, on the A6000 server.
+- For that checkpoint the V100 record holds ideal sync, action-budget delayed sync, naive async and RTC-Identity at
+  s = 10 / 25 (EXP009, EXP010) and nothing at s = 50.
+- They are new experiments: new experiment IDs, new configs, their own READMEs; the analysis modules of EXP006 /
+  EXP007 are to be parametrized by config, not copied. Not specified further and not started; details in
+  `docs/handoff.md` §14.6. The first prompt for the new server (`docs/first_prompt_new_server.md`) asks for the
+  ideal-sync horizon sweep with this checkpoint at once and for a plan for the measured-latency designs.

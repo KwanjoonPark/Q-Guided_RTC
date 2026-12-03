@@ -433,6 +433,8 @@ Before the LIBERO study, a value-guided RTC ("VG-RTC") was built in the Kinetix 
 
 - EXP011: main sweep running; analysis, videos and report to follow (section 8).
 - Reproduction of EXP000, EXP002, EXP006, EXP007 and EXP011 on the new server (section 14): not started.
+- The baseline designs (EXP000, EXP002, EXP006, EXP007) with the official checkpoint on the new server (section
+  14.6): requested by the project lead on 2026-12-03, not specified in detail, not started.
 - EXP001 (the E0–E5 main comparison) was never specified in detail and never run.
 - Not done anywhere: a second seed; AGF M=1 in our pipeline; guidance on `lerobot/smolvla_libero` (needs critics
   trained for that model); a delay-matched control for QGF (QGF's delay without its guidance); soft masking;
@@ -515,6 +517,44 @@ of the same machine:
 Ideal sync only, because nothing else is independent of the latency: EXP000 as in the table above; EXP002 61.3 /
 75.8 / 81.0 % (s = 50 / 25 / 10; Wilson 95 % intervals about ±4.5 points at 400 episodes). The measured-latency
 results of the V100 (sections 7.1 and 7.2) are the reference for what changed, not targets to hit.
+
+### 14.6 Requested addition: the baseline designs with the official checkpoint (project lead, 2026-12-03)
+
+EXP000–EXP007 used `lerobot/smolvla_libero` (450 M parameters). The official QGF / AGF release, and with it
+EXP008–EXP011, uses another model, `HuggingFaceVLA/smolvla_libero` (605 M; K36). The project lead wants the baseline
+designs that were run with the first checkpoint (EXP000, EXP002, EXP006, EXP007) run with the official checkpoint as
+well on the new server.
+
+What exists for the official checkpoint so far (V100, action budget, success %; nothing at s = 50):
+
+| Execution | s = 50 | s = 25 | s = 10 | Source |
+|---|---:|---:|---:|---|
+| Ideal sync | not run | 64.2 | 68.2 | EXP010 `sync_s25`, EXP009 `vanilla_s10` |
+| Action-budget delayed sync | not run | 62.0 | 63.7 | EXP010 `ds_s25`, `ds_s10` |
+| Naive async | not run | 34.8 | 38.5 | EXP010 `naive_s25`, `naive_s10` |
+| RTC-Identity (β = 5) | not run | 42.5 | 42.5 | EXP010 `rtc_s25`, `rtc_s10` |
+
+The time-limit protocol of EXP005 was not run for this checkpoint as its own experiment; the time-constrained outcome
+read from the action-budget rollouts of delayed sync is 55.8 % (s = 25) and 17.5 % (s = 10).
+
+How to set it up:
+
+- These are new experiments, not reproductions: new experiment IDs (from EXP012) in `experiments/registry.yaml`, new
+  config files, their own READMEs. Existing configs are the record of what was run and are not edited.
+- Config: `defaults.policy: smolvla_hf_libero` and `benchmark.env: {observation_height: 256, observation_width: 256}`
+  as in `exp009_official_guidance.yaml` (the checkpoint's input size and the official render size); episodes, seeds
+  and limits as in EXP002. The arms of `exp010_phase_a.yaml` are the delayed-sync, naive-async and RTC-Identity
+  conditions of this policy at s = 10 / 25 and serve as the template; s = 50 arms have to be added (at s = H naive
+  async underflows on every chunk, K34).
+- Analysis: `budget_matched_evaluation` (EXP006) and `async_horizon_evaluation` (EXP007) name the configs and arms of
+  the first checkpoint inside the module. For a second policy they have to take the configs as arguments; do not copy
+  the modules (rule 2 of `AGENTS.md`). `guided_realtime_evaluation` covers the four execution modes of this policy at
+  s = 10 / 25 but is tied to EXP009 / EXP010. `horizon_sweep` (EXP002) is generic: it takes any config.
+- Latency: on the V100 this policy needs 0.87–0.99 s per chunk without guidance (d = 18–20 steps) against 0.47 s
+  (d ≈ 10) for the first checkpoint, which is why every asynchronous chunk at s = 10 was late (K59). Whether that
+  holds on the A6000 is what the latency benchmark answers; the decisions of section 14.2 apply here too.
+- Ideal sync does not depend on the latency: 68.2 % (s = 10) and 64.2 % (s = 25) on the V100 are the statistical
+  reference for a first horizon sweep with this checkpoint on the new server.
 
 ## 15. Papers, official code and notes to read before designing an experiment
 

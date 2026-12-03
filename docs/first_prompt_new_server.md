@@ -18,8 +18,11 @@ agent talk in Korean; what it asks for is specified in `docs/handoff.md` (§3, �
 - 필요할 때 q-guided_rtc/README.md, 각 실험 README, docs/known_issues.md, docs/decisions.md.
 
 ## 2. 목표
-이 서버에서 EXP000, EXP002, EXP006, EXP007, EXP011을 재현하는 것.
-handoff.md 14절에 적힌 대로 EXP005와 EXP010의 4개 조건도 의존 관계 때문에 함께 필요해.
+(a) 이 서버에서 EXP000, EXP002, EXP006, EXP007, EXP011을 재현하는 것.
+    handoff.md 14절에 적힌 대로 EXP005와 EXP010의 4개 조건도 의존 관계 때문에 함께 필요해.
+(b) EXP000, 002, 006, 007은 예전 체크포인트(lerobot/smolvla_libero)로 한 실험이야. 같은 설계를 QGF / AGF가 쓰는
+    공식 체크포인트(HuggingFaceVLA/smolvla_libero)로도 돌리고 싶어 (handoff.md §14.6).
+    이건 재현이 아니라 새 실험이니, 새 Experiment ID와 새 설정 파일로 만들어.
 
 ## 3. 1단계: 내 승인 없이 진행해도 되는 것
 1) 서버 점검 (설치 전에): GPU 종류·개수·driver, 다른 사용자의 프로세스, 디스크 여유, uv와 git 유무.
@@ -30,6 +33,8 @@ handoff.md 14절에 적힌 대로 EXP005와 EXP010의 4개 조건도 의존 관�
 4) 지연 측정: handoff.md 9절의 latency benchmark. 두 정책(450M, 605M) 모두.
 5) EXP000 실행 (30 episodes).
 6) EXP002 실행 (ideal sync, 1,200 episodes). 지연과 무관하니 바로 돌려도 돼.
+7) 공식 체크포인트로 ideal sync horizon sweep 실행 (EXP002와 같은 설계: S50 / S25 / S10, 1,200 episodes).
+   새 Experiment ID로 등록하고 설정 파일을 새로 만들어. 이것도 지연과 무관해.
 내가 이 서버로 복사한 데이터: [예: 없음 / outputs_v100/ 에 V100 기록]
 GPU 사용 조건: [예: 4개 모두 사용 가능 / 0번은 다른 사람이 씀]
 
@@ -39,7 +44,9 @@ GPU 사용 조건: [예: 4개 모두 사용 가능 / 0번은 다른 사람이 �
   · 지연을 이 서버의 측정값으로 할 때와 V100 값으로 고정할 때 각각 무엇이 달라지는지
   · 새로 정해야 하는 설정값(initial_delay 등)과 그 근거
   · 순서, episode 수, 예상 소요 시간
-- EXP000과 EXP002 결과를 V100 값(handoff.md §14.5)과 비교한 표.
+- 공식 체크포인트로 EXP006, EXP007의 설계를 돌리는 계획: 새 Experiment ID, 설정 파일,
+  분석 코드를 복사하지 않고 재사용하는 방법 (handoff.md §14.6).
+- EXP000, EXP002, 그리고 공식 체크포인트 sweep의 결과를 V100 값(handoff.md §14.5, §14.6)과 비교한 표.
 이 보고에 내가 답하기 전에는 측정 지연을 쓰는 실험을 시작하지 마.
 
 ## 5. 제약
