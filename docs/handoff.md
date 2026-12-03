@@ -5,6 +5,8 @@ whoever continues the work from a fresh clone of this repository (a person or an
 sessions). Everything here is either a pointer to the authoritative file or a fact that is recorded nowhere else in the
 repository. Where a value is not known it says so.
 
+The first message for an agent session on the new server is prepared in `docs/first_prompt_new_server.md`.
+
 Read in this order on a new machine: this file → `AGENTS.md` (rules; loaded automatically through `CLAUDE.md`) →
 `README.md` (results of every experiment) → `docs/known_issues.md` and `docs/decisions.md` (why things are the way they
 are) → the README of the experiment you are going to touch.
