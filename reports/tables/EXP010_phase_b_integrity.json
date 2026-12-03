@@ -1,12 +1,6 @@
 {
   "config": "exp010_phase_b",
   "arms": [
-    "rtc_qgf_s10",
-    "rtc_qgf_s25",
-    "rtc_agf_m4_s10",
-    "rtc_agf_m4_s25"
-  ],
-  "not_run": [
     "ds_qgf_s10",
     "ds_qgf_s25",
     "ds_agf_m4_s10",
@@ -14,12 +8,201 @@
     "naive_qgf_s10",
     "naive_qgf_s25",
     "naive_agf_m4_s10",
-    "naive_agf_m4_s25"
+    "naive_agf_m4_s25",
+    "rtc_qgf_s10",
+    "rtc_qgf_s25",
+    "rtc_agf_m4_s10",
+    "rtc_agf_m4_s25"
   ],
+  "not_run": [],
   "passed": true,
   "integrity": {
     "expected_episodes_per_method": 400,
     "per_method": {
+      "ds_qgf_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 263,
+          "timeout": 137
+        },
+        "passed": true
+      },
+      "ds_qgf_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 257,
+          "timeout": 143
+        },
+        "passed": true
+      },
+      "ds_agf_m4_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 258,
+          "timeout": 142
+        },
+        "passed": true
+      },
+      "ds_agf_m4_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "success": 259,
+          "timeout": 141
+        },
+        "passed": true
+      },
+      "naive_qgf_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 285,
+          "success": 115
+        },
+        "passed": true
+      },
+      "naive_qgf_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 281,
+          "success": 119
+        },
+        "passed": true
+      },
+      "naive_agf_m4_s10": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          10
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 255,
+          "success": 145
+        },
+        "passed": true
+      },
+      "naive_agf_m4_s25": {
+        "episodes": 400,
+        "unique_episode_ids": 400,
+        "missing": [],
+        "n_missing": 0,
+        "unexpected": [],
+        "duplicate_rows": 0,
+        "execution_horizons": [
+          25
+        ],
+        "chunk_sizes": [
+          50
+        ],
+        "init_state_is_episode_index": true,
+        "replan_steps_ok": true,
+        "success_matches_rollout": true,
+        "nonfinite_actions": 0,
+        "termination_reasons": {
+          "timeout": 270,
+          "success": 130
+        },
+        "passed": true
+      },
       "rtc_qgf_s10": {
         "episodes": 400,
         "unique_episode_ids": 400,
@@ -114,7 +297,10 @@
       }
     },
     "image_mismatch_episodes": [
+      "libero_10/2/3",
+      "libero_10/8/1",
       "libero_10/8/2",
+      "libero_10/8/9",
       "libero_10/9/2"
     ],
     "pairing": {
@@ -131,7 +317,7 @@
         "of": 400
       },
       "init_obs_fingerprint": {
-        "identical_across_methods": 398,
+        "identical_across_methods": 395,
         "of": 400
       },
       "first_chunk_fingerprint": {
@@ -154,6 +340,38 @@
     "duplicates_conflicting": [],
     "system_errors": [],
     "runs_used": [
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s10/seed_42/run_20261203-041415_phase_b_6ef14e",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s10/seed_42/run_20261203-082436_phase_b_9bff17",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s10/seed_42/run_20261203-103222_phase_b_f54622",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s10/seed_42/run_20261203-103848_phase_b_bc1cc7",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s25/seed_42/run_20261203-060330_phase_b_ca827c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s25/seed_42/run_20261203-124547_phase_b_bbed98",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s25/seed_42/run_20261203-135154_phase_b_7b2f6f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_agf_m4_s25/seed_42/run_20261203-135413_phase_b_d4ed0c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s10/seed_42/run_20261203-041415_phase_b_540745",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s10/seed_42/run_20261203-081028_phase_b_579c3f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s10/seed_42/run_20261203-095629_phase_b_4c1134",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s10/seed_42/run_20261203-095932_phase_b_f8c653",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s25/seed_42/run_20261203-055751_phase_b_436549",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s25/seed_42/run_20261203-123946_phase_b_18b6d5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s25/seed_42/run_20261203-133702_phase_b_f8c5ba",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/ds_qgf_s25/seed_42/run_20261203-133849_phase_b_a5cb0c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s10/seed_42/run_20261203-041415_phase_b_e23cae",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s10/seed_42/run_20261203-094513_phase_b_8d46f5",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s10/seed_42/run_20261203-120801_phase_b_f8baad",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s10/seed_42/run_20261203-121614_phase_b_03513a",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s25/seed_42/run_20261203-080628_phase_b_00caf6",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s25/seed_42/run_20261203-130632_phase_b_a7fb0c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s25/seed_42/run_20261203-144929_phase_b_f737d4",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_agf_m4_s25/seed_42/run_20261203-145425_phase_b_955b4f",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s10/seed_42/run_20261203-041415_phase_b_f68d8c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s10/seed_42/run_20261203-094513_phase_b_2282ae",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s10/seed_42/run_20261203-114028_phase_b_80e0fc",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s10/seed_42/run_20261203-114517_phase_b_e0212c",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s25/seed_42/run_20261203-075743_phase_b_77ffaf",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s25/seed_42/run_20261203-130612_phase_b_40b524",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s25/seed_42/run_20261203-143350_phase_b_905a22",
+      "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/naive_qgf_s25/seed_42/run_20261203-144342_phase_b_084719",
       "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s10/seed_42/run_20261202-042239_phase_b_42574f",
       "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s10/seed_42/run_20261202-060123_phase_b_67d925",
       "/home/reallab/parkkwanjoon/Q-guided_RTC/outputs/EXP010/libero/rtc_agf_m4_s10/seed_42/run_20261202-064203_phase_b_2520af",
@@ -173,12 +391,189 @@
     ],
     "dirty_runs_used": [],
     "commits_used": [
+      "1f6bcc9257ae09e27f36060e8df108b8a32c63eb",
       "837faef66faa68b4186001f8c91240bb68ac87c7"
     ],
     "colocated_rendering_all": true,
     "passed": true
   },
   "invariants": {
+    "ds_qgf_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 9008,
+      "later_chunks": 8608,
+      "late_chunks": 8608,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 90080,
+      "guided_region_executed": 88586,
+      "over_990_steps": 103,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "success": 263,
+        "timeout": 137
+      },
+      "successes": 263
+    },
+    "ds_qgf_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 3813,
+      "later_chunks": 3413,
+      "late_chunks": 810,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 38130,
+      "guided_region_executed": 37313,
+      "over_990_steps": 54,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "success": 257,
+        "timeout": 143
+      },
+      "successes": 257
+    },
+    "ds_agf_m4_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 9177,
+      "later_chunks": 8777,
+      "late_chunks": 8777,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 91770,
+      "guided_region_executed": 90318,
+      "over_990_steps": 68,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "success": 258,
+        "timeout": 142
+      },
+      "successes": 258
+    },
+    "ds_agf_m4_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 3831,
+      "later_chunks": 3431,
+      "late_chunks": 2,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 38310,
+      "guided_region_executed": 37447,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "success": 259,
+        "timeout": 141
+      },
+      "successes": 259
+    },
+    "naive_qgf_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 5199,
+      "later_chunks": 4799,
+      "late_chunks": 4799,
+      "deadline_misses": 0,
+      "underflow_steps": 2438,
+      "delay_over_rest": 1455,
+      "estimate_capped": 0,
+      "guided_region_generated": 51990,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 285,
+        "success": 115
+      },
+      "successes": 115
+    },
+    "naive_qgf_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4842,
+      "later_chunks": 4442,
+      "late_chunks": 762,
+      "deadline_misses": 0,
+      "underflow_steps": 1453,
+      "delay_over_rest": 1033,
+      "estimate_capped": 0,
+      "guided_region_generated": 48420,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 281,
+        "success": 119
+      },
+      "successes": 119
+    },
+    "naive_agf_m4_s10": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 5848,
+      "later_chunks": 5448,
+      "late_chunks": 5448,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 58480,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 255,
+        "success": 145
+      },
+      "successes": 145
+    },
+    "naive_agf_m4_s25": {
+      "episodes": 400,
+      "failures": [],
+      "passed": true,
+      "chunks": 4728,
+      "later_chunks": 4328,
+      "late_chunks": 0,
+      "deadline_misses": 0,
+      "underflow_steps": 0,
+      "delay_over_rest": 0,
+      "estimate_capped": 0,
+      "guided_region_generated": 47280,
+      "guided_region_executed": 4000,
+      "over_990_steps": 0,
+      "omitted_windows": 0,
+      "fully_masked_chunks": 0,
+      "terminations": {
+        "timeout": 270,
+        "success": 130
+      },
+      "successes": 130
+    },
     "rtc_qgf_s10": {
       "episodes": 400,
       "failures": [],
@@ -270,6 +665,14 @@
   },
   "equalities": {},
   "success": {
+    "ds_qgf_s10": "263/400",
+    "ds_qgf_s25": "257/400",
+    "ds_agf_m4_s10": "258/400",
+    "ds_agf_m4_s25": "259/400",
+    "naive_qgf_s10": "115/400",
+    "naive_qgf_s25": "119/400",
+    "naive_agf_m4_s10": "145/400",
+    "naive_agf_m4_s25": "130/400",
     "rtc_qgf_s10": "157/400",
     "rtc_qgf_s25": "141/400",
     "rtc_agf_m4_s10": "170/400",

@@ -1,0 +1,24 @@
+guidance,reference,reference_label,method,label,episodes,initial_observation_identical,first_chunk_identical,first_chunk_differs_same_observation,first_chunk_identical_other_observation,commits_reference,commits
+Vanilla,sync_s10,Sync-S10,sync_s25,Sync-S25,400,400,400,0,0,b34c08a,2aa07d2
+Vanilla,sync_s10,Sync-S10,ds_s10,AB-DS-S10,400,399,399,0,0,b34c08a,2aa07d2
+Vanilla,sync_s10,Sync-S10,ds_s25,AB-DS-S25,400,399,399,0,0,b34c08a,2aa07d2
+Vanilla,sync_s10,Sync-S10,naive_s10,Naive-S10,400,399,399,0,0,b34c08a,2aa07d2
+Vanilla,sync_s10,Sync-S10,naive_s25,Naive-S25,400,400,400,0,0,b34c08a,2aa07d2
+Vanilla,sync_s10,Sync-S10,rtc_s10,RTC-S10,400,399,399,0,0,b34c08a,837faef
+Vanilla,sync_s10,Sync-S10,rtc_s25,RTC-S25,400,399,399,0,0,b34c08a,837faef
+QGF,sync_qgf_s10,Sync + QGF-S10,ds_qgf_s10,AB-DS + QGF-S10,400,399,399,0,0,b34c08a,1f6bcc9
+QGF,sync_qgf_s10,Sync + QGF-S10,ds_qgf_s25,AB-DS + QGF-S25,400,399,399,0,0,b34c08a,1f6bcc9
+QGF,sync_qgf_s10,Sync + QGF-S10,naive_qgf_s10,Naive + QGF-S10,400,400,400,0,0,b34c08a,1f6bcc9
+QGF,sync_qgf_s10,Sync + QGF-S10,naive_qgf_s25,Naive + QGF-S25,400,400,400,0,0,b34c08a,1f6bcc9
+QGF,sync_qgf_s10,Sync + QGF-S10,rtc_qgf_s10,RTC + QGF-S10,400,399,399,0,0,b34c08a,837faef
+QGF,sync_qgf_s10,Sync + QGF-S10,rtc_qgf_s25,RTC + QGF-S25,400,400,400,0,0,b34c08a,837faef
+QGF,sync_qgf_s10,Sync + QGF-S10,rtc_qgf_da_s10,RTC + QGF (delay-aligned)-S10,400,400,400,0,0,b34c08a,2aa07d2
+QGF,sync_qgf_s10,Sync + QGF-S10,rtc_qgf_da_s25,RTC + QGF (delay-aligned)-S25,400,400,400,0,0,b34c08a,2aa07d2
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,ds_agf_m4_s10,AB-DS + AGF M=4-S10,400,399,399,0,0,b34c08a,1f6bcc9
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,ds_agf_m4_s25,AB-DS + AGF M=4-S25,400,399,399,0,0,b34c08a,1f6bcc9
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,naive_agf_m4_s10,Naive + AGF M=4-S10,400,397,397,0,0,b34c08a,1f6bcc9
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,naive_agf_m4_s25,Naive + AGF M=4-S25,400,399,399,0,0,b34c08a,1f6bcc9
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,rtc_agf_m4_s10,RTC + AGF M=4-S10,400,399,399,0,0,b34c08a,837faef
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,rtc_agf_m4_s25,RTC + AGF M=4-S25,400,398,398,0,0,b34c08a,837faef
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,rtc_agf_m4_da_s10,RTC + AGF M=4 (delay-aligned)-S10,400,399,399,0,0,b34c08a,2aa07d2
+AGF M=4,sync_agf_m4_s10,Sync + AGF M=4-S10,rtc_agf_m4_da_s25,RTC + AGF M=4 (delay-aligned)-S25,400,399,399,0,0,b34c08a,2aa07d2

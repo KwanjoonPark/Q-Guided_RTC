@@ -647,3 +647,35 @@ Tweedie clean estimate of the window the critic was given (0-9, or [d_est, d_est
 | RTC + QGF (delay-aligned)-S10 | later chunks | 100 | 0.1150 | 0.1652 | +0.0501 | 0.3406 | 0.1440 |
 | RTC + QGF (delay-aligned)-S25 | first chunk | 8 | 0.1482 | 0.1660 | +0.0178 | 0.2019 | 0.1445 |
 | RTC + QGF (delay-aligned)-S25 | later chunks | 85 | 0.1503 | 0.1820 | +0.0317 | 0.3822 | 0.1643 |
+
+## 18. First chunk of an episode across the conditions of one guidance
+
+The first chunk is generated before any chunk was executed: the execution mode, the horizon and the hard-mask variant must not change it. The conditions ran at several commits; an identical first chunk on every episode with an identical initial observation shows that the policy, the guidance and the sampling noise stayed the same. A differing initial observation is LIBERO's reset / render noise (docs/known_issues.md K23, K24).
+
+| Guidance | Reference | Condition | Episodes | Initial observation identical | First chunk identical | First chunk differs, same observation | Commits: reference / condition |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| Vanilla | Sync-S10 | Sync-S25 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| Vanilla | Sync-S10 | AB-DS-S10 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| Vanilla | Sync-S10 | AB-DS-S25 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| Vanilla | Sync-S10 | Naive-S10 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| Vanilla | Sync-S10 | Naive-S25 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| Vanilla | Sync-S10 | RTC-S10 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| Vanilla | Sync-S10 | RTC-S25 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| QGF | AB-DS + QGF-S10 | AB-DS + QGF-S25 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| QGF | AB-DS + QGF-S10 | Naive + QGF-S10 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| QGF | AB-DS + QGF-S10 | Naive + QGF-S25 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| QGF | AB-DS + QGF-S10 | RTC + QGF-S10 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| QGF | AB-DS + QGF-S10 | RTC + QGF-S25 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| QGF | AB-DS + QGF-S10 | RTC + QGF (mask only)-S10 | 8 | 8 | 8 | 0 | de71828 / 2aa07d2 |
+| QGF | AB-DS + QGF-S10 | RTC + QGF (mask only)-S25 | 8 | 8 | 8 | 0 | de71828 / 2aa07d2 |
+| QGF | AB-DS + QGF-S10 | RTC + QGF (delay-aligned)-S10 | 8 | 8 | 0 | 8 | de71828 / 2aa07d2 |
+| QGF | AB-DS + QGF-S10 | RTC + QGF (delay-aligned)-S25 | 8 | 8 | 0 | 8 | de71828 / 2aa07d2 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | AB-DS + AGF M=4-S25 | 8 | 8 | 8 | 0 | de71828 / de71828 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | Naive + AGF M=4-S10 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | Naive + AGF M=4-S25 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | RTC + AGF M=4-S10 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | RTC + AGF M=4-S25 | 8 | 8 | 0 | 8 | de71828 / de71828 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | RTC + AGF M=4 (mask only)-S10 | 8 | 8 | 8 | 0 | de71828 / 2aa07d2 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | RTC + AGF M=4 (mask only)-S25 | 8 | 8 | 8 | 0 | de71828 / 2aa07d2 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | RTC + AGF M=4 (delay-aligned)-S10 | 8 | 8 | 0 | 8 | de71828 / 2aa07d2 |
+| AGF M=4 | AB-DS + AGF M=4-S10 | RTC + AGF M=4 (delay-aligned)-S25 | 8 | 8 | 0 | 8 | de71828 / 2aa07d2 |
