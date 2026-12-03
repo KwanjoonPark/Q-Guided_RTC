@@ -32,7 +32,7 @@ The repository is one directory of a workspace. Paths below are relative to the 
 |---|---|---:|---|---|
 | `q-guided_rtc/` | yes | about 100 MB without `.venv` | code, configs, docs, reports (tables + figures), tests | clone (see below) |
 | `q-guided_rtc/.venv/` | no | 8.3 GB | project environment | recreate: `scripts/setup/setup_environment.sh` (not portable) |
-| `outputs/` | no | 26 GB (5.6 GB without `*.mp4`) | every run directory, demo and comparison videos, gate reports, pre-flight JSONs | copy if old results are to be re-analysed or compared (section 2.2) |
+| `outputs/` | no | 26 GB (5.6 GB without `*.mp4`) | every run directory, demo and comparison videos, gate reports, pre-flight JSONs | optional; copy it as `outputs_v100/`, never into the new server's `outputs/` (section 2.2) |
 | `checkpoints/agf_official/` | no | 1.9 GB | official AGF release for SmolVLA / LIBERO: 40 critics, 40 AGF M=1 and 40 AGF M=4 networks | **copy** (the download location of the release is not recorded in this repository; per-file md5 in `metadata/MANIFEST.tsv`) |
 | `checkpoints/EXP004/` | no | 662 MB | our own critics of EXP004 (8 models) | copy if EXP004 is to be re-analysed; they cannot be downloaded |
 | `third_party/dependencies/lerobot/` | no (own clone) | 300 MB | huggingface/lerobot @ `v0.7.0` (`410c095e`), unmodified | cloned by the setup script |
@@ -80,9 +80,14 @@ project lead's decision (`AGENTS.md`).
 rsync -aH checkpoints/ new:/path/Q-guided_RTC/checkpoints/      # 2.5 GB; needed for every guided condition
 # on the new server, after the copy: the 240 files of the SmolVLA / LIBERO setting against the release manifest
 ( cd checkpoints/agf_official && awk -F'\t' 'NR>1 && $1 ~ /smolvla_libero\// {print $3"  "$1}' metadata/MANIFEST.tsv | md5sum -c --quiet )
-rsync -aH outputs/ new:/path/Q-guided_RTC/outputs/              # 26 GB
-rsync -aH --exclude '*.mp4' outputs/ new:/path/Q-guided_RTC/outputs/   # records only, 5.6 GB
+rsync -aH outputs/ new:/path/Q-guided_RTC/outputs_v100/              # 26 GB
+rsync -aH --exclude '*.mp4' outputs/ new:/path/Q-guided_RTC/outputs_v100/   # records only, 5.6 GB
 ```
+
+- **Copy the V100's runs to `outputs_v100/`, not to `outputs/`.** A sweep is resumable by looking for finished tasks
+  under `$QRTC_OUTPUT_ROOT`; with the V100's runs there it would find everything done and run nothing, and an
+  analysis would mix runs of two machines. To look at the V100's records on the new server, set
+  `QRTC_OUTPUT_ROOT=$QRTC_WORKSPACE/outputs_v100` in that shell (before `source scripts/setup/env.sh`).
 
 - `checkpoints/agf_official/metadata/MD5SUMS` lists the release's tar files (`smolvla_libero.tar` =
   `9c38d27769b4d9f931b724cc7e8acc22`), which were not kept; the per-file md5 are in `MANIFEST.tsv`. All 240 files
@@ -358,11 +363,12 @@ Consequences:
    `exp011_verify_fixed.yaml` show how arms are written.
 3. To study real-time execution of the faster machine, measure (`delay_source: measured`) and treat the results as
    a new series; state the measured latency and d with every table.
-4. Suggested acceptance sequence on the new server, before any new experiment: unit and smoke tests → `smoke_test.yaml`
+4. Acceptance sequence on the new server, before any experiment (the reproduction plan is section 14): unit and smoke tests → `smoke_test.yaml`
    → the latency benchmark above → `exp009_verify.yaml` (64 ideal-sync episodes; compare success counts with
    `reports/tables/EXP009_*`) → the pre-flights `scripts/evaluation/verify_exp009_integration.py`,
-   `verify_exp010_integration.py`, `verify_exp011_rtc_strength.py` (all checks except the comparison with the V100's
-   recorded numbers must pass).
+   `verify_exp010_integration.py` (both need `checkpoints/agf_official`) and
+   `verify_exp011_rtc_strength.py --skip-exp010-reference` (no guidance checkpoints needed; the flag leaves out the
+   comparison with the V100's recorded numbers).
 
 Full-benchmark runs, training runs and system-wide installs need the project lead's approval first (`AGENTS.md`).
 
@@ -424,8 +430,86 @@ Before the LIBERO study, a value-guided RTC ("VG-RTC") was built in the Kinetix 
 ## 13. Open items
 
 - EXP011: main sweep running; analysis, videos and report to follow (section 8).
+- Reproduction of EXP000, EXP002, EXP006, EXP007 and EXP011 on the new server (section 14): not started.
 - EXP001 (the E0–E5 main comparison) was never specified in detail and never run.
 - Not done anywhere: a second seed; AGF M=1 in our pipeline; guidance on `lerobot/smolvla_libero` (needs critics
   trained for that model); a delay-matched control for QGF (QGF's delay without its guidance); soft masking;
   re-training a critic or guidance network for the executed window; LIBERO-Plus; the real robot (SO-101).
 - The new core idea of the research (section 1) has not been stated.
+
+## 14. Reproduction on the new server (the project lead's list, 2026-12-03)
+
+To be reproduced on the A6000 server: **EXP000, EXP002, EXP006, EXP007, EXP011**. None of them uses a critic or a
+guidance network, so `checkpoints/` is not needed for this list; the two policies are downloaded by the setup script.
+
+### 14.1 What the list implies
+
+| Step | Experiment | Configs (`configs/experiment/`) | Episodes | Policy | Why it is here |
+|---:|---|---|---:|---|---|
+| 1 | EXP000 | `smoke_test.yaml`, `exp000_baseline_reproduction.yaml` | 30 | 450 M | on the list; the first check of the pipeline (V100: 8 / 10, 10 / 10, 1 / 10 on task 0 of Spatial / Goal / Long) |
+| 2 | EXP002 | `exp002_baseline_horizon_sweep.yaml` | 1,200 | 450 M | on the list; ideal sync, so it should match the V100 statistically (61.3 / 75.8 / 81.0 % at s = 50 / 25 / 10) |
+| 3 | EXP005 | `exp005_verify.yaml`, `exp005_delayed_sync_measured.yaml` | 1,200 + verify | 450 M | **not on the list, but needed**: the analyses of EXP006 and EXP007 load EXP005's three conditions (`budget_matched_evaluation.load_all`, `async_horizon_evaluation`) |
+| 4 | EXP006 | `exp006_verify_budget.yaml`, `exp006_verify_time_and_sync.yaml`, `exp006_action_budget_matched.yaml` | 1,200 + 100 | 450 M | on the list |
+| 5 | EXP007 | `exp007_verify_budget.yaml`, `exp007_verify_exp003.yaml`, `exp007_async_horizon_sweep.yaml` | 2,000 + 140 | 450 M | on the list |
+| 6 | EXP010, four conditions | `exp010_phase_a.yaml --arms naive_s10,naive_s25,rtc_s10,rtc_s25` | 1,600 | 605 M | **not on the list, but needed**: EXP011 reuses RTC at β = 5 and naive async from EXP010; runs of the V100 cannot be paired with runs of another machine |
+| 7 | EXP011 | `exp011_verify_fixed.yaml`, `exp011_verify_measured.yaml`, `exp011_rtc_guidance_strength.yaml` | 2,400 + 200 | 605 M | on the list |
+
+About 9,600 main episodes. Launchers as used on the V100: `scripts/experiments/run_exp0NN_*.sh`; commands per
+experiment: `README.md` and the experiment READMEs.
+
+### 14.2 Decisions to take with the project lead before the measured-latency runs (steps 3–7)
+
+1. **Delay.** These experiments set d = ceil(measured chunk latency × 20 Hz). On the A6000 that is another d than on
+   the V100 (about 10 steps for the 450 M policy, 18–20 for the 605 M policy without guidance), so the same configs
+   give another experiment (section 9). Either run them as they are and report them as the A6000 series, or fix the
+   delay to the V100's values (`delay_source: fixed`) to study the V100's regime. Measure the latency first and put
+   both options to the project lead with the measured numbers.
+2. **Values in the configs that encode the V100's latency.** `method.execution.initial_delay` (the first delay
+   estimate of RTC and the nominal delay of naive async) is 10 in EXP007 and 18 / 20 in EXP010 / EXP011: the median
+   delay measured in a verify run on the V100 under the main run's load. With a measured delay on another machine it
+   has to be derived again from that machine's verify run and set in a new config or arm (never by editing the
+   V100's config in place: it is the record of what was run). The fixed-delay verify arms (`*_d18`, `*_d20`, `*_d27`)
+   and the pre-flight geometries are the V100's regime as well.
+3. **Load.** Latency depends on how many jobs share the machine. The V100 runs used one rollout job per GPU on four
+   GPUs; state the number of GPUs and jobs with every latency.
+
+EXP000 and EXP002 (ideal sync) need none of these decisions.
+
+### 14.3 Keeping the two machines apart
+
+- **Outputs:** the new server's `outputs/` holds only its own runs (section 2.2).
+- **Reports:** `reports/` in this repository is the V100's record. Write the new server's tables and figures to
+  their own directory with `--reports-dir reports/a6000` (every analysis module of the steps above takes it;
+  `horizon_sweep` since 2026-12-03). Do not regenerate `reports/tables` or `reports/figures` in place.
+- **Documents:** add a section "Reproduction on the A6000 server" to the README of each reproduced experiment and a
+  `reproductions` entry to `experiments/registry.yaml` (server, dates, sweep ids, commits, measured latency and d);
+  do not rewrite the V100 results. New decisions and issues go to `docs/decisions.md` / `docs/known_issues.md`.
+- **Comparisons:** paired tests only between conditions of one machine. Between machines compare aggregate numbers
+  of ideal-sync and fixed-delay conditions, and say that it is a comparison between machines.
+
+### 14.4 Checks that refer to other experiments
+
+The verify runs and check scripts compare with earlier experiments; on a new machine those references must be runs
+of the same machine:
+
+- `scripts/experiments/check_exp005_correctness.py` and `check_exp007_correctness.py` compare fixed-delay arms with
+  EXP003's experiment A, action for action. Run `exp003_a_correctness.yaml` (80 episodes, LIBERO-Spatial task 0)
+  first, or leave these two checks out and say so; the scheduler invariants they also check need no reference.
+- `check_exp006_correctness.py` and the gates of EXP006 / EXP007 compare with EXP002 and EXP005 (steps 2–3).
+- EXP005 is needed as input of those analyses only. Its own report (`delayed_sync_evaluation`) also shows two
+  conditions of EXP003 as references (`exp003_c_main`, `exp003_e_measured`); whether it runs without them was not
+  tried, and it is not part of the list.
+- EXP011's fixed-delay gate compares β = 5 and naive async with EXP010's fixed-delay verify arms
+  (`exp010_verify_fixed.yaml --arms rtc_s10_d18,rtc_s10_d18_rerun,naive_s10_d18,naive_s10_d18_rerun,rtc_s25_d27,naive_s25_d27`,
+  48 episodes): run those arms on the new machine before `exp011_verify_fixed.yaml`. Its measured-latency gate and
+  the main gate compare settings and first chunks with the `rtc_s10` / `rtc_s25` runs of step 6.
+- EXP011's pre-flight: `scripts/evaluation/verify_exp011_rtc_strength.py --skip-exp010-reference` (the comparison
+  with EXP010's pre-flight needs that pre-flight on the same machine, which needs the official guidance checkpoints).
+- Episodes are not bitwise reproducible between machines; whole-episode equalities are judged within one machine,
+  with recorded input images for the splits (K24, K48).
+
+### 14.5 Expected values to compare with (V100)
+
+Ideal sync only, because nothing else is independent of the latency: EXP000 as in the table above; EXP002 61.3 /
+75.8 / 81.0 % (s = 50 / 25 / 10; Wilson 95 % intervals about ±4.5 points at 400 episodes). The measured-latency
+results of the V100 (sections 7.1 and 7.2) are the reference for what changed, not targets to hit.

@@ -757,3 +757,20 @@ Each entry: decision, alternatives considered, evidence. Newest last.
 - These changes were committed while EXP011's main sweep was running. Jobs that start afterwards record a newer
   commit than the first four (`e20f49a`); no file under `src/qguided_rtc/{execution,guidance,evaluation}` or
   `configs/` changed between them.
+
+## D62 — What is to be reproduced on the new server, and how it stays apart from the V100's record (2026-12-03)
+
+- The project lead's list for the A6000 server: EXP000, EXP002, EXP006, EXP007, EXP011.
+- The list pulls in two things it does not name: EXP005 (its three conditions are loaded by the analyses of EXP006
+  and EXP007) and four conditions of EXP010 (naive async and RTC at β = 5, s = 10 / 25: EXP011's reused baselines
+  cannot come from another machine). About 9,600 main episodes in all. None of it needs a critic or a guidance network.
+- The V100's runs and reports are a record and are not overwritten: the new server writes its runs to its own
+  `outputs/` (the V100's, if copied, live in `outputs_v100/`) and its tables and figures to `reports/a6000/`
+  (`--reports-dir`; added to `horizon_sweep` for this). Paired comparisons stay within one machine.
+- Whether the measured-latency experiments are repeated with the new machine's own delay or with the V100's delay
+  fixed is not decided; it is decided with the project lead once the latency on the A6000 is measured. Config values
+  that encode the V100's latency (`initial_delay`, the fixed-delay verify arms) are derived again there, in new
+  configs.
+- `verify_exp011_rtc_strength.py --skip-exp010-reference`: the comparison with EXP010's recorded pre-flight is a
+  check between two runs on one machine and can be left out elsewhere.
+- Details and the order of the runs: `docs/handoff.md` §14.
