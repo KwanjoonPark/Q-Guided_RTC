@@ -786,3 +786,19 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   EXP007 are to be parametrized by config, not copied. Not specified further and not started; details in
   `docs/handoff.md` §14.6. The first prompt for the new server (`docs/first_prompt_new_server.md`) asks for the
   ideal-sync horizon sweep with this checkpoint at once and for a plan for the measured-latency designs.
+
+## D64 — Setting up the A6000 server: the V100's uv, the unchanged lock, CPU placement recorded (2026-12-03)
+
+- **uv 0.13.7 from the workspace, not the shared uv 0.11.32.** The server's uv (miniconda base, shared by every user of
+  the account) offers CPython 3.12 only up to 3.12.13; the V100's environment and `verify_environment.sh` require
+  3.12.16 (`dependencies.lock.yaml`). The uv 0.13.7 release binary was put in `$QRTC_WORKSPACE/tools/uv-0.13.7/`
+  (sha256 checked) and used for `setup_environment.sh`. Alternatives: the shared uv (another interpreter patch
+  release; the verify script fails), upgrading the shared uv (changes other people's tool). `uv.lock` and every
+  package version are unchanged; torch 2.14.1+cu126 runs on sm_86 (verify script: `sm_86` in the arch list).
+- **CPU placement is recorded.** The chunk latency here is host-bound and changes by up to ≈ 30 % with the CPU
+  placement (K65). `system.cpu_affinity` and `system.cpu_count` were added to every run's `metadata.json`
+  (`535b714`). The latency benchmark is reported twice: unpinned, as the handoff's command runs it (and as the
+  V100's benchmark ran), and pinned with `taskset -c 4` to one core of the GPUs' NUMA node with an idle SMT sibling
+  (the best case). Rollout jobs are not pinned; whether measured-latency runs on this machine should pin each job is
+  left to the project lead (it changes d).
+- Nothing else in the code changed for the new machine; the EGL mapping is derived per machine by the existing tool.
