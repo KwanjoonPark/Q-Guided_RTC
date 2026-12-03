@@ -79,3 +79,10 @@ experiments:
     sweeps: {verify_exp007: sweep_20261202-000337, verify_fixed: sweep_20261202-000650, verify_measured: sweep_20261202-004143, verify_fixed_reruns: sweep_20261202-012852, phase_a_rtc: sweep_20261202-020238, phase_b_rtc: sweep_20261202-042236, verify_c_fixed: sweep_20261202-090843, verify_c_measured: sweep_20261202-095531, phase_c: sweep_20261202-103839, phase_a_naive: sweep_20261202-150220, phase_a_rest: sweep_20261202-172241, phase_b_rest: sweep_20261203-041412}
     configs: [configs/experiment/exp010_verify_exp007.yaml, configs/experiment/exp010_verify_fixed.yaml, configs/experiment/exp010_verify_measured.yaml, configs/experiment/exp010_phase_a.yaml, configs/experiment/exp010_phase_b.yaml, configs/experiment/exp010_verify_c_fixed.yaml, configs/experiment/exp010_verify_c_measured.yaml, configs/experiment/exp010_phase_c.yaml, configs/method/official_qgf.yaml, configs/method/official_agf.yaml]
     readme: experiments/EXP010_guided_realtime_execution/README.md
+  EXP011:
+    name: rtc_guidance_strength_ablation
+    description: "RTC guidance strength ablation on the official AGF base policy: RTC-Identity with max guidance weight beta = 1, 3, 10 at s = 10 / 25 (6 conditions, 2,400 episodes); beta = 5 is EXP010's rtc_s10 / rtc_s25 (reused), EXP010's naive async is the reference without RTC; measured latency, action budget, 40 tasks x 10 episodes, paired with EXP009 / EXP010"
+    status: running   # pre-flight and both verify runs passed on 2026-12-03; main sweep (2,400 episodes) started that evening
+    sweeps: {verify_fixed: sweep_20261203-194927, verify_measured: sweep_20261203-203710}
+    configs: [configs/experiment/exp011_verify_fixed.yaml, configs/experiment/exp011_verify_measured.yaml, configs/experiment/exp011_rtc_guidance_strength.yaml, configs/method/rtc_identity.yaml, configs/policy/smolvla_hf_libero.yaml]
+    readme: experiments/EXP011_rtc_guidance_strength_ablation/README.md

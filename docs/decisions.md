@@ -658,3 +658,78 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   are counted separately from a first chunk that differs on an identical observation. Result: 0 of the latter in
   23 condition pairs.
 - p values below 0.001 are printed as `< 0.001`.
+
+## D59 — EXP011 RTC guidance strength ablation: design (project lead's specification, 2026-12-03)
+
+- Question. From s = 25 to s = 10 ideal sync and naive async gain and RTC does not (EXP002 / EXP006 / EXP007 on the 450 M
+  policy: 75.8 → 81.0, 71.5 → 78.5, 58.0 → 63.2, RTC-Identity 59.0 → 58.0; EXP010 on the 605 M policy: RTC 42.5 = 42.5).
+  Hypothesis under test (continuity–adaptability trade-off): RTC's continuity constraint limits how far a new chunk
+  can follow the new observation. Ablation: max guidance weight β = 1, 3, 10 at s = 10 / 25; β = 5 is EXP010's
+  rtc_s10 / rtc_s25 and is not run again. No β is expected to be better; every β is reported by the same rules.
+- What β is. `RTCConfig.max_guidance_weight` is the upper bound of a flow-time dependent weight:
+  weight = min(β, ((1 − τ)² + τ²) / (τ (1 − τ))), τ = 1 − time, in LeRobot's `RTCProcessor.denoise_step` and in the
+  official `realtime_action` alike. With the policy's 10 Euler steps the unbounded weight is ∞, 9.11, 4.25, 2.76, 2.17,
+  2.00, 2.17, 2.76, 4.25, 9.11, so β = 1 is the weight in all 10 steps (a constant), β = 3 in 5, β = 5 in 3 and
+  β = 10 in 1 (τ = 0 only). The ablation therefore changes the profile of the weight over flow time together with its
+  size; β = 10 differs from β = 5 in three steps only. β is not turned into a factor on the correction.
+- Unchanged: exponential prefix mask, identity Jacobian (LeRobot as shipped), frozen / intermediate / new regions,
+  delay estimate (max of the last 10 measured delays, initial estimate 20), scheduler and chunk replacement, model
+  revision, pre-processing, episodes and seeds, action budget. QGF / AGF are not used.
+- Naive async (EXP010) is shown as the reference without an RTC correction. It is not a β = 0 condition: it samples
+  in inference mode without the guided path and has a lower latency (872–881 ms against 985 ms).
+- β = 0. LeRobot's config rejects a non-positive weight at construction. The verify rollouts use β = 1e-30 (the
+  correction is below float resolution); the probe and the pre-flight also set 0.0 on the config object. Both are
+  checked to give the base velocity exactly. There is no 400-episode β = 0 condition.
+- Recording. With statistics on, the processor keeps the weight LeRobot applied in every flow step (LeRobot reports
+  it through its own tracking call) and returns per-step norms of the RTC correction and the base velocity; all
+  conversions happen after the chunk is sampled. Nothing is added to the timed sampling, because the reuse of β = 5
+  needs the latency of the new conditions to be that of EXP010's.
+- Same-input probe (`execution.shadow_rtc_betas`). In fixed-delay rollouts at β = 5 every chunk with a prefix is
+  sampled again at β = 0, 1, 3, 5, 10 from the same observation, noise, prefix and delay estimate (untimed). It
+  gives, per region and on the executed indices, the distance to the chunk without RTC, the distance to the replaced
+  plan and the pull = share of the way from the one to the other. These are proxies of how much the guidance holds a
+  new chunk to the old plan; they do not measure adaptation to a changed scene.
+- Regions of a chunk, by the estimate RTC was given: frozen = the first min(d_est, prefix length) indices (prefix
+  weight 1), intermediate = up to the end of the prefix, new = the rest. The scheduler's per-episode columns
+  (`frozen_prefix_error_mean`, `overlap_error_mean`) split at the actual delay instead; the analysis recomputes the
+  distances by region from the recorded chunks.
+- Verification before the main run: pre-flight on the real model (12 checks), a fixed-delay verify run (β = 5 at this
+  commit against EXP010's fixed-delay runs, β = 1e-30 against naive async, β only at d = 20, the probe) and a
+  measured-latency verify run of every main condition and of β = 5.
+- Analysis. Paired tests on the 400 episode pairs (exact McNemar; Holm within the families β against 5: 6 tests, the
+  other β pairs: 6, naive async against every β: 8, s = 25 against s = 10: 5); ΔSR(β) = SR(s = 10, β) − SR(s = 25, β)
+  and interaction(β) = ΔSR(β) − ΔSR(5) with a bootstrap over the 40 tasks (the four conditions of a row resampled
+  together); deadline miss = d_actual > d_est over all later chunks, kept apart from the delay-estimate error and
+  from d > s.
+- Figures keep EXP010's style. Colours: β is ordinal (one hue, light to dark), the two horizons take the first two
+  categorical slots, naive async is a dashed reference level in the horizon's colour (EXP010's amber for naive async
+  next to orange fails the palette validator's normal-vision floor).
+
+## D60 — EXP011 verification before the main run: outcome (2026-12-03)
+
+- Pre-flight on the real model, task 0 of each suite, three geometries (`outputs/EXP011/verification/rtc_strength_checks.json`,
+  commit `59ec6d2`): all 12 checks passed. β = 5 with the new recording is LeRobot's processor bit for bit (every
+  flow-step velocity and the chunk) and reproduces the numbers of EXP010's pre-flight exactly; β = 0 and β = 1e-30
+  give the base velocity exactly and the chunk of plain sampling bit for bit; the recorded weights are
+  min(β, flow-time weight), with β the weight in 10 / 5 / 3 / 1 of 10 steps; on one and the same x_t the correction
+  at β′ relative to β = 5 is min(β′, free) / min(5, free), not β′ / 5; the prefix mask is the official formula with
+  its three regions; the RTC term is exactly zero on the new indices.
+- Fixed-delay verify run (`exp011_verify_fixed`, 136 episodes): gate passed. β = 5 at this commit executes the same
+  actions as EXP010's fixed-delay runs in 8 / 8 episodes (s = 10, d = 18) and 8 / 8 (s = 25, d = 27). β = 1e-30
+  equals naive async in 8 / 8 and 7 / 8 episodes; the one split is a verified render-noise split (5 input-image
+  values differ at the first differing chunk, everything before identical). β = 1, 3, 10 differ from β = 5 in every
+  episode. The request schedule is the analytic one for every β: the scheduler does not depend on β. Identical
+  configurations split in 1 of 24 repeated episodes.
+- Measured-latency verify run (`exp011_verify_measured`, 64 episodes): gate passed. The resolved settings of every
+  run differ from EXP010's RTC run of the same horizon and suite in the max guidance weight only (next to the arm
+  name and the verify run's task / episode subset); the first chunk of every episode equals EXP010's; every recorded
+  weight follows the bound. The gate first reported a failure that was its own: it compared a run with EXP010's run
+  of another suite (a job runs one suite). The comparison now matches runs by suite; no run was affected.
+- Latency at this commit under the main run's load (four jobs): 981–1,005 ms per condition, against 974 / 985 ms
+  for EXP010's β = 5 on the same eight episodes of its main run and 969 / 995 ms in its verify run. The spread
+  between jobs is about ±2 %, and the mean sits on the boundary between a delay of 20 and of 21 steps (1,000 ms),
+  so the delay of a chunk depends on the job's GPU and load as much as on anything else. The analysis reports
+  latency and delay per condition; the initial delay estimate stays at 20 (EXP010).
+- No problem was found in EXP010's scheduler. The verification makes one of its properties explicit: with a delay of
+  about 20 steps every chunk at s = 10 is late (d > s), the next request is made when the chunk is released, and a
+  chunk executes about d actions. The nominal horizon of 10 is never what is executed (K59).
