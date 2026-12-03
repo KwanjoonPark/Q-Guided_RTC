@@ -45,7 +45,7 @@ The repository is one directory of a workspace. Paths below are relative to the 
 | `envs/agf_libero_config/` | no | 8 KB | LIBERO path config of that environment (absolute paths) | regenerate |
 | `data/libero/config/` | no | 4 KB | hf-libero path config (absolute paths) | written by the setup script |
 | `scratch/` | no | 1 MB | probes and working notes; the scripts needed to reproduce results were moved to `scripts/experiments/` (D61) | optional |
-| `paper/`, `q-guided_rtc/references/papers/` | no (PDFs are git-ignored) | 20 MB, 37 MB | the papers as PDF | optional: copy, or download again by arXiv id (section 15) |
+| `paper/`, `q-guided_rtc/references/papers/` | no (PDFs are git-ignored) | 20 MB, 74 MB | the papers as PDF | optional: copy, or download again by arXiv id (section 15) |
 | `qgf/`, `real-time-chunking-kinetix-main/` | no | 2 MB, 39 GB | earlier Kinetix work (section 12) | not needed for the LIBERO study |
 
 ### 2.1 Moving the repository
