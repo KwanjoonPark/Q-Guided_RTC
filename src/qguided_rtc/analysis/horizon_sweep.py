@@ -500,6 +500,8 @@ def main(argv: list[str] | None = None) -> None:
     cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     cli.add_argument("--config", required=True, type=Path)
     cli.add_argument("--allow-incomplete", action="store_true", help="write outputs even if integrity checks fail")
+    cli.add_argument("--reports-dir", type=Path, default=REPO_ROOT / "reports",
+                     help="tables/ and figures/ are written below it (e.g. reports/<server> for a reproduction on another machine)")
     args = cli.parse_args(argv)
     cfg = load_experiment_config(args.config)
     exp = cfg["experiment_id"]
@@ -510,7 +512,7 @@ def main(argv: list[str] | None = None) -> None:
     if ep.empty:
         raise SystemExit("no completed sweep tasks found")
     integrity = check_integrity(cfg, ep, sources, expected_tasks)
-    tables, figures = REPO_ROOT / "reports" / "tables", REPO_ROOT / "reports" / "figures"
+    tables, figures = args.reports_dir / "tables", args.reports_dir / "figures"
     tables.mkdir(parents=True, exist_ok=True)
     figures.mkdir(parents=True, exist_ok=True)
     (tables / f"{exp}_integrity.json").write_text(json.dumps(integrity, indent=2, default=str))

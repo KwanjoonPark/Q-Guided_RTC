@@ -9,7 +9,9 @@ delay estimate d), all with the exponential mask and the identity Jacobian:
 
   shipped        beta = 5 with statistics and per-step recording = LeRobot's RTCProcessor as shipped: every flow-step
                  velocity and the chunk, bit for bit
-  exp010         beta = 5 reproduces the numbers of EXP010's pre-flight (outputs/EXP010/verification/integration_checks.json)
+  exp010         beta = 5 reproduces the numbers of EXP010's pre-flight (outputs/EXP010/verification/integration_checks.json).
+                 A check between two runs on one machine: floating point differs between GPUs. It is skipped (null in
+                 the report) with --skip-exp010-reference or when that file does not exist
   beta 0         beta = 0 (set on the config object; LeRobot's RTCConfig rejects 0 at construction) and beta = 1e-30
                  (what a config file can ask for): every flow-step velocity equals the base velocity exactly, and the
                  chunk is the one plain sampling (naive async's path) gives from the same input and noise, bit for bit
@@ -72,6 +74,7 @@ def main() -> None:
     cli.add_argument("--config", required=True)
     cli.add_argument("--out", required=True, type=Path)
     cli.add_argument("--exp010-checks", type=Path, default=None, help="EXP010's integration_checks.json (default: under the output root)")
+    cli.add_argument("--skip-exp010-reference", action="store_true", help="do not compare with EXP010's recorded pre-flight (another machine)")
     args = cli.parse_args()
     if args.out.exists():
         raise SystemExit(f"{args.out} exists (outputs are never overwritten)")
@@ -80,7 +83,9 @@ def main() -> None:
     rtc = load_experiment_config(args.config, overrides, groups={"method": "rtc_identity"})["method"]["rtc"]
     H = cfg["policy"]["expected"]["chunk_size"]
     old_path = args.exp010_checks or Path(cfg["output"]["root"]) / "EXP010/verification/integration_checks.json"
-    old = {(r["suite"], r["task_id"]): r for r in json.loads(old_path.read_text())["rows"]}
+    old = None  # EXP010's pre-flight rows by input; None: not compared
+    if not args.skip_exp010_reference and old_path.exists():
+        old = {(r["suite"], r["task_id"]): r for r in json.loads(old_path.read_text())["rows"]}
 
     from lerobot.envs.factory import make_env
     from lerobot.utils.import_utils import register_third_party_plugins
@@ -188,7 +193,7 @@ def main() -> None:
             row["corr_ratio_to_5_by_step"] = {b: [s["corr_ratio_to_5"][b]["measured"] for s in steps] for b in steps[0]["corr_ratio_to_5"]}
             row["beta0_velocity_minus_base_max"] = max(s["beta_0_velocity_minus_base_max"] for s in steps)
             row["beta1e-30_velocity_minus_base_max"] = max(s["beta_1e-30_velocity_minus_base_max"] for s in steps)
-            if name == "exp010":  # the same input, noise and prefix as EXP010's pre-flight
+            if name == "exp010" and old is not None:  # the same input, noise and prefix as EXP010's pre-flight
                 o = old[(suite, task_id)]
                 assert (o["horizon"], o["delay"], o["prefix_len"]) == (r, d, end)
                 mine = {"rtc_alone_corr_norm": stats5["rtc_corr_norm"], "rtc_alone_velocity_ratio": stats5["rtc_velocity_ratio"],
@@ -234,7 +239,8 @@ def main() -> None:
     checks = {
         "beta5_with_recording_equals_lerobot_as_shipped_bitwise": every(lambda r: r["beta5_chunk_vs_shipped_max_abs_diff"] == 0.0
                                                                         and r["beta5_velocity_vs_shipped_max_abs_diff"] == 0.0 and r["flow_steps"] == 10),
-        "beta5_reproduces_exp010_preflight_numbers": every(lambda r: r["geometry"] != "exp010" or all(x["identical"] for x in r["exp010_reference"].values())),
+        "beta5_reproduces_exp010_preflight_numbers": None if old is None else every(
+            lambda r: r["geometry"] != "exp010" or all(x["identical"] for x in r["exp010_reference"].values())),
         "beta0_velocity_is_the_base_velocity_exactly": every(lambda r: r["beta0_velocity_minus_base_max"] == 0.0 and r["beta1e-30_velocity_minus_base_max"] == 0.0),
         "beta0_chunk_is_plain_sampling_bitwise": every(lambda r: r["by_beta"]["0"]["chunk_vs_plain_max_abs_diff"] == 0.0
                                                        and r["by_beta"]["1e-30"]["chunk_vs_plain_max_abs_diff"] == 0.0),
@@ -262,7 +268,8 @@ def main() -> None:
     report = {"config": args.config, "torch": torch.__version__, "gpu": torch.cuda.get_device_name(), "device": str(device),
               "rtc": {"schedule": rtc["schedule"], "jacobian": "identity", "betas": list(BETAS), "reference_beta": REFERENCE_BETA},
               "geometries": {n: {"request_index": r, "delay": d, "executed": e} for n, (r, d, e) in GEOMETRIES.items()},
-              "exp010_checks": str(old_path), "passed": all(checks.values()), "checks": checks, "informative": informative, "rows": rows}  # fmt: skip
+              "exp010_checks": str(old_path) if old is not None else None, "passed": all(v for v in checks.values() if v is not None),
+              "checks": checks, "informative": informative, "rows": rows}  # fmt: skip
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(report, indent=2))
     print(json.dumps({"passed": report["passed"], "checks": checks, "informative": informative}, indent=2))
