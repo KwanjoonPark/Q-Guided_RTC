@@ -60,6 +60,9 @@ def system_info() -> dict[str, Any]:
         "cuda_visible_devices": os.environ.get("CUDA_VISIBLE_DEVICES"),
         "mujoco_gl": os.environ.get("MUJOCO_GL"),
         "mujoco_egl_device_id": os.environ.get("MUJOCO_EGL_DEVICE_ID"),  # None: robosuite uses CUDA_VISIBLE_DEVICES as EGL index
+        # Batch-1 chunk latency is host-bound and depends on where the process runs (K65): the CPUs it may use.
+        "cpu_affinity": sorted(os.sched_getaffinity(0)),
+        "cpu_count": os.cpu_count(),
         "gpus": [],
     }
     if torch.cuda.is_available():
