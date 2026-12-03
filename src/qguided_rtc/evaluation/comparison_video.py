@@ -18,6 +18,8 @@ paired episodes available to every panel (see `select`), never by hand:
   underflow lowest episode index in which some panel held because its chunk ran out (buffer underflow)
   guidance_skip  lowest episode index in which some panel generated value-guided chunks after the first one and executed
             none of their guided actions (asynchronous chunks start at their index d; EXP010)
+  smoother_but_failed  lowest episode index in which the first panel succeeded and the last panel failed although the
+            last panel's mean action jump at chunk switches was the smaller one (EXP011: a stronger RTC guidance)
   episode0  episode 0 of each task (EXP002 rendered episode 0 only)
 
 Usage:  python -m qguided_rtc.evaluation.comparison_video --name <name> --panels "<cfg>:<arm>,<cfg>:<arm>[|...]" \
@@ -132,6 +134,12 @@ def _count(row, col: str) -> float:
     return 0.0 if pd.isna(v) else float(v)
 
 
+def _smoother(last, first) -> bool:
+    """The last panel's mean boundary jump is recorded for both panels and is the smaller one."""
+    a, b = (pd.to_numeric(pd.Series([r.get("boundary_jump_mean")]), errors="coerce").iloc[0] for r in (last, first))
+    return bool(pd.notna(a) and pd.notna(b) and a < b)
+
+
 def select(panels: list[dict], rule: str) -> dict[str, str]:
     """suite -> episode id chosen by `rule` among the episodes every panel has (rendered)."""
     out = {}
@@ -144,6 +152,7 @@ def select(panels: list[dict], rule: str) -> dict[str, str]:
                 or (rule == "recovery" and not ok[0] and ok[-1]) or (rule == "regression" and ok[0] and not ok[-1])
                 or (rule == "recovery_after_limit" and not ok[0] and ok[-1]
                     and int(panels[-1]["ep"].loc[e, "n_steps"]) > int(panels[0]["ep"].loc[e, "n_steps"]))
+                or (rule == "smoother_but_failed" and ok[0] and not ok[-1] and _smoother(panels[-1]["ep"].loc[e], panels[0]["ep"].loc[e]))
                 or (rule in ("deadline_miss", "underflow") and any(_count(p["ep"].loc[e], RULE_COLUMN[rule]) > 0 for p in panels))
                 or (rule == "guidance_skip" and any(_count(p["ep"].loc[e], "guided_region_generated_later") > 0
                                                     and _count(p["ep"].loc[e], "guided_region_executed_later") == 0 for p in panels))):  # fmt: skip
@@ -263,7 +272,7 @@ def main(argv: list[str] | None = None) -> None:
     cli.add_argument("--name", required=True)
     cli.add_argument("--panels", required=True, help='"<cfg>:<arm>,<cfg>:<arm>|<cfg>:<arm>,..." (| separates grid rows)')
     cli.add_argument("--labels", required=True)
-    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "regression", "recovery_after_limit", "deadline_miss", "underflow", "guidance_skip"])
+    cli.add_argument("--select", nargs="+", default=["success", "failure"], choices=["success", "failure", "episode0", "recovery", "regression", "recovery_after_limit", "deadline_miss", "underflow", "guidance_skip", "smoother_but_failed"])
     cli.add_argument("--note", default="Recorded rollouts at 20 fps; delayed-sync holds are real env steps with a zero end-effector "
                                         "delta. EXP002 sync panels: the simulator was paused during inference.")
     cli.add_argument("--out-dir", type=Path)

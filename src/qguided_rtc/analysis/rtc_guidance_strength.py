@@ -12,8 +12,8 @@ Gate (`--gate-only`), per config:
   invariants  of every recorded episode, from its trajectory (guided_realtime_evaluation.check_episode): counters,
               termination at success or at the action budget, first chunk, time alignment, requests (at index s, or at
               release when d > s), delays, RTC prefix and delay estimate, underflow, video frames
-  settings    measured-latency arms: the resolved policy, benchmark, evaluation and method settings of the run against
-              EXP010's recorded RTC run of the same horizon; only method.rtc.max_guidance_weight differs
+  settings    measured-latency arms: the resolved policy, benchmark, evaluation and method settings of every run against
+              EXP010's recorded RTC run of the same horizon and suite; only method.rtc.max_guidance_weight differs
               (method.execution.shadow_rtc_betas is the probe switch added for this experiment, off)
   strength    of every recorded episode: 10 guided flow steps on every later chunk and none on the first; the guidance
               weight LeRobot applied in every flow step = min(beta, ((1 - tau)^2 + tau^2) / (tau (1 - tau))); beta =
@@ -80,22 +80,28 @@ def _resolved(run_dir: str) -> dict:
 
 # ---------------------------------------------------------------------------------------------- gate
 def settings(ep: pd.DataFrame, config: dict, reference: pd.DataFrame) -> dict:
-    """Measured-latency RTC arms against EXP010's recorded RTC run of the same horizon: what differs in the resolved settings."""
+    """Measured-latency RTC arms against EXP010's recorded RTC run of the same horizon and suite (a job runs one suite): what
+    differs in the resolved settings."""
     out = {}
     for arm in [a["name"] for a in sweep_arms(config)]:
         method, runs = G.arm_method(config, arm), sorted(set(ep[ep["method"] == arm]["run_dir"]))
         if method["execution"]["delay_source"] != "measured" or not runs:
             continue
-        ref_run = sorted(set(reference[reference["method"] == f"rtc_s{method['execution']['horizon']}"]["run_dir"]))[0]
-        old = _resolved(ref_run)
-        differing = {}
+        old_runs = {tuple(_resolved(r)["eval.suites"]): r for r in sorted(set(reference[reference["method"] == f"rtc_s{method['execution']['horizon']}"]["run_dir"]))}
+        differing, unmatched = {}, []
         for run in runs:
             new = _resolved(run)
+            if tuple(new["eval.suites"]) not in old_runs:
+                unmatched.append(Path(run).name)
+                continue
+            old = _resolved(old_runs[tuple(new["eval.suites"])])
             differing.update({k: {"exp010": old.get(k), "exp011": new.get(k)} for k in sorted(set(old) | set(new)) if old.get(k) != new.get(k)})
         beta = beta_of(method)
         want_beta = "method.rtc.max_guidance_weight" in differing if beta != REFERENCE_BETA else "method.rtc.max_guidance_weight" not in differing
-        out[arm] = {"reference_run": Path(ref_run).name, "beta": beta, "differences": differing,
-                    "passed": set(differing) <= ALLOWED and want_beta and differing.get("method.execution.shadow_rtc_betas", {}).get("exp011") is None}  # fmt: skip
+        out[arm] = {"reference_runs": {"/".join(k): Path(v).name for k, v in old_runs.items()}, "runs_without_reference": unmatched, "beta": beta,
+                    "differences": differing,
+                    "passed": (not unmatched and set(differing) <= ALLOWED and want_beta
+                               and differing.get("method.execution.shadow_rtc_betas", {}).get("exp011") is None)}  # fmt: skip
     return out
 
 
