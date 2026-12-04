@@ -11,6 +11,12 @@ Usage:
   python -m qguided_rtc.evaluation.sweep --config ... --dry-run          # print the plan only
   python -m qguided_rtc.evaluation.sweep --config ... --list-tasks       # Test C: task table per suite
   python -m qguided_rtc.evaluation.sweep --config ... --gpus 1,2         # restrict / reduce workers
+
+CPU placement (`sweep.cpu_pinning`): absent or `none` leaves every job to the OS scheduler (all runs before EXP012).
+`physical_core_per_gpu` starts the job of each GPU under `taskset` on one physical core (all its hardware threads) of
+that GPU's NUMA node, a different core for every GPU of the sweep, read from sysfs (K65: on the A6000 server the
+batch-1 chunk latency is host-bound and changes with the placement). The core of CPU 0 is used last. The cores are
+recorded in the manifest and, by the job itself, in `metadata.json: system.cpu_affinity`.
 """
 
 import argparse
@@ -157,6 +163,56 @@ def _gpu_bus_ids() -> dict[int, str]:
     return {int(i): bus.strip().lower() for i, bus in (line.split(",") for line in out.strip().splitlines())}
 
 
+def parse_cpulist(text: str) -> list[int]:
+    """Linux CPU list syntax ('0-9,20-29', '4,24', '') -> sorted CPU ids."""
+    cpus: set[int] = set()
+    for part in text.strip().split(","):
+        if part:
+            first, _, last = part.partition("-")
+            cpus.update(range(int(first), int(last or first) + 1))
+    return sorted(cpus)
+
+
+def cpu_topology(gpus: list[int]) -> tuple[dict[int, int], dict[int, list[tuple[int, ...]]]]:
+    """(GPU -> NUMA node, NUMA node -> its physical cores as tuples of logical CPUs), read from sysfs."""
+    bus_ids = _gpu_bus_ids()
+    gpu_node = {}
+    for gpu in gpus:
+        # nvidia-smi '00000000:1b:00.0' -> sysfs '0000:1b:00.0'; numa_node -1 means one node without NUMA information
+        node = int((Path("/sys/bus/pci/devices") / bus_ids[gpu][-12:] / "numa_node").read_text())
+        gpu_node[gpu] = max(node, 0)
+    node_cores = {}
+    for node_dir in Path("/sys/devices/system/node").glob("node[0-9]*"):
+        cores = {tuple(parse_cpulist(Path(f"/sys/devices/system/cpu/cpu{cpu}/topology/thread_siblings_list").read_text()))
+                 for cpu in parse_cpulist((node_dir / "cpulist").read_text())}  # fmt: skip
+        node_cores[int(node_dir.name.removeprefix("node"))] = sorted(cores)
+    return gpu_node, node_cores
+
+
+def pinned_cpus(gpus: list[int], gpu_node: dict[int, int], node_cores: dict[int, list[tuple[int, ...]]]) -> dict[int, list[int]]:
+    """One physical core per GPU on the GPU's NUMA node, never shared; the core holding CPU 0 last (interrupts, daemons)."""
+    used: set[tuple[int, ...]] = set()
+    assignment = {}
+    for gpu in sorted(gpus):
+        node = gpu_node[gpu]
+        free = [c for c in sorted(node_cores[node], key=lambda c: (0 in c, c)) if c not in used]
+        if not free:
+            raise ValueError(f"NUMA node {node} has {len(node_cores[node])} physical cores, fewer than the GPUs placed on it")
+        used.add(free[0])
+        assignment[gpu] = list(free[0])
+    return assignment
+
+
+def cpu_placement(cfg: dict[str, Any], gpus: list[int]) -> dict[int, list[int]] | None:
+    """CPUs of each GPU's job under `sweep.cpu_pinning`, or None (no pinning)."""
+    mode = cfg["sweep"].get("cpu_pinning") or "none"
+    if mode == "none":
+        return None
+    if mode != "physical_core_per_gpu":
+        raise ValueError(f"sweep.cpu_pinning must be none or physical_core_per_gpu, got {mode!r}")
+    return pinned_cpus(gpus, *cpu_topology(gpus))
+
+
 def foreign_compute_pids(gpu: int, own_pids: set[int]) -> list[int]:
     """Compute processes on physical GPU `gpu` that were not started by this sweep."""
     bus = _gpu_bus_ids()[gpu]
@@ -178,9 +234,13 @@ class Sweep:
         self.config_path, self.cfg, self.gpus, self.dir = config_path, cfg, gpus, sweep_dir
         self.lock = threading.Lock()
         self.own_pids: set[int] = set()
+        self.cpus = cpu_placement(cfg, gpus)  # GPU -> CPUs of its jobs, or None
         self.manifest: dict[str, Any] = {
             "experiment_id": cfg["experiment_id"], "config": str(config_path), "run_tag": cfg["run_tag"],
             "methods": arm_names(cfg), "suites": cfg["eval"]["suites"], "gpus": gpus,
+            "cpu_pinning": cfg["sweep"].get("cpu_pinning") or "none",
+            "cpus_per_gpu": {str(g): c for g, c in self.cpus.items()} if self.cpus else None,
+            "cpu_threads_per_job": self.cfg["sweep"].get("cpu_threads_per_job", 8),
             "started": dt.datetime.now().astimezone().isoformat(), "finished": None, "status": "running", "jobs": [],
         }  # fmt: skip
         (self.dir / "jobs").mkdir(parents=True, exist_ok=False)
@@ -212,10 +272,13 @@ class Sweep:
                *arm_overrides(job["arm_spec"])]  # fmt: skip
         if job["task_ids"] is not None:
             cmd.append(f"eval.task_ids={json.dumps(job['task_ids'])}")
+        cpus = self.cpus[gpu] if self.cpus else None
+        if cpus:
+            cmd = ["taskset", "-c", ",".join(map(str, cpus)), *cmd]
         env = self._job_env(gpu)
         log = self.dir / "jobs" / f"{job['method']}_{job['suite']}_attempt{attempt}.log"
         entry = {**job, "attempt": attempt, "gpu": gpu, "cuda_visible_devices": env["CUDA_VISIBLE_DEVICES"],
-                 "mujoco_egl_device_id": env.get("MUJOCO_EGL_DEVICE_ID"), "cmd": cmd, "log": str(log),
+                 "mujoco_egl_device_id": env.get("MUJOCO_EGL_DEVICE_ID"), "cpus": cpus, "cmd": cmd, "log": str(log),
                  "start": dt.datetime.now().astimezone().isoformat(), "end": None, "duration_s": None,
                  "exit_code": None, "run_dir": None}  # fmt: skip
         with self.lock:
@@ -291,6 +354,9 @@ def main(argv: list[str] | None = None) -> None:
         print(f"[sweep] plan {job['job_id']} tasks={job['task_ids'] or 'all'} est<= {job['estimated_s_upper'] / 60:.0f} min")
     total = sum(j["estimated_s_upper"] for j in jobs)
     print(f"[sweep] upper-bound estimate: {total / 3600:.1f} GPU-h, >= {total / 3600 / len(gpus):.1f} h wall on {len(gpus)} GPUs")
+    cpus = cpu_placement(cfg, gpus)
+    print(f"[sweep] cpu placement: {'OS scheduler (no pinning)' if cpus is None else cpus}, "
+          f"{cfg['sweep'].get('cpu_threads_per_job', 8)} OpenMP threads per job", flush=True)
     if args.dry_run or not jobs:
         return
     stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
