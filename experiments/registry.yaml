@@ -86,3 +86,9 @@ experiments:
     sweeps: {verify_fixed: sweep_20261203-194927, verify_measured: sweep_20261203-203710, main: sweep_20261203-205406}
     configs: [configs/experiment/exp011_verify_fixed.yaml, configs/experiment/exp011_verify_measured.yaml, configs/experiment/exp011_rtc_guidance_strength.yaml, configs/method/rtc_identity.yaml, configs/policy/smolvla_hf_libero.yaml]
     readme: experiments/EXP011_rtc_guidance_strength_ablation/README.md
+  EXP012:
+    name: a6000_job_placement
+    description: "A6000 server setup: CPU placement of measured-latency rollout jobs at the load of a main run (8 jobs, one per GPU): OS placement + 8 OpenMP threads (every earlier run) vs one physical core per job on the GPUs' NUMA node + 2 threads; naive async and RTC-Identity at s = 10, both policies, task 0 x 10 episodes per suite (4 sweeps, 320 episodes); decides the placement of the measured-latency series on this machine (D65, K65)"
+    status: running   # started 2026-12-04
+    configs: [configs/experiment/exp012_placement_450m_unpinned.yaml, configs/experiment/exp012_placement_450m_pinned.yaml, configs/experiment/exp012_placement_605m_unpinned.yaml, configs/experiment/exp012_placement_605m_pinned.yaml]
+    readme: experiments/EXP012_a6000_job_placement/README.md
