@@ -824,3 +824,9 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   (§14.2 item 2); EXP012 reports d under load as a candidate.
 - **Order agreed with the project lead:** EXP012 → the ideal-sync runs (EXP000, EXP002 and the official-checkpoint
   horizon sweep, which takes the next ID, EXP013) → the measured-latency series.
+- **Outcome (2026-12-04, EXP012).** Pinning was better for the 450 M policy (all three criteria) and not for the 605 M
+  policy (spread of job means 18 → 38 ms; tail 134 → 20 ms, mean −2.8 %), so by the rule it is **not adopted**: the
+  measured-latency series runs unpinned with 8 OpenMP threads per job, as every earlier run. A post-hoc check on the
+  window in which all eight jobs ran (EXP012 README) does not change the outcome (605 M spread 13.4 vs 16.6 ms). Delay
+  under the load of eight unpinned jobs (median d): 450 M 7 (naive) / 8 (RTC-Identity), 605 M 13 / 14. The ideal-sync
+  runs (EXP000, EXP002 reproductions, EXP013) started the same day, unpinned.

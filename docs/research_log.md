@@ -521,3 +521,27 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
 
 **Commits.** `535b714` (CPU affinity in `metadata.json`), `d0d8eeb` (`analysis.latency_comparison` + tests), `2d0d304`
 (`reports/a6000/tables/latency_benchmark_machines.{md,csv}`), docs in the commit that follows. Nothing was pushed.
+
+## 2026-12-04 — A6000 server: measured-latency series chosen; EXP012 (CPU placement); ideal-sync runs started
+
+- The project lead chose option A: the measured-latency designs run on the A6000 with this machine's latency, as a new
+  series (D65). Because the latency here is host-bound (K65), the CPU placement of the jobs was decided first.
+- Code (`aa1f342`): `sweep.cpu_pinning: physical_core_per_gpu` starts each GPU's job under `taskset` on one physical core
+  of the GPU's NUMA node; absent or `none` keeps the old behaviour. `2fa956b`: EXP012 configs, launcher and
+  `qguided_rtc.analysis.placement_check`, whose decision rule was written down before the runs (D65).
+- **EXP012** (`experiments/EXP012_a6000_job_placement/README.md`, `reports/a6000/tables/EXP012_results.md`): naive async
+  and RTC-Identity at s = 10, measured delay, task 0 of each suite × 10 episodes, eight jobs at once, for both
+  policies, unpinned (8 OpenMP threads) vs pinned (one core, 2 threads); 4 sweeps, 320 episodes, 11:53–12:39, commit
+  `3bab3bc`, integrity passed.
+  - 450 M: spread of job means 26 → 17 ms, median job p95 − median 87 → 18 ms, mean 358 → 347 ms: pinning better.
+  - 605 M: spread 18 → 38 ms, tail 134 → 20 ms, mean 661 → 643 ms: spread criterion fails, pinning not better.
+  - By the rule pinning is not adopted; the series runs unpinned. Post hoc (labelled in the README): the LIBERO-Long
+    jobs ran partly after the others had ended, which lowers their mean under pinning; restricted to the window with
+    all eight jobs running, 605 M still has the larger spread with pinning (16.6 vs 13.4 ms).
+  - Delay under eight unpinned jobs, median d: 450 M 7 (naive, 332 ms mean) / 8 (RTC-Identity, 384 ms); 605 M 13
+    (624 ms) / 14 (706 ms), 12–23 % above the one-core benchmark. At s = 10 the 450 M chunks mostly arrive in time
+    (2–8 % reach d ≥ 10), the 605 M chunks are all late.
+- **Ideal-sync runs started** (step 2 of the agreed order): EXP013 (new, D63: EXP002's design with
+  `HuggingFaceVLA/smolvla_libero`, 256 × 256, `experiments/EXP013_official_horizon_sweep/README.md`) on GPUs 4–7; the
+  reproductions of EXP000 (30 episodes) and EXP002 (1,200 episodes) with the V100's configs on GPUs 0–3; unpinned.
+  Results: TBD.

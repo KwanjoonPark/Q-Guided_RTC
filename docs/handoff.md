@@ -20,7 +20,7 @@ are) → the README of the experiment you are going to touch.
 | Experiments | EXP000, EXP002–EXP010 completed and reported; EXP001 only planned; **EXP011 running** (section 8) |
 | Episodes recorded | about 22,000 LIBERO rollouts under `outputs/` (26 GB on disk, most of it video) |
 | Hardware so far | NVIDIA DGX Station, 4 × Tesla V100 32 GB (`docs/environment.md` §1) |
-| A6000 server | 8 × RTX A6000 48 GB (`docs/environment.md` §5): environment set up and verified, latency measured, acceptance checks without `checkpoints/agf_official` done on 2026-12-03 (section 16); no experiment run there yet |
+| A6000 server | 8 × RTX A6000 48 GB (`docs/environment.md` §5): environment set up and verified, latency measured, acceptance checks without `checkpoints/agf_official` done on 2026-12-03; EXP012 (CPU placement) done and EXP000 / EXP002 / EXP013 (ideal sync) started on 2026-12-04 (section 16) |
 | Unit tests | `python -m pytest tests/unit -q` passes (CPU, about 10 s) |
 | Not in this repository | run outputs, checkpoints, model caches, the two extra environments, scratch code, the Kinetix work (section 2) |
 
@@ -445,7 +445,7 @@ Before the LIBERO study, a value-guided RTC ("VG-RTC") was built in the Kinetix 
 - The baseline designs (EXP000, EXP002, EXP006, EXP007) with the official checkpoint on the new server (section
   14.6): requested by the project lead on 2026-12-03, not specified in detail, not started.
 - A6000 server (section 16): `checkpoints/agf_official` to be copied, then the remaining acceptance checks (16.3);
-  the decisions of 16.4 (measured or fixed delay, CPU placement of jobs) before any measured-latency run.
+  ideal-sync runs (EXP000, EXP002, EXP013) running since 2026-12-04; measured-latency series next (16.4).
 - EXP001 (the E0–E5 main comparison) was never specified in detail and never run.
 - Not done anywhere: a second seed; AGF M=1 in our pipeline; guidance on `lerobot/smolvla_libero` (needs critics
   trained for that model); a delay-matched control for QGF (QGF's delay without its guidance); soft masking;
@@ -666,11 +666,17 @@ python -m qguided_rtc.analysis.official_guidance_evaluation --config exp009_veri
 With `--gate-only` the analysis writes one file, `<reports-dir>/tables/EXP009_verify_integrity.json`, so the V100's
 `reports/tables/EXP009_verify_integrity.json` stays as it is.
 
-### 16.4 Not decided yet
+### 16.4 Decided on 2026-12-04, and what is still open
 
-- Measured or fixed delay for every measured-latency design on this machine (section 14.2, item 1), with the latencies
-  of 16.2; and, because the latency is host-bound here (K65), whether jobs are pinned to cores and how many run at
-  once.
-- `initial_delay` of a measured-latency series on this machine: from a verify run under the main run's load (14.2,
-  item 2); not measured yet.
-- The official-checkpoint designs of section 14.6: experiment IDs, configs, analysis parameters; not started.
+- **Delay: measured (option A), a new A6000 series** (project lead, D65); not paired with the V100's measured runs.
+- **CPU placement: unpinned**, 8 OpenMP threads per job, one job per GPU on eight GPUs: EXP012 compared it with one
+  physical core per job, and by the rule fixed beforehand pinning was not adopted (D65, K65,
+  `experiments/EXP012_a6000_job_placement/README.md`). Median d under that load: 450 M 7 (naive) / 8 (RTC-Identity),
+  605 M 13 / 14.
+- **Order:** EXP012 (done) → ideal-sync runs (running since 2026-12-04: EXP000 and EXP002 reproductions on GPUs 0–3,
+  EXP013 = EXP002's design with the official checkpoint on GPUs 4–7; `scripts/experiments/run_exp000_exp002_exp013_ideal_sync.sh`,
+  log `outputs/A6000_ideal_sync_*.log`) → the measured-latency series.
+- Open: `initial_delay` of every measured-latency experiment, from its own verify run under the main run's load (14.2,
+  item 2; EXP012's d are candidates); new A6000 configs for EXP005–EXP007, the four EXP010 conditions and EXP011
+  (the V100's configs stay as they are); the analysis modules of EXP006 / EXP007 to be parametrized for the
+  official-checkpoint designs (14.6).

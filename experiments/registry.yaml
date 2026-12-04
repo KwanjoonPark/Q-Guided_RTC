@@ -89,6 +89,13 @@ experiments:
   EXP012:
     name: a6000_job_placement
     description: "A6000 server setup: CPU placement of measured-latency rollout jobs at the load of a main run (8 jobs, one per GPU): OS placement + 8 OpenMP threads (every earlier run) vs one physical core per job on the GPUs' NUMA node + 2 threads; naive async and RTC-Identity at s = 10, both policies, task 0 x 10 episodes per suite (4 sweeps, 320 episodes); decides the placement of the measured-latency series on this machine (D65, K65)"
-    status: running   # started 2026-12-04
+    status: completed   # 2026-12-04, integrity passed; pinning not adopted by the rule of D65 (better for 450 M, not for 605 M)
+    sweeps: {605m_unpinned: sweep_20261204-115355, 605m_pinned: sweep_20261204-120552, 450m_unpinned: sweep_20261204-121856, 450m_pinned: sweep_20261204-122812}
     configs: [configs/experiment/exp012_placement_450m_unpinned.yaml, configs/experiment/exp012_placement_450m_pinned.yaml, configs/experiment/exp012_placement_605m_unpinned.yaml, configs/experiment/exp012_placement_605m_pinned.yaml]
     readme: experiments/EXP012_a6000_job_placement/README.md
+  EXP013:
+    name: official_horizon_sweep
+    description: "EXP002's design with the official checkpoint HuggingFaceVLA/smolvla_libero (D63): full LIBERO (40 tasks x 10 episodes) at execution horizon s = 50 / 25 / 10, ideal sync, base policy only, 256 x 256 rendering; A6000 server"
+    status: running   # started 2026-12-04 on GPUs 4-7 of the A6000 server
+    configs: [configs/experiment/exp013_official_horizon_sweep.yaml, configs/method/base_s50.yaml, configs/method/base_s25.yaml, configs/method/base_s10.yaml, configs/policy/smolvla_hf_libero.yaml]
+    readme: experiments/EXP013_official_horizon_sweep/README.md

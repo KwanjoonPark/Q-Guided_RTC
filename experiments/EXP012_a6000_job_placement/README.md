@@ -1,6 +1,8 @@
 # EXP012 — CPU placement of measured-latency jobs on the A6000 server
 
-**Status: running (2026-12-04).** Results: TBD (`reports/a6000/tables/EXP012_results.md` once the runs end).
+**Status: completed (2026-12-04).** Four sweeps, 320 episodes, integrity passed. By the rule fixed before the runs,
+pinning is **not** adopted: the measured-latency series on this machine runs unpinned (OS placement, 8 OpenMP threads
+per job). Tables: `reports/a6000/tables/EXP012_results.md` (+ `EXP012_{jobs,arms}.csv`, `EXP012_analysis.json`).
 
 ## Objective
 
@@ -40,9 +42,52 @@ still derives its own from its verify run, `docs/handoff.md` §14.2).
 Integrity gate: every sweep has 8 completed runs on a clean tree with 40 episodes per arm, the placement each setting
 asked for (`metadata.json: system.cpu_affinity`), and all eight jobs running at the same time.
 
+## Results
+
+All four sweeps ran on GPUs 0–7 with nothing else on the machine (2026-12-04 11:53–12:39, commit `3bab3bc`, clean tree;
+sweeps `sweep_20261204-115355` (605 M unpinned), `-120552` (605 M pinned), `-121856` (450 M unpinned), `-122812`
+(450 M pinned)). Integrity passed: 8 completed runs per sweep, 40 episodes per arm, the configured placement in every
+run's `metadata.json`, all jobs of a sweep running at the same time.
+
+| Policy | Spread of job means, ms (unpinned → pinned) | Median job p95 − median, ms | Mean latency, ms | Pinning better |
+|---|---|---|---|---|
+| 450 M | 26 → 17 | 87 → 18 | 358 → 347 (−3.1 %) | yes (all three criteria) |
+| 605 M | 18 → 38 | 134 → 20 | 661 → 643 (−2.8 %) | no (criterion 1 fails) |
+
+Decision: pinning is better for one policy only, so it is not adopted (D65).
+
+Delay under the load of eight jobs, unpinned (the adopted setting), chunks after the held first chunk:
+
+| Policy | Arm | Mean / median / p95 ms | d median | Share of chunks per d | One-core benchmark (idle machine) |
+|---|---|---|---:|---|---|
+| 450 M | naive async (plain sampling) | 332 / 317 / 410 | 7 | 6: 9 %, 7: 67 %, 8: 16 %, 9: 5 %, 10: 2 % | 277 ms, d 6 |
+| 450 M | RTC-Identity | 384 / 373 / 467 | 8 | 7: 17 %, 8: 55 %, 9: 19 %, 10: 7 %, 11: 1 % | 313 ms, d 7 |
+| 605 M | naive async (plain sampling) | 624 / 607 / 763 | 13 | 11: 6 %, 12: 30 %, 13: 42 %, 14: 12 %, 15: 4 %, 16: 5 % | 556 ms, d 12 |
+| 605 M | RTC-Identity | 706 / 695 / 834 | 14 | 13: 14 %, 14: 46 %, 15: 25 %, 16: 8 %, 17: 2 %, 18: 3 %, 19: 1 % | 629 ms, d 13 |
+
+- Under the load of a main run the latency is 12 % (605 M) to 20–23 % (450 M) above the one-core benchmark. Candidates
+  for `initial_delay` of the series: 7 / 8 (450 M naive / RTC) and 13 / 14 (605 M); each experiment still takes its
+  own from its verify run.
+- At s = 10 the 450 M policy's chunks mostly arrive within the horizon (d = 7–8; 2–8 % of chunks reach d ≥ 10); the
+  605 M policy's chunks are all late (d ≥ 11).
+- Successes (40 episodes per arm; compare nothing): 450 M naive 29 / 29, RTC 28 / 25; 605 M naive 16 / 16, RTC 19 / 20
+  (unpinned / pinned).
+
+Observations after the decision (post hoc; they do not change it; `scratch/exp012_posthoc_full_load_window.{py,txt}`):
+
+- With pinning the LIBERO-Long job of every arm has the lowest mean, because its later episodes ran after the other
+  jobs had ended (605 M naive: 608–614 ms per episode while all eight jobs ran, like the other suites, then 548–589 ms).
+  This is the limitation stated below.
+- Restricted to episodes that ended at least one minute before the first job of the sweep ended, 605 M still has the
+  larger spread with pinning (16.6 vs 13.4 ms; the RTC jobs sit at ≈ 696 ms on two cores and ≈ 718 ms on two others),
+  while the tail is 19 vs 97 ms. A reading (not tested): pinning trades the within-job jitter for small fixed offsets
+  between cores, which unpinned jobs average out by moving between cores.
+- Unpinned jobs show latency peaks when other jobs finish and write their videos (605 M RTC on LIBERO-Long: 770–801 ms
+  per episode around minute 4–5 instead of ≈ 715 ms); pinned jobs do not.
+
 ## Limitations
 
-- One seed; 50–130 chunks per job. The success counts (40 episodes per arm) are listed and compare nothing.
+- One seed; 93–432 chunks per job. The success counts (40 episodes per arm) are listed and compare nothing.
 - Jobs end at different times (LIBERO-Long runs up to 520 steps, the other suites 280–300), so the load falls towards
   the end of each sweep; the same holds for both settings.
 - Two factors changed at once (above).
