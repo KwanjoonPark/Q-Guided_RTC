@@ -1,0 +1,37 @@
+# EXP012 (A6000 server, D65): CPU placement of measured-latency rollout jobs. Four sweeps of one design, one per
+# (policy, placement): exp012_placement_{450m,605m}_{unpinned,pinned}.yaml. Each runs eight jobs at once, one per GPU
+# (2 arms x 4 suites), the load of a main run: naive async and RTC-Identity at s = 10 with the measured delay
+# (d = ceil(chunk latency x 20 Hz), no added delay), action budget, task 0 of each suite x 10 episodes, the EXP007 / EXP010
+# scheduler protocol (first chunk held, later chunks time-aligned at index d, late chunks re-requested at release).
+# initial_delay = d of the one-core latency benchmark of 2026-12-03 (reports/a6000/tables/latency_benchmark_machines.md):
+# 605 M plain sampling 556 ms -> 12, RTC-Identity 629 ms -> 13.
+# Compared by qguided_rtc.analysis.placement_check (decision rule in its docstring and in D65).
+# This file: HuggingFaceVLA/smolvla_libero (605 M), one physical core per job on the GPUs' NUMA node, 2 OpenMP threads per job.
+# Run: python -m qguided_rtc.evaluation.sweep --config <this file> --gpus 0,1,2,3,4,5,6,7   (nothing else on the machine)
+experiment_id: EXP012
+run_tag: placement_pinned
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: naive_async}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009 / EXP010: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 10
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+latency:
+  warmup_chunks: 0           # the scheduler runs real warm-up predictions (execution.warmup_calls); every chunk is timed
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  gpus: [0, 1, 2, 3, 4, 5, 6, 7]   # one job per GPU, eight at once
+  colocate_rendering: true
+  cpu_pinning: physical_core_per_gpu   # taskset: one physical core (both hardware threads) per GPU, NUMA node of the GPU
+  cpu_threads_per_job: 2      # = hardware threads of that core
+  arms:
+    - {name: naive_s10_605m, method: naive_async, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 12, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_s10_605m, method: rtc_identity, set: {method.execution.horizon: 10, method.execution.delay: 0, method.execution.delay_source: measured, method.execution.initial_delay: 13, method.execution.first_chunk_delay: true, method.execution.warmup_calls: 2, method.execution.timeout_protocol: action_steps}}
