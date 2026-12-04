@@ -522,7 +522,7 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
 **Commits.** `535b714` (CPU affinity in `metadata.json`), `d0d8eeb` (`analysis.latency_comparison` + tests), `2d0d304`
 (`reports/a6000/tables/latency_benchmark_machines.{md,csv}`), docs in the commit that follows. Nothing was pushed.
 
-## 2026-12-04 — A6000 server: measured-latency series chosen; EXP012 (CPU placement); ideal-sync runs started
+## 2026-12-04 — A6000 server: measured-latency series chosen; EXP012 (CPU placement); ideal-sync runs prepared
 
 - The project lead chose option A: the measured-latency designs run on the A6000 with this machine's latency, as a new
   series (D65). Because the latency here is host-bound (K65), the CPU placement of the jobs was decided first.
@@ -541,7 +541,8 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
   - Delay under eight unpinned jobs, median d: 450 M 7 (naive, 332 ms mean) / 8 (RTC-Identity, 384 ms); 605 M 13
     (624 ms) / 14 (706 ms), 12–23 % above the one-core benchmark. At s = 10 the 450 M chunks mostly arrive in time
     (2–8 % reach d ≥ 10), the 605 M chunks are all late.
-- **Ideal-sync runs started** (step 2 of the agreed order): EXP013 (new, D63: EXP002's design with
+- **Ideal-sync runs prepared, not started** (step 2 of the agreed order): EXP013 (new, D63: EXP002's design with
   `HuggingFaceVLA/smolvla_libero`, 256 × 256, `experiments/EXP013_official_horizon_sweep/README.md`) on GPUs 4–7; the
   reproductions of EXP000 (30 episodes) and EXP002 (1,200 episodes) with the V100's configs on GPUs 0–3; unpinned.
-  Results: TBD.
+  The launch was refused by the session's permission check (a full benchmark needs an explicit go-ahead); waiting for
+  the project lead.
