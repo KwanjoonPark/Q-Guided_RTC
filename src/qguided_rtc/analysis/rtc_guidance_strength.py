@@ -33,6 +33,7 @@ over tasks), the horizon effect dSR(beta) = SR(s = 10) - SR(s = 25) and its inte
 and RTC correction by region of the chunk (frozen / intermediate / new), guidance weight per flow step, real-time
 quantities (latency, delay, re-planning interval, late chunks, deadline misses, delay-estimate error, underflow, holds),
 chunk latency and delay per rollout job (one condition on one suite),
+chunk latency and delay per rollout job (one condition on one suite),
 suite-level comparisons, the episodes only one of two betas solves, and from exp011_verify_fixed the same-input probe
 and the fixed-delay rollouts per beta.
 Outputs: reports/tables/EXP011_*.{md,csv,json}, reports/figures/EXP011_fig1-14 (+ _data.csv)
@@ -246,6 +247,11 @@ def print_gate(report: dict) -> None:
 # ---------------------------------------------------------------------------------------------- conditions
 BETAS, HORIZONS, SUITES, H, CONTROL_HZ = (1.0, 3.0, 5.0, 10.0), (10, 25), G.SUITES, G.H, G.CONTROL_HZ
 F = metrics._fmt
+
+
+def _signed(v: float) -> str:
+    """Signed number with one decimal; a value that rounds to zero is +0.0, never -0.0."""
+    return f"{round(float(v), 1) + 0.0:+.1f}"
 
 
 def cond(beta: float | None, s: int) -> str:
@@ -677,12 +683,12 @@ def figures(prefix: Path, d: dict) -> list[str]:
         ax.set_xlim(-0.45, len(betas) - 0.55)
         ax.set_xlabel("RTC max guidance weight β")
 
-    def naive_line(ax, s, value, text, where="right"):
+    def naive_line(ax, s, value, text, where="right", below=False):
         """EXP010's naive async as a reference level in the horizon's colour (no RTC: not a point of the β axis)."""
         if np.isfinite(value):
             ax.axhline(value, color=HORIZON_COLOR[s], linewidth=1.0, linestyle=(0, (4, 3)), zorder=1)
             x = len(betas) - 0.57 if where == "right" else -0.43
-            ax.annotate(text, (x, value), xytext=(0, 3), textcoords="offset points", ha=where, va="bottom", fontsize=7, color=INK_2)
+            ax.annotate(text, (x, value), xytext=(0, -3 if below else 3), textcoords="offset points", ha=where, va="top" if below else "bottom", fontsize=7, color=INK_2)
 
     def over_beta(ax, s, values, lo=None, hi=None, label=None):
         bs = [b for b in betas if have(b, s)]
@@ -716,7 +722,8 @@ def figures(prefix: Path, d: dict) -> list[str]:
         for xv, yv in zip(x, y, strict=True):
             ax.annotate(f"{yv:.2f}", (xv, yv), xytext=(7 if s == 25 else -7, 5), textcoords="offset points", ha="left" if s == 25 else "right", fontsize=7.5, color=INK)
         if have(None, s):
-            naive_line(ax, s, cont.loc[cond(None, s), "boundary_jump"], f"Naive async, s = {s}: {cont.loc[cond(None, s), 'boundary_jump']:.2f}", "right" if s == 10 else "left")
+            naive_line(ax, s, cont.loc[cond(None, s), "boundary_jump"], f"Naive async, s = {s}: {cont.loc[cond(None, s), 'boundary_jump']:.2f}", "right" if s == 10 else "left",
+                       below=cont.loc[cond(None, s), "boundary_jump"] == min(cont.loc[cond(None, h), "boundary_jump"] for h in HORIZONS if have(None, h)))
     within = float(cont.loc[[cond(b, s) for s in HORIZONS for b in betas if have(b, s)], "within_chunk_jump"].mean())
     ax.axhline(within, color=INK_2, linewidth=0.9, linestyle=":", zorder=1)
     ax.annotate(f"step inside a chunk: {within:.2f}", (-0.43, within), xytext=(0, -9), textcoords="offset points", ha="left", fontsize=7, color=INK_2)
@@ -727,26 +734,48 @@ def figures(prefix: Path, d: dict) -> list[str]:
     cols = ["label", "exec", "beta", "horizon", "boundary_jump", "boundary_jump_ci_low", "boundary_jump_ci_high", "boundary_jump_arm", "within_chunk_jump"]
     finish(fig, "fig2_boundary_jump_vs_guidance_scale", cont.reset_index()[["method", *cols]], ax, y=-0.17)
 
-    # fig3 success rate vs boundary jump
-    fig, ax = plt.subplots(figsize=(6.4, 3.8))
+    # fig3 success rate vs boundary jump: every condition (left) and the RTC conditions alone (right). The RTC points lie close
+    # together, so beta is the marker shape and the line joins the points of a horizon in the order of beta
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Rectangle
+
+    shape = dict(zip(BETAS, ("o", "s", "^", "D"), strict=True))
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 3.9), gridspec_kw={"width_ratios": [1, 1.25]})
     rows3 = []
     for s in HORIZONS:
         bs = [b for b in betas if have(b, s)]
         x, y = [cont.loc[cond(b, s), "boundary_jump"] for b in bs], [sr[cond(b, s)] for b in bs]
-        ax.plot(x, y, color=HORIZON_COLOR[s], linewidth=1.2, marker="o", markersize=7, markeredgecolor="white", markeredgewidth=1.0, zorder=3, label=f"RTC-Identity, s = {s}")
-        for b, xv, yv in zip(bs, x, y, strict=True):
-            ax.annotate(f"β={b:g}", (xv, yv), xytext=(0, 7 if s == 10 else -12), textcoords="offset points", ha="center", fontsize=7.5, color=INK)
-            rows3.append({"method": cond(b, s), "label": LABEL[cond(b, s)], "boundary_jump": xv, "success_rate_pct": yv})
+        for ax in axes:
+            ax.plot(x, y, color=HORIZON_COLOR[s], linewidth=1.2, zorder=2)
+            for b, xv, yv in zip(bs, x, y, strict=True):
+                ax.plot([xv], [yv], linestyle="", marker=shape[b], markersize=7.5, color=HORIZON_COLOR[s], markeredgecolor="white", markeredgewidth=1.0, zorder=3)
+        rows3 += [{"method": cond(b, s), "label": LABEL[cond(b, s)], "boundary_jump": xv, "success_rate_pct": yv} for b, xv, yv in zip(bs, x, y, strict=True)]
         if have(None, s):
             xv, yv = cont.loc[cond(None, s), "boundary_jump"], sr[cond(None, s)]
-            ax.scatter([xv], [yv], s=55, marker="o", facecolor="white", edgecolor=HORIZON_COLOR[s], linewidth=1.6, zorder=3, label=f"Naive async, s = {s} (EXP010)")
+            axes[0].scatter([xv], [yv], s=55, marker="o", facecolor="white", edgecolor=HORIZON_COLOR[s], linewidth=1.6, zorder=3)
+            axes[0].annotate(f"Naive async, s = {s} (EXP010)", (xv, yv), xytext=(-8, 0), textcoords="offset points", ha="right", va="center", fontsize=7.5, color=INK_2)
             rows3.append({"method": cond(None, s), "label": LABEL[cond(None, s)], "boundary_jump": xv, "success_rate_pct": yv})
-    ax.set_xlabel("Action jump at a chunk switch (normalised units)")
-    ax.set_ylabel("Success rate (%)")
-    ax.grid(axis="x", color=GRID, linewidth=0.8)
-    ax.margins(x=0.08, y=0.25)
-    ax.set_title(f"Success rate vs chunk boundary jump (one point per condition, {n_eps} episodes each)", fontsize=9)
-    finish(fig, "fig3_success_vs_boundary_jump", pd.DataFrame(rows3), ax, ncol=2, y=-0.14)
+    data3 = pd.DataFrame(rows3)
+    rtc3 = data3[[INFO[x]["exec"] == "rtc" for x in data3["method"]]]
+    px = 0.12 * max(float(rtc3["boundary_jump"].max() - rtc3["boundary_jump"].min()), 0.05)
+    py = 0.15 * max(float(rtc3["success_rate_pct"].max() - rtc3["success_rate_pct"].min()), 1.0)
+    x0, x1 = float(rtc3["boundary_jump"].min()) - px, float(rtc3["boundary_jump"].max()) + px
+    y0, y1 = float(rtc3["success_rate_pct"].min()) - py, float(rtc3["success_rate_pct"].max()) + py
+    axes[1].set_xlim(x0, x1)
+    axes[1].set_ylim(y0, y1)
+    axes[0].add_patch(Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, edgecolor=INK_2, linewidth=0.8, linestyle=(0, (3, 2)), zorder=1))
+    axes[0].margins(x=0.08, y=0.25)
+    axes[0].set_title("All conditions (dashed frame: the panel on the right)", fontsize=9)
+    axes[1].set_title("RTC conditions; the line joins β = 1, 3, 5, 10 in this order", fontsize=9)
+    axes[0].set_ylabel("Success rate (%)")
+    for ax in axes:
+        ax.set_xlabel("Action jump at a chunk switch (normalised units)")
+        ax.grid(axis="x", color=GRID, linewidth=0.8)
+    handles = [Line2D([], [], color=HORIZON_COLOR[s], linewidth=2, label=f"RTC-Identity, s = {s}") for s in HORIZONS]
+    handles += [Line2D([], [], linestyle="", marker=shape[b], markersize=7, color=INK_2, markeredgecolor="white", label=f"β = {b:g}") for b in betas]
+    fig.legend(handles=handles, loc="lower center", ncol=len(handles), fontsize=8, bbox_to_anchor=(0.5, -0.08))
+    fig.suptitle(f"Success rate vs chunk boundary jump (one point per condition, {n_eps} episodes each)", fontsize=9, y=1.0)
+    finish(fig, "fig3_success_vs_boundary_jump", data3)
 
     # fig4 execution horizon effect dSR(beta) = SR(s = 10) - SR(s = 25)
     hz = d["horizon_effect"]
@@ -757,7 +786,7 @@ def figures(prefix: Path, d: dict) -> list[str]:
             naive = r["exec"] == "naive"
             ax.bar([k], [r["delta_pts"]], width=0.56, color="#b0b0b0" if naive else METHOD_COLORS[0], zorder=2)
             errbar(ax, [k], [r["delta_pts"]], [r["delta_ci_low"]], [r["delta_ci_high"]])
-            ax.annotate(f"{r['delta_pts']:+.1f}", (k, r["delta_ci_high"]), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=7.5)
+            ax.annotate(_signed(r["delta_pts"]), (k, r["delta_ci_high"]), xytext=(0, 3), textcoords="offset points", ha="center", fontsize=7.5)
         ax.axhline(0, color=INK_2, linewidth=0.8)
         span = max(float(hz["delta_ci_high"].max()), 0.0) - min(float(hz["delta_ci_low"].min()), 0.0)
         ax.set_ylim(min(float(hz["delta_ci_low"].min()), 0.0) - 0.08 * span, max(float(hz["delta_ci_high"].max()), 0.0) + 0.16 * span)
@@ -958,18 +987,17 @@ def figures(prefix: Path, d: dict) -> list[str]:
         for ax, case in zip(axes[:, 0], cases, strict=True):
             for b, tr in case["runs"].items():
                 speed = np.linalg.norm(tr["executed"][:, :6], axis=1)
-                ax.plot(np.arange(len(speed)) / CONTROL_HZ, speed, color=BETA_COLOR[b], linewidth=1.1, label=f"β = {b:g}: {'success' if tr['success'] else 'failure'}")
+                ax.plot(np.arange(len(speed)) / CONTROL_HZ, speed, color=BETA_COLOR[b], linewidth=1.1, label=f"β = {b:g}")
                 switch = np.flatnonzero(np.diff(tr["source"]) != 0) + 1
                 ax.plot(switch / CONTROL_HZ, np.full(len(switch), -0.12 - 0.12 * list(case["runs"]).index(b)), linestyle="", marker="|", markersize=5, color=BETA_COLOR[b])
                 rows13 += [{"case": case["title"], "beta": b, "t_s": k / CONTROL_HZ, "arm_action_norm": float(v), "source_chunk": int(c)}
                            for k, (v, c) in enumerate(zip(speed, tr["source"], strict=True))]  # fmt: skip
             ax.set_title(case["title"], fontsize=8.5)
             ax.set_ylabel("|arm action|")
-            ax.legend(fontsize=7, loc="upper right", ncol=2)
         axes[-1, 0].set_xlabel("Time (s); ticks below the curves: chunk switches")
         fig.suptitle("Executed actions of rule-selected episode pairs (normalised units; holds are zero-motion steps)", fontsize=9, y=1.0)
         fig.tight_layout()
-        finish(fig, "fig13_selected_episode_actions", pd.DataFrame(rows13))
+        finish(fig, "fig13_selected_episode_actions", pd.DataFrame(rows13), axes[0, 0], ncol=2, y=-0.02)
 
     # fig14 (supplementary) chunk latency per rollout job = one condition on one suite. y ticks are multiples of the control
     # period, so every grid line is a boundary between two numbers of delay steps
@@ -1040,7 +1068,7 @@ def _pair_md(df: pd.DataFrame) -> str:
     return _md_table(["Family", "Comparison", "SR % from → to", "Δ pts [95% CI, task bootstrap]", "Only-to / only-from succeeds", "McNemar p", "Holm p",
                       "Tasks better / worse / tied"],
                      [[r["family"], f"{LABEL[r['from']]} → {LABEL[r['to']]}", f"{100 * r['sr_from']:.1f} → {100 * r['sr_to']:.1f}",
-                       f"{100 * r['sr_change']:+.1f} [{100 * r['bootstrap_ci95_low']:+.1f}, {100 * r['bootstrap_ci95_high']:+.1f}]",
+                       f"{_signed(100 * r['sr_change'])} [{_signed(100 * r['bootstrap_ci95_low'])}, {_signed(100 * r['bootstrap_ci95_high'])}]",
                        f"{r['improved']} / {r['regressed']}", G._p(r["mcnemar_p"]), G._p(r["mcnemar_p_holm"]),
                        f"{r['tasks_improved']} / {r['tasks_regressed']} / {r['tasks_tied']}"] for _, r in df.iterrows()], ["l", "l"] + ["r"] * 6)  # fmt: skip
 
@@ -1096,7 +1124,7 @@ def analyse(source: str, reports_dir: Path) -> None:
                         f"{100 * mi.loc[m, 'success_rate']:.1f} [{100 * mi.loc[m, 'sr_ci_low']:.1f}, {100 * mi.loc[m, 'sr_ci_high']:.1f}]",
                         f"{100 * mi.loc[m, 'sr_time_constrained']:.1f}", f"{mi.loc[m, 'completion_time_s_mean']:.2f}",
                         *[f"{100 * sr_t.loc[m, t]:.1f}" for t in points]] for m in methods], ["l"] + ["r"] * (7 + len(points)))  # fmt: skip
-    ci3 = lambda r, k: f"{r[k + '_pts']:+.1f} [{r[k + '_ci_low']:+.1f}, {r[k + '_ci_high']:+.1f}]"  # noqa: E731
+    ci3 = lambda r, k: f"{_signed(r[k + '_pts'])} [{_signed(r[k + '_ci_low'])}, {_signed(r[k + '_ci_high'])}]"  # noqa: E731
     hz_md = lambda t: _md_table(["Condition", "SR % s = 10", "SR % s = 25", "ΔSR = SR(10) − SR(25) [95% CI]", "Interaction = ΔSR(β) − ΔSR(5) [95% CI]"],  # noqa: E731
                                 [[r["condition"], f"{r['sr_s10']:.1f}", f"{r['sr_s25']:.1f}", ci3(r, "delta"),
                                   ci3(r, "interaction") if pd.notna(r.get("interaction_pts")) else "–"] for _, r in t.iterrows()],
