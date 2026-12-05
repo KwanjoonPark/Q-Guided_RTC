@@ -786,3 +786,47 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   EXP007 are to be parametrized by config, not copied. Not specified further and not started; details in
   `docs/handoff.md` §14.6. The first prompt for the new server (`docs/first_prompt_new_server.md`) asks for the
   ideal-sync horizon sweep with this checkpoint at once and for a plan for the measured-latency designs.
+
+## D64 — Setting up the A6000 server: the V100's uv, the unchanged lock, CPU placement recorded (2026-12-03)
+
+- **uv 0.13.7 from the workspace, not the shared uv 0.11.32.** The server's uv (miniconda base, shared by every user of
+  the account) offers CPython 3.12 only up to 3.12.13; the V100's environment and `verify_environment.sh` require
+  3.12.16 (`dependencies.lock.yaml`). The uv 0.13.7 release binary was put in `$QRTC_WORKSPACE/tools/uv-0.13.7/`
+  (sha256 checked) and used for `setup_environment.sh`. Alternatives: the shared uv (another interpreter patch
+  release; the verify script fails), upgrading the shared uv (changes other people's tool). `uv.lock` and every
+  package version are unchanged; torch 2.14.1+cu126 runs on sm_86 (verify script: `sm_86` in the arch list).
+- **CPU placement is recorded.** The chunk latency here is host-bound and changes by up to ≈ 30 % with the CPU
+  placement (K65). `system.cpu_affinity` and `system.cpu_count` were added to every run's `metadata.json`
+  (`535b714`). The latency benchmark is reported twice: unpinned, as the handoff's command runs it (and as the
+  V100's benchmark ran), and pinned with `taskset -c 4` to one core of the GPUs' NUMA node with an idle SMT sibling
+  (the best case). Rollout jobs are not pinned; whether measured-latency runs on this machine should pin each job is
+  left to the project lead (it changes d).
+- Nothing else in the code changed for the new machine; the EGL mapping is derived per machine by the existing tool.
+
+## D65 — Measured-latency series on the A6000 server, and its CPU placement decided first (EXP012) (project lead, 2026-12-04)
+
+- **Measured latency (option A).** The project lead decided on 2026-12-04 that the measured-latency designs are run on
+  the A6000 server with this machine's measured latency, as a new series (`docs/handoff.md` §14.2 item 1, §16.4). Its
+  results are not paired with the V100's measured-latency runs. The alternative, fixed delays at the V100's values,
+  was not chosen.
+- **Placement first.** The latency here is host-bound and changes by up to about 30 % with the CPU placement (K65), so
+  arms run in different jobs could get different delays for reasons unrelated to the method. Before the series,
+  EXP012 compares, at the load of a main run (eight jobs, one per GPU), the setting of every earlier run (OS
+  placement, 8 OpenMP threads per job) with one physical core per job on the GPUs' NUMA node and 2 OpenMP threads
+  (`sweep.cpu_pinning: physical_core_per_gpu`, added for this), for both policies. The two settings differ in two
+  factors; EXP012 chooses between settings and does not separate them.
+- **Decision rule, fixed before the runs.** Per policy, pinning is better when (1) the mean over the two arms of the
+  spread of the four job means (max − min) is smaller, (2) the median over the eight jobs of (p95 − median) is
+  smaller, and (3) the mean latency is at most 5 % higher. Pinning is adopted when it is better for both policies.
+  Implemented in `qguided_rtc.analysis.placement_check` before any EXP012 run.
+- **`initial_delay`.** EXP012's arms use d of the one-core latency benchmark (450 M: 6 / 7, 605 M: 12 / 13 for plain
+  sampling / RTC-Identity). The series' own values come from each experiment's verify run under the chosen placement
+  (§14.2 item 2); EXP012 reports d under load as a candidate.
+- **Order agreed with the project lead:** EXP012 → the ideal-sync runs (EXP000, EXP002 and the official-checkpoint
+  horizon sweep, which takes the next ID, EXP013) → the measured-latency series.
+- **Outcome (2026-12-04, EXP012).** Pinning was better for the 450 M policy (all three criteria) and not for the 605 M
+  policy (spread of job means 18 → 38 ms; tail 134 → 20 ms, mean −2.8 %), so by the rule it is **not adopted**: the
+  measured-latency series runs unpinned with 8 OpenMP threads per job, as every earlier run. A post-hoc check on the
+  window in which all eight jobs ran (EXP012 README) does not change the outcome (605 M spread 13.4 vs 16.6 ms). Delay
+  under the load of eight unpinned jobs (median d): 450 M 7 (naive) / 8 (RTC-Identity), 605 M 13 / 14. The ideal-sync
+  runs (EXP000, EXP002 reproductions, EXP013) run unpinned; started on 2026-12-05 after the project lead's go-ahead.

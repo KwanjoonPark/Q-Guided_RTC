@@ -1,0 +1,35 @@
+# EXP013 (A6000 server, D63, handoff §14.6): EXP002's design with the official checkpoint. Full LIBERO baseline and
+# execution-horizon sweep, base policy only (no RTC / QGF / AGF), ideal sync (the simulator waits for every chunk).
+# Differences from exp002_baseline_horizon_sweep.yaml, and only these: the policy (HuggingFaceVLA/smolvla_libero, the base
+# policy of the official QGF / AGF release and of EXP008-EXP011; K36) and its render / input size 256 x 256 (as
+# exp009_official_guidance.yaml); every episode gets a demo video (project default since 2026-11-27).
+# Execution path as EXP002: LeRobot's own action queue (base_s50 / base_s25 / base_s10 differ only in n_action_steps).
+# The V100 values of this checkpoint (68.2 % at s = 10, 64.2 % at s = 25) come from the chunk scheduler's sync mode
+# (EXP009 vanilla_s10, EXP010 sync_s25), which reproduced base_s25 episode for episode on the first checkpoint (D21).
+# Run all arms:  python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp013_official_horizon_sweep.yaml
+experiment_id: EXP013
+run_tag: sweep
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: base_s50}
+seed: 42
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # the checkpoint's input size and the official render size (as EXP009)
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: null           # all tasks of each suite
+  n_episodes: 10           # per task; episode k uses fixed init state k and env seed 42+k in every arm
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode         # torch reseeded per episode from (seed, suite, task, episode)
+latency:
+  warmup_chunks: 1
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+sweep:
+  methods: [base_s50, base_s25, base_s10]
+  job_split: suite         # one job per (method, suite): 12 jobs x 100 episodes
+  gpus: [0, 1, 2, 3, 4, 5, 6, 7]
+  colocate_rendering: true
+  cpu_pinning: none        # EXP012 (D65): the OS places the jobs; ideal sync does not depend on the latency anyway
+  cpu_threads_per_job: 8

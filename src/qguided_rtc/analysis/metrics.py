@@ -154,6 +154,34 @@ def realtime_metrics(e: pd.DataFrame, control_hz: float) -> dict[str, float]:
     }  # fmt: skip
 
 
+IDEAL_SYNC_MODES = ("", "sync")  # no chunk scheduler (LeRobot's queue, e.g. EXP002) or its sync mode: inference pauses the simulator
+
+
+def success_time(e: pd.DataFrame, control_hz: float) -> dict[str, float | str]:
+    """Success time of the successful episodes = action time + inference wait time, means over successes (protocol §7).
+
+    Action time: executed (non-hold) env steps until success / control_hz. Inference wait: the time the robot stands
+    still for inference. Under ideal sync (no scheduler, or its `sync` mode) the simulator is paused during inference,
+    so the wait is the episode's inference time (the synchronous variant of §7; the first episode of a job without
+    warm-up calls includes the warm-up chunk). Under the real-time modes (delayed sync, naive async, RTC) inference
+    runs while the simulated clock advances, so the wait is the episode's hold steps (delayed-sync holds and buffer
+    underflow) / control_hz. `success_time_basis` names which applies (`mixed` when a group holds both).
+    """
+    succ = e[e["success"].astype(bool)]
+    if succ.empty:
+        return {"success_time_s_mean": np.nan, "success_action_time_s_mean": np.nan,
+                "success_wait_time_s_mean": np.nan, "success_time_basis": "N/A"}  # fmt: skip
+    mode = succ["execution_mode"].fillna("").astype(str) if "execution_mode" in succ else pd.Series("", index=succ.index)
+    ideal = mode.isin(IDEAL_SYNC_MODES)
+    steps = succ["n_steps"].to_numpy(float)
+    holds = pd.to_numeric(succ["hold_steps"], errors="coerce").fillna(0.0).to_numpy(float) if "hold_steps" in succ else np.zeros(len(succ))
+    action = np.where(ideal, steps, steps - holds) / control_hz
+    wait = np.where(ideal, succ["inference_time_s"].to_numpy(float), holds / control_hz)
+    basis = "ideal sync: wait = inference time" if ideal.all() else "real time: wait = hold steps" if not ideal.any() else "mixed"
+    return {"success_time_s_mean": float((action + wait).mean()), "success_action_time_s_mean": float(action.mean()),
+            "success_wait_time_s_mean": float(wait.mean()), "success_time_basis": basis}  # fmt: skip
+
+
 def paired_success_steps(episodes: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
     """Steps of episodes that succeeded under both methods of a pair (overall, per suite, per task)."""
     from scipy.stats import wilcoxon

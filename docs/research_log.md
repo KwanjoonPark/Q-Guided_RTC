@@ -462,3 +462,98 @@ time 7.3–7.5 s of motion, 8.9 → 15.0 s with synchronous inference pauses. Me
   executes about 20 actions, not 10 (K59); the latency sits on the boundary between d = 20 and 21 (K62).
 - The project lead plans to move to a server with RTX A6000 GPUs. `docs/handoff.md` and D61 prepare it: what to
   copy, what is downloaded again, which results depend on the V100's latency (K63).
+
+## 2026-12-03 — A6000 server: environment, acceptance checks, chunk latency
+
+Requested by the project lead: make the new server ready to reproduce earlier experiments and run new ones, and
+measure the latency on the A6000; no new experiment and no full benchmark. Machine record: `docs/environment.md` §5;
+D64, K65; state and next steps: `docs/handoff.md` §16. Requests recorded the same day on the V100 side and pulled
+here: the reproduction list (D62, handoff §14) and the baseline designs with the official checkpoint (D63, §14.6).
+
+**Server.** `A6000node-1`: 8 × RTX A6000 48 GB (sm_86), driver 570.133.20, 2 × Xeon Silver 4210R (40 threads, two NUMA
+nodes; all GPUs on node 0), 502 GiB RAM, `/` 151 GB free after the setup (96 % used, shared). One Unix account shared by
+several people; no GPU process of anyone else during the session.
+
+**Environment.** uv 0.13.7 in `$QRTC_WORKSPACE/tools/` (the shared uv 0.11.32 cannot install CPython 3.12.16; D64).
+`setup_environment.sh` ran from scratch without an error, including the AGF clone (`09ed9a9`) and the
+`HuggingFaceVLA/smolvla_libero` download that had never run from scratch. `uv.lock` unchanged (torch 2.14.1+cu126 runs
+on sm_86). `verify_environment.sh --smoke`: 32 / 32 checks, 12 / 12 GPU smoke tests; unit tests 162 / 162 (165 with the
+new module). EGL device k = CUDA device k on this machine.
+
+**Chunk latency (latency benchmark; `reports/a6000/tables/latency_benchmark_machines.md`).** One idle A6000, the
+handoff's commands. Mean ms (d = ceil(mean × 20 Hz)), pinned to one idle core / unpinned / V100:
+- 605 M (`HuggingFaceVLA/smolvla_libero`, s = 10): plain sampling 556 (d 12) / 659 (d 14) / 839 (d 17); RTC-Identity
+  629 (d 13) / 707 (d 15) / 944 (d 19). Runs `EXP010/libero/latency_benchmark/seed_42/run_20261203-222739_phase_b_d10f1f`
+  (pinned) and `run_20261203-220559_phase_b_2446fd` (unpinned).
+- 450 M (`lerobot/smolvla_libero`, s = 25): plain sampling 277 (d 6) / 282 (d 6) / 481 (d 10); RTC-Identity 313 (d 7) /
+  320 (d 7) / 534 (d 11); RTC full VJP 681 (d 14) / 740 (d 15) / 1,149 (d 23). Runs
+  `EXP003/libero/latency_benchmark/seed_42/run_20261203-223720_E_9a2d53` (pinned) and `run_20261203-221654_E_304894`.
+- The latency is host-bound here (K65): 27,244 kernel launches per chunk of the 605 M policy, 85 ms of GPU time in
+  ≈ 540 ms. A busy SMT sibling adds 29 %, load on 16 other cores 8.5 % (turbo), the other NUMA node 1.3 % (probe
+  `scratch/probe_a6000_chunk_gpu_time.py`, not a result). The unpinned benchmark of the 605 M policy switched between
+  ≈ 549 and ≈ 695 ms for plain sampling inside one run, so the pinned run is the clean number and the unpinned one
+  shows the spread. `metadata.json` records the CPU affinity from `535b714` on.
+- QGF / AGF variants: TBD (`checkpoints/agf_official` not on the server yet). Latency in rollouts under the load of
+  a full sweep: TBD.
+
+**Acceptance checks.**
+- `smoke_test.yaml` (EXP000, 450 M, LIBERO-Spatial task 0, 5 episodes; `EXP000/libero/base/seed_42/run_20261203-224226_smoke_b17bb7`,
+  commit `d0d8eeb`, clean): 5 / 5 in 81 / 79 / 77 / 84 / 79 steps, chunk latency 288 ms mean. The V100's runs: 4 / 5
+  (82 / 79 / 78 / 83 steps, episode 4 timed out). Different GPUs do not reproduce episodes action for action
+  (handoff §9); 5 episodes are no statistical comparison.
+- `exp009_verify.yaml`, the two Vanilla arms only (`vanilla_s10`, `vanilla_rerun_s10`; 16 episodes, GPUs 0 and 1,
+  sweep `EXP009/sweeps/sweep_20261203-224225`): 4 / 8 and 4 / 8 (the V100's verify run: Vanilla
+  3 / 8). The two runs are identical in all 8 episodes (success, steps, initial-observation and first-chunk
+  fingerprints). Chunk latency in the rollouts 570 ms mean, p95 639, d = 12. The six QGF / AGF arms and the gate need
+  `checkpoints/agf_official`: not run.
+- EXP011 pre-flight (`verify_exp011_rtc_strength.py --skip-exp010-reference`,
+  `EXP011/verification/rtc_strength_checks.json`): 11 / 11 checks passed; the comparison with EXP010's recorded
+  pre-flight was left out by the flag (another machine). Its geometries are the V100's regime (d = 18 / 20).
+- Not run: `verify_exp009_integration.py` and `verify_exp010_integration.py` (need `checkpoints/agf_official`; the
+  first also EXP008's official reference and the AGF environment's task dump, handoff §9 item 4).
+- No check compared numbers bitwise with the V100's records.
+
+**What this means for the measured-latency designs.** 605 M policy: d ≈ 12–15 instead of 17–20, still above s = 10
+(every asynchronous chunk late at s = 10; by the scheduler's rule an asynchronous chunk starts at its index d ≥ 10, so
+the official guidance's indices 0–9 would still not be executed after the first chunk) and below s = 25.
+450 M policy: d ≈ 6–7 instead of 10–13, i.e. below s = 10: the regime of EXP005–EXP007 at s = 10 changes. The choice
+between a measured A6000 series and fixed V100 delays is the project lead's (handoff §14.2, §16.4).
+
+**Commits.** `535b714` (CPU affinity in `metadata.json`), `d0d8eeb` (`analysis.latency_comparison` + tests), `2d0d304`
+(`reports/a6000/tables/latency_benchmark_machines.{md,csv}`), docs in the commit that follows. Nothing was pushed.
+
+## 2026-12-04 — A6000 server: measured-latency series chosen; EXP012 (CPU placement); ideal-sync runs prepared
+
+- The project lead chose option A: the measured-latency designs run on the A6000 with this machine's latency, as a new
+  series (D65). Because the latency here is host-bound (K65), the CPU placement of the jobs was decided first.
+- Code (`aa1f342`): `sweep.cpu_pinning: physical_core_per_gpu` starts each GPU's job under `taskset` on one physical core
+  of the GPU's NUMA node; absent or `none` keeps the old behaviour. `2fa956b`: EXP012 configs, launcher and
+  `qguided_rtc.analysis.placement_check`, whose decision rule was written down before the runs (D65).
+- **EXP012** (`experiments/EXP012_a6000_job_placement/README.md`, `reports/a6000/tables/EXP012_results.md`): naive async
+  and RTC-Identity at s = 10, measured delay, task 0 of each suite × 10 episodes, eight jobs at once, for both
+  policies, unpinned (8 OpenMP threads) vs pinned (one core, 2 threads); 4 sweeps, 320 episodes, 11:53–12:39, commit
+  `3bab3bc`, integrity passed.
+  - 450 M: spread of job means 26 → 17 ms, median job p95 − median 87 → 18 ms, mean 358 → 347 ms: pinning better.
+  - 605 M: spread 18 → 38 ms, tail 134 → 20 ms, mean 661 → 643 ms: spread criterion fails, pinning not better.
+  - By the rule pinning is not adopted; the series runs unpinned. Post hoc (labelled in the README): the LIBERO-Long
+    jobs ran partly after the others had ended, which lowers their mean under pinning; restricted to the window with
+    all eight jobs running, 605 M still has the larger spread with pinning (16.6 vs 13.4 ms).
+  - Delay under eight unpinned jobs, median d: 450 M 7 (naive, 332 ms mean) / 8 (RTC-Identity, 384 ms); 605 M 13
+    (624 ms) / 14 (706 ms), 12–23 % above the one-core benchmark. At s = 10 the 450 M chunks mostly arrive in time
+    (2–8 % reach d ≥ 10), the 605 M chunks are all late.
+- **Ideal-sync runs prepared, not started** (step 2 of the agreed order): EXP013 (new, D63: EXP002's design with
+  `HuggingFaceVLA/smolvla_libero`, 256 × 256, `experiments/EXP013_official_horizon_sweep/README.md`) on GPUs 4–7; the
+  reproductions of EXP000 (30 episodes) and EXP002 (1,200 episodes) with the V100's configs on GPUs 0–3; unpinned.
+  The launch was refused by the session's permission check (a full benchmark needs an explicit go-ahead); waiting for
+  the project lead.
+
+## 2026-12-05 — A6000 server: ideal-sync runs started
+
+- On the project lead's go-ahead, `scripts/experiments/run_exp000_exp002_exp013_ideal_sync.sh` started at 23:18:57: EXP013
+  (official checkpoint, 1,200 episodes) on GPUs 4–7; the reproductions of EXP000 (30 episodes) and EXP002 (1,200
+  episodes) with the V100's configs on GPUs 0–3; unpinned (EXP012). Log `outputs/A6000_ideal_sync_<time>.log`.
+  Results: TBD.
+- `scripts/analysis/experiment_status.py` (`05ae163`, on the project lead's request): progress and results of any
+  experiment from its run directories, also while it runs; success time = action time + inference wait
+  (`metrics.success_time`, protocol §7). Jobs started before it record `ade0629`, later ones `05ae163` or this docs
+  commit; between them only analysis code and docs changed.
