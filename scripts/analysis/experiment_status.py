@@ -154,17 +154,19 @@ def progress(cfg: dict) -> dict:
     arms = [a["name"] for a in sweep_arms(cfg)]
     tasks = expected_tasks(cfg)
     n_eps = cfg["eval"]["n_episodes"]
-    cells = {}
+    cells, succ = {}, {}
     for arm in arms:
         done = completed_task_records(cfg, arm)
         for suite, ids in tasks.items():
             cells[(arm, suite)] = (sum(1 for t in ids if (suite, t) in done) * n_eps, len(ids) * n_eps)
+            # successes of the completed tasks, from the record every analysis uses (the first complete one)
+            succ[(arm, suite)] = sum(bool(e["success"]) for t in ids if (suite, t) in done for e in done[(suite, t)][0][1]["episodes"])
     running, failed = running_jobs(cfg, arms, tasks)
     started = [a for a in arms if method_runs(cfg, a)]  # arms with at least one run directory; the others are not shown
     has_runs = bool(started)
     suites = sorted(tasks, key=lambda x: SUITE_ORDER.index(x) if x in SUITE_ORDER else len(SUITE_ORDER))
-    return {"arms": arms, "started": started, "suites": suites, "cells": cells, "running": running, "failed": failed,
-            "has_runs": has_runs}  # fmt: skip
+    return {"arms": arms, "started": started, "suites": suites, "cells": cells, "succ": succ, "running": running,
+            "failed": failed, "has_runs": has_runs}  # fmt: skip
 
 
 def print_progress(cfg: dict, p: dict) -> None:
@@ -313,7 +315,7 @@ def overview() -> None:
                 continue
             p = progress(cfg)
             for arm in p["started"]:  # arms without any run directory are left out
-                per_suite = {suite: p["cells"][(arm, suite)] for suite in p["suites"]}
+                per_suite = {suite: (*p["cells"][(arm, suite)], p["succ"][(arm, suite)]) for suite in p["suites"]}  # done, expected, successes
                 done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
                 state = arm_state(done, total, [r for r in p["running"] if r["arm"] == arm], [f for f in p["failed"] if f["arm"] == arm])
                 rows.append((exp_id, path.stem, arm, per_suite, state))
@@ -322,17 +324,22 @@ def overview() -> None:
         return
     suites = [s_ for s_ in SUITE_ORDER if any(s_ in r[3] for r in rows)]
     w_cfg, w_arm = max(len(r[1]) for r in rows), max(3, *(len(r[2]) for r in rows))
-    print(f"  {'exp':6s}  {'config':{w_cfg}s}  {'arm':{w_arm}s} " + " ".join(f"{SHORT.get(s_, s_):>9s}" for s_ in suites)
-          + f" {'total':>11s} {'':5s}  state")  # fmt: skip
+    def cell(done: int, expected: int, successes: int) -> str:
+        return f"{done}/{expected} {f'{100 * successes / done:.0f}%' if done else '-':>4s}"
+
+    print(f"  {'exp':6s}  {'config':{w_cfg}s}  {'arm':{w_arm}s} " + " ".join(f"{SHORT.get(s_, s_):>14s}" for s_ in suites)
+          + f" {'total':>11s} {'done':>5s} {'SR %':>6s}  state")  # fmt: skip
     previous = None
     for exp_id, stem, arm, per_suite, state in rows:
-        done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
-        cells = [f"{per_suite[s_][0]}/{per_suite[s_][1]}" if s_ in per_suite else "-" for s_ in suites]
+        done, total, wins = (sum(v[i] for v in per_suite.values()) for i in range(3))
+        cells = [cell(*per_suite[s_]) if s_ in per_suite else "-" for s_ in suites]
         same = (exp_id, stem) == previous
-        print(f"  {'' if same else exp_id:6s}  {'' if same else stem:{w_cfg}s}  {arm:{w_arm}s} " + " ".join(f"{c:>9s}" for c in cells)
-              + f" {f'{done:,}/{total:,}':>11s} {f'{100 * done / total:.0f} %':>5s}  {state}")  # fmt: skip
+        sr = f"{100 * wins / done:.1f}" if done else "-"
+        print(f"  {'' if same else exp_id:6s}  {'' if same else stem:{w_cfg}s}  {arm:{w_arm}s} " + " ".join(f"{c:>14s}" for c in cells)
+              + f" {f'{done:,}/{total:,}':>11s} {f'{100 * done / total:.0f}%':>5s} {sr:>6s}  {state}")  # fmt: skip
         previous = (exp_id, stem)
-    print("  (episodes of completed tasks / expected per suite; long = libero_10. Details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
+    print("  (per suite: episodes of completed tasks / expected and their success rate; SR % over all completed episodes;")
+    print("   long = libero_10; a partial arm's SR covers only its completed tasks. Details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
 
 
 def main() -> None:
