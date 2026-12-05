@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Progress and results of the LIBERO experiments in $QRTC_OUTPUT_ROOT: one read-only command, safe while sweeps run.
 
-  python scripts/analysis/experiment_status.py                         # overview: every experiment config with runs
+  python scripts/analysis/experiment_status.py                         # overview: one row per arm of every config with runs
   python scripts/analysis/experiment_status.py EXP013                  # progress + results of every config of EXP013
   python scripts/analysis/experiment_status.py exp002_baseline_horizon_sweep [--per-suite] [--paired] [--v100]
 Run it with the project's interpreter (the activated `.venv`). Paths come from `scripts/setup/env.sh`: when
@@ -283,9 +283,21 @@ def header(path: Path, cfg: dict, p: dict) -> str:
             f"{cfg['policy']['checkpoint']['repo_id']}  {len(p['arms'])} arm(s) x {n_tasks} task(s) x {cfg['eval']['n_episodes']} episodes")
 
 
+def arm_state(done: int, total: int, running: list[dict], failed: list[dict]) -> str:
+    gpus = ", ".join(str(r["gpu"]) for r in running)
+    if done == total:
+        state = "complete" + (f", writing videos on GPU {gpus}" if running else "")
+    elif running:
+        state = f"running on GPU {gpus}"
+    else:
+        state = "not started" if done == 0 else "partial, no job running"
+    return state + (f", {len(failed)} failed run(s)" if failed else "")
+
+
 def overview() -> None:
+    """One row per arm of every experiment config that has runs (arms of one config share its episodes and seeds)."""
     print(f"[status] {datetime.now():%Y-%m-%d %H:%M}  output root {os.environ.get('QRTC_OUTPUT_ROOT', '(QRTC_OUTPUT_ROOT not set)')}")
-    rows = []
+    rows = []  # (exp id, config stem, arm, {suite: (done, expected)}, state)
     for exp_id, entry in registry().items():
         for c in (c for c in entry.get("configs", []) if c.startswith("configs/experiment/")):
             path = REPO / c
@@ -295,29 +307,27 @@ def overview() -> None:
             if not any(method_runs(cfg, a["name"]) for a in sweep_arms(cfg)):
                 continue
             p = progress(cfg)
-            per_suite = {}
-            for suite in p["suites"]:
-                cells = [p["cells"][(arm, suite)] for arm in p["arms"]]
-                per_suite[suite] = (sum(c[0] for c in cells), sum(c[1] for c in cells))
-            done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
-            if done == total:
-                state = "complete" + (f", {len(p['running'])} job(s) still writing videos" if p["running"] else "")
-            else:
-                state = f"{len(p['running'])} running" if p["running"] else "idle"
-            if p["failed"]:
-                state += f", {len(p['failed'])} failed run(s)"
-            rows.append((exp_id, path.stem, per_suite, done, total, state))
+            for arm in p["arms"]:
+                per_suite = {suite: p["cells"][(arm, suite)] for suite in p["suites"]}
+                done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
+                state = arm_state(done, total, [r for r in p["running"] if r["arm"] == arm], [f for f in p["failed"] if f["arm"] == arm])
+                rows.append((exp_id, path.stem, arm, per_suite, state))
     if not rows:
         print("  no run under the output root yet")
         return
-    suites = [s_ for s_ in SUITE_ORDER if any(s_ in r[2] for r in rows)]
-    width = max(len(r[1]) for r in rows)
-    print(f"  {'exp':6s}  {'config':{width}s} " + " ".join(f"{SHORT.get(s_, s_):>9s}" for s_ in suites) + f" {'total':>11s} {'':5s}  state")
-    for exp_id, stem, per_suite, done, total, state in rows:
+    suites = [s_ for s_ in SUITE_ORDER if any(s_ in r[3] for r in rows)]
+    w_cfg, w_arm = max(len(r[1]) for r in rows), max(3, *(len(r[2]) for r in rows))
+    print(f"  {'exp':6s}  {'config':{w_cfg}s}  {'arm':{w_arm}s} " + " ".join(f"{SHORT.get(s_, s_):>9s}" for s_ in suites)
+          + f" {'total':>11s} {'':5s}  state")  # fmt: skip
+    previous = None
+    for exp_id, stem, arm, per_suite, state in rows:
+        done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
         cells = [f"{per_suite[s_][0]}/{per_suite[s_][1]}" if s_ in per_suite else "-" for s_ in suites]
-        print(f"  {exp_id:6s}  {stem:{width}s} " + " ".join(f"{c:>9s}" for c in cells)
+        same = (exp_id, stem) == previous
+        print(f"  {'' if same else exp_id:6s}  {'' if same else stem:{w_cfg}s}  {arm:{w_arm}s} " + " ".join(f"{c:>9s}" for c in cells)
               + f" {f'{done:,}/{total:,}':>11s} {f'{100 * done / total:.0f} %':>5s}  {state}")  # fmt: skip
-    print("  (episodes of completed tasks / expected, per suite: long = libero_10; details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
+        previous = (exp_id, stem)
+    print("  (episodes of completed tasks / expected per suite; long = libero_10. Details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
 
 
 def main() -> None:
