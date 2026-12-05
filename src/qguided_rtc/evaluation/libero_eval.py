@@ -516,6 +516,7 @@ def main(argv: list[str] | None = None) -> Path:
         recorder.scheduler = ChunkScheduler(exec_cfg, chunk_size=cfg["policy"]["expected"]["chunk_size"])
         recorder.trajectory_dir = run_dir / "trajectories"
         recorder.scheduler.record_observations = bool(cfg["output"].get("record_observations", False))
+        recorder.scheduler.record_step_observations = bool(cfg["output"].get("record_step_observations", False))
         if (critic or {}).get("checkpoint_dir"):
             recorder.critic_settings = {"checkpoint_dir": critic["checkpoint_dir"], "which": critic.get("which", "target"),
                                         "guidance": None if guidance["type"] != "qgf" else {

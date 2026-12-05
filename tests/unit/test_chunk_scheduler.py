@@ -455,3 +455,37 @@ def test_rtc_weight_probe_is_for_rtc_execution_only():
         cs.ExecutionConfig(mode="naive_async", horizon=10, delay=5, shadow_rtc_betas=[1.0]).validate(H)
     with pytest.raises(ValueError, match="shadow_rtc_betas"):
         cs.ExecutionConfig(mode="rtc", horizon=10, delay=5, shadow_rtc_betas=[-1.0]).validate(H)
+
+
+def test_step_observations_are_the_official_critic_images_as_exact_integers(tmp_path):
+    """EXP014: every env step keeps the two camera images at critic resolution; a 256 x 256 uint8 render resized by the
+    official rule is a mean of 2 x 2 pixels, so round(x * 1020) stores it without loss."""
+    from qguided_rtc.guidance.agf_official import critic_images
+
+    rng = np.random.default_rng(0)
+    frames = [{k: torch.from_numpy(rng.integers(0, 256, (1, 3, 256, 256), dtype=np.uint8)).float() / 255.0
+               for k in ("observation.images.image", "observation.images.image2")} for _ in range(30)]  # fmt: skip
+    sched = cs.ChunkScheduler(cs.ExecutionConfig(mode="rtc", horizon=25, delay=5, first_chunk_delay=True), chunk_size=H)
+    sched.set_action_stats(torch.zeros(7), torch.ones(7))
+    sched.record_step_observations = True
+    sched.start_episode()
+    for frame in frames:
+        sched.select_action(FakePolicy(), {**frame, "t": 0})
+    sched.end_episode(len(frames), None, tmp_path / "ep.npz")
+    z = np.load(tmp_path / "ep.npz")
+    stored = z["step_images"]
+    assert stored.shape == (30, 2, 64, 64, 3) and stored.dtype == np.uint16 and int(z["step_image_scale"]) == 1020
+    for t in (0, 7, 29):  # index t is the observation of env step t, holds included (steps 0-4 here)
+        for view, key in enumerate(("observation.images.image", "observation.images.image2")):
+            official = critic_images(frames[t])[view][0].permute(1, 2, 0).numpy()
+            assert np.abs(stored[t, view].astype(np.float32) / 1020.0 - official).max() < 1e-6
+    assert "step_images" not in np.load(_plain_episode(tmp_path)).files  # off by default
+
+
+def _plain_episode(tmp_path):
+    sched = cs.ChunkScheduler(cs.ExecutionConfig(mode="sync", horizon=25), chunk_size=H)
+    sched.set_action_stats(torch.zeros(7), torch.ones(7))
+    sched.start_episode()
+    sched.select_action(FakePolicy(), {"t": 0})
+    sched.end_episode(1, None, tmp_path / "plain.npz")
+    return tmp_path / "plain.npz"

@@ -70,6 +70,20 @@ def _padded(values, width: int) -> np.ndarray:
     return out
 
 
+STEP_IMAGE_SCALE = 1020  # 4 x 255: the official 64 x 64 bilinear resize of a 256 x 256 uint8 render averages 2 x 2 pixels
+
+
+def step_images(batch: dict, image_size: int = 64) -> np.ndarray:
+    """The official critic's image input for one observation, as integers: (V, size, size, 3) uint16 = round(x * 1020) of
+    the two camera images after the official resize (`guidance.agf_official.critic_images`: float in [0, 1], bilinear,
+    no antialias). From a 256 x 256 uint8 render every resized pixel is the mean of 2 x 2 source pixels, a multiple of
+    1 / 1020, so the stored integers lose nothing; `x = stored / 1020` gives the critic input back to float rounding."""
+    from qguided_rtc.guidance.agf_official import critic_images
+
+    views = critic_images(batch, image_size)
+    return np.stack([(v[0].permute(1, 2, 0).float() * STEP_IMAGE_SCALE).round().clamp(0, 65535).cpu().numpy().astype(np.uint16) for v in views])
+
+
 def delay_steps(latency_ms: float, control_hz: float) -> int:
     """Controller steps that elapse while a chunk of this latency is computed (d = ceil(latency x control_hz))."""
     return math.ceil(latency_ms * control_hz / 1e3 - 1e-9)  # guard float noise at exact multiples
@@ -137,6 +151,7 @@ class ChunkScheduler:
         self.guidance = None  # guidance.qgf.QGFGuidance / agf_official.OfficialAGFGuidance: guidance inside the Euler loop
         self.scorer = None  # guidance.qgf.CriticScorer: Q̄ of every generated chunk (logging only)
         self.record_observations = False  # keep the policy's image / state input of every chunk (critic data)
+        self.record_step_observations = False  # keep the critic-resolution images of every env step (EXP014: o_t and o_{t+d})
         self.warmed_up = False  # warm-up predictions done (once per process)
         self.action_mean = self.action_std = None  # set from the policy postprocessor (for hold actions)
         self.episode: dict[str, Any] | None = None
@@ -160,6 +175,7 @@ class ChunkScheduler:
                         "action_steps": 0, "hold_steps": 0, "action_budget": action_budget, "env_step_cap": env_step_cap,
                         "first_hold_steps": 0,
                         "executed": [], "source": [], "index": [], "last_gripper_env": -1.0,  # LIBERO no-op: open
+                        "step_images": [],
                         "delays": [], "underflow_steps": 0,
                         "proc0": (self.rtc_processor.denoiser_calls, self.rtc_processor.vjp_calls) if self.rtc_processor else (0, 0),
                         "nonfinite0": self.guidance.nonfinite_grads if self.guidance is not None else 0}  # fmt: skip
@@ -302,6 +318,8 @@ class ChunkScheduler:
     def select_action(self, policy, batch) -> torch.Tensor:
         ep, cfg = self.episode, self.cfg
         t = ep["t"]
+        if self.record_step_observations:  # o_t: the observation the action of env step t is chosen under
+            ep["step_images"].append(step_images(batch))
         if ep["pending"] is not None and t >= ep["chunks"][ep["pending"]]["release_step"]:
             new = ep["chunks"][ep["pending"]]
             ep["current"], ep["cur_index"], ep["pending"] = new["id"], new["start_index"], None
@@ -516,6 +534,11 @@ class ChunkScheduler:
                         "critic_ms", "committed_grad_fraction", "guided_steps", "guidance_velocity_ratio",
                         "guidance_velocity_ratio_max", "clip_active_steps", "region_guidance_norm", "region_velocity_norm"):  # fmt: skip
                 out[f"chunk_{key}"] = np.array([c.get("qgf", {}).get(key, np.nan) for c in chunks], dtype=float)
+        if self.record_step_observations and self.episode["step_images"]:
+            # (env steps, V, 64, 64, 3) uint16: the critic's input images x STEP_IMAGE_SCALE; one entry per select_action call,
+            # which can be one more than the episode's env steps (the call after the last step); index t = observation o_t
+            out["step_images"] = np.stack(self.episode["step_images"])
+            out["step_image_scale"] = np.array(STEP_IMAGE_SCALE)
         if self.record_observations and chunks:
             out["obs_images"] = np.stack([c["obs_images"] for c in chunks])  # (n_chunks, V, H, W, 3) uint8
             out["obs_state"] = np.stack([c["obs_state"] for c in chunks])  # (n_chunks, state_dim), normalised

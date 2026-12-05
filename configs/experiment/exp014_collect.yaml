@@ -1,0 +1,42 @@
+# EXP014 (temporal-misalignment critic, pilot): rollouts for critic training and evaluation. RTC-Identity (beta 5, s = 25) of the
+# frozen official checkpoint at a FIXED inference delay d = 0, 5, 10, 15, 20, 25 control steps, task 0 of each suite. Fixed
+# delay: the request schedule is the same in every episode of an arm and does not depend on the GPU (requests every 25 steps;
+# a later chunk executes its indices [d, d + 25); the first chunk is held d steps, then runs from index 0).
+# 50 episodes per (delay, task): episode k starts from init state eval.init_state_ids[k]. Split by init state, fixed in
+# qguided_rtc.critics.delay_data: training 10-39, validation 40-49, test 0-9 (the init states EXP009-EXP011 evaluate on).
+# Recorded on top of the usual trajectory: the critic's two input images of EVERY env step (output.record_step_observations:
+# the official 64 x 64 resize, lossless integers), and the policy's 256 x 256 input images of every chunk request.
+# Run: python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp014_collect.yaml   (24 jobs x 50 episodes)
+experiment_id: EXP014
+run_tag: collect
+defaults: {policy: smolvla_hf_libero, benchmark: libero, method: rtc_identity}
+seed: 1000                 # != 42: sampling noise and env seeds never coincide with the evaluation episodes of EXP009-EXP011
+benchmark:
+  env: {observation_height: 256, observation_width: 256}   # as EXP009-EXP011: the checkpoint's input size and the official render size
+eval:
+  suites: [libero_spatial, libero_object, libero_goal, libero_10]
+  task_ids: [0]
+  n_episodes: 50
+  batch_size: 1
+  use_async_envs: false
+  rng: per_episode
+  init_state_ids: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9]   # episode k -> init state; train 10-39, validation 40-49, test 0-9
+latency:
+  warmup_chunks: 0
+output:
+  root: ${QRTC_OUTPUT_ROOT}
+  demo_videos: true
+  videos_per_task: all
+  record_observations: true        # policy input of every chunk request (2 views, 256 x 256 uint8)
+  record_step_observations: true   # critic input of every env step (2 views, 64 x 64, uint16 = x * 1020)
+sweep:
+  gpus: [0, 1, 2, 3]         # one rollout job per GPU
+  colocate_rendering: true
+  cpu_threads_per_job: 8
+  arms:
+    - {name: rtc_d0, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 0, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_d5, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 5, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_d10, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 10, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_d15, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 15, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_d20, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 20, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
+    - {name: rtc_d25, method: rtc_identity, set: {method.execution.horizon: 25, method.execution.delay: 25, method.execution.delay_source: fixed, method.execution.first_chunk_delay: true, method.execution.timeout_protocol: action_steps}}
