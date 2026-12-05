@@ -585,3 +585,13 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
   the A6000 server's commits into this clone on 2026-12-06 (merge `ffdb450`); the unit tests pass on the merged tree
   (182) and the regenerated EXP011 tables are identical.
 - Open, for the project lead: the β conditions at a fixed delay on the full benchmark.
+
+## 2026-12-06 — V100 server: the A6000 server's commits checked and made runnable here
+
+- After the project lead's pull (merge `ffdb450`): environment check 0 failures, unit tests and GPU smoke test pass,
+  EXP011's tables regenerate identically, `experiment_status.py` works on the V100's runs.
+- One defect on a 4-GPU machine: a sweep of a config that lists GPUs 0–7 crashed (`KeyError: 4`). `sweep.py` now leaves
+  out GPUs of `sweep.gpus` that the machine does not have, with a notice; `--gpus` must name existing GPUs.
+- The two A6000 launchers stop on a machine with fewer than eight GPUs (they would run EXP000 again here).
+- EXP013's config ran for one episode with the official checkpoint (scratch output, not a result). EXP013 was not
+  started on the V100: a full-benchmark run for the project lead to decide (`docs/handoff.md` §17).

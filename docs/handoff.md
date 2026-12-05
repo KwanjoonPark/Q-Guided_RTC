@@ -703,3 +703,38 @@ With `--gate-only` the analysis writes one file, `<reports-dir>/tables/EXP009_ve
   item 2; EXP012's d are candidates); new A6000 configs for EXP005–EXP007, the four EXP010 conditions and EXP011
   (the V100's configs stay as they are); the analysis modules of EXP006 / EXP007 to be parametrized for the
   official-checkpoint designs (14.6).
+
+## 17. The A6000 server's commits on the V100 server (2026-12-06)
+
+The project lead pulled the A6000 server's commits into the V100 clone on 2026-12-06 (merge `ffdb450`). What was
+checked and changed so that they run on the V100 server (4 × Tesla V100, one NUMA node, 20 cores × 2 threads):
+
+| Item | State on the V100 server |
+|---|---|
+| Environment | nothing to install: the pull changed no dependency, lock file or setup script. `bash scripts/setup/verify_environment.sh`: 0 failures; unit tests 183 passed; `python -m pytest tests/smoke`: 12 passed |
+| Earlier results | the EXP011 tables regenerated on the merged tree are identical to the committed ones |
+| `scripts/analysis/experiment_status.py` | runs as it is: `python scripts/analysis/experiment_status.py` (one row per arm of every config with runs, about 5 s), `... EXP011`, `... exp010_phase_a --per-suite --paired`. Read-only |
+| Sweeps of configs that list GPUs 0–7 (`exp012_*`, `exp013_*`) | `sweep.py` crashed with `KeyError: 4`. Now GPUs of `sweep.gpus` that the machine does not have are left out with a notice (4 jobs at a time instead of 8); GPUs named with `--gpus` must exist. The manifest records the GPUs used |
+| `sweep.cpu_pinning: physical_core_per_gpu` | resolves on this machine (dry run: GPUs 0–3 → cores 1–4 with their sibling threads 21–24); `taskset` is installed. No V100 run has used it |
+| `metadata.json: system.cpu_affinity` | recorded by every run from now on (all 40 CPUs when a job is not pinned). The runs up to EXP011 do not have it |
+| EXP013 config (`exp013_official_horizon_sweep.yaml`) | runs: one episode of `base_s10` with the official checkpoint in a scratch output directory (success, 881 ms per chunk, video written). The experiment itself was **not** started here |
+| The two A6000 launchers (`run_exp012_placement.sh`, `run_exp000_exp002_exp013_ideal_sync.sh`) | stop at once on a machine with fewer than eight GPUs. They are the A6000's plan: here the second one would run EXP000 a second time and find EXP002 complete |
+| `latency_comparison`, `placement_check`, `reports/a6000/` | the A6000's analyses and record; nothing to run here. The V100's analyses keep writing to `reports/` |
+
+To run EXP013 (ideal sync, official checkpoint, s = 50 / 25 / 10, 1,200 episodes) on the V100 server:
+
+```bash
+source scripts/setup/env.sh
+python -m qguided_rtc.evaluation.sweep --config configs/experiment/exp013_official_horizon_sweep.yaml   # GPUs 0-3 here; resumable
+python -m qguided_rtc.analysis.horizon_sweep --config configs/experiment/exp013_official_horizon_sweep.yaml
+```
+
+This is a full-benchmark run and needs the project lead's go-ahead. It would be a second run of an experiment that is
+registered for the A6000 server: its tables go to `reports/` (the V100's record) next to the A6000's in
+`reports/a6000/`, and ideal sync does not depend on the latency, so the two are replicates that agree statistically,
+not bit for bit. On the V100 the official checkpoint has ideal sync at s = 10 (68.2 %, EXP009) and s = 25 (64.2 %,
+EXP010) from the chunk scheduler's sync mode; s = 50 has not been run in any mode.
+
+EXP012 is specific to the A6000: its arms carry that machine's delays (`initial_delay` 12 / 13 for the 605 M policy,
+6 / 7 for the 450 M one; on a V100 the delays are about 18 / 20 and 10). A placement check of the V100, which would
+bear on the job-to-job latency differences of K62, needs its own arms and is a new experiment; it is not prepared.
