@@ -99,3 +99,9 @@ experiments:
     status: running   # started 2026-12-05 23:20 on GPUs 4-7 of the A6000 server (project lead's go-ahead)
     configs: [configs/experiment/exp013_official_horizon_sweep.yaml, configs/method/base_s50.yaml, configs/method/base_s25.yaml, configs/method/base_s10.yaml, configs/policy/smolvla_hf_libero.yaml]
     readme: experiments/EXP013_official_horizon_sweep/README.md
+  EXP014:
+    name: temporal_misalignment_critic_training
+    description: "Delay-conditioned critic Q_delay(o_t, A[t+d:t+d+10], d) trained from the official critic as the project's training-based baseline for observation-action temporal misalignment; pilot on task 0 of the four suites: fixed-delay RTC rollouts (d = 0, 5, 10, 15, 20, 25; train init states 10-39, validation 40-49, test 0-9), critic evaluation incl. same-state candidate ranking, small QGF rollouts; the specification of 2026-12-06 called it EXP013 (taken by the A6000 horizon sweep, D67); V100 server"
+    status: running   # Phase A: audit of the official training code done, data collection started 2026-12-06
+    configs: [configs/experiment/exp014_collect.yaml, configs/method/rtc_identity.yaml, configs/policy/smolvla_hf_libero.yaml]
+    readme: experiments/EXP014_temporal_misalignment_critic_training/README.md

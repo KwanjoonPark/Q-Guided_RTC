@@ -852,3 +852,33 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   EXP011's specification.
 - Figure 3 has two panels (all conditions; the RTC conditions alone with β as the marker shape) because the eight RTC
   points lie within 0.26 units and 5 points of each other; figures 13 and 14 are supplementary to the twelve required.
+
+## D67 — EXP014: temporal misalignment-aware critic (specification of the project lead, 2026-12-06); ID and data design
+
+- **Research direction, stated with this specification.** The core problem is observation–action temporal misalignment:
+  an asynchronous chunk is executed d steps after its observation, so a critic is asked for Q(o_t, A[t+d:t+d+10]). The
+  method the project proposes keeps the existing critic and predicts the future observation or feature. A critic
+  trained for the misaligned input, Q_delay(o_t, A[t+d:t+d+10], d), is the training-based baseline and is what EXP014
+  builds (pilot: task 0 of the four suites; Phase A audit and dataset, B pilot training, C critic evaluation, then
+  small QGF rollouts; all 40 tasks decided afterwards).
+- **ID.** The specification says EXP013. EXP013 is registered and running on the A6000 server (official-checkpoint
+  horizon sweep), and run directories carry the ID, so it cannot be reused. Registered as EXP014; reported to the
+  project lead.
+- **Training code.** No separately delivered copy is in the workspace; the official repository @ `09ed9a9` has the
+  training code and is used read-only. Audit: `experiments/EXP014_*/README.md` §2, including the finding that the
+  released code trains the critic on env-unit actions and queries it with normalised ones.
+- **Data: fixed-delay rollouts, not relabelled synchronous ones.** The value a critic learns by SARSA is that of the
+  policy that produced the data. A delay-d sample therefore comes from a rollout executed with delay d (RTC-Identity,
+  β 5, s 25, the executor of the later QGF check), and the critic's delay input always equals the execution delay of
+  the rollout. Mixing lags inside one rollout (a synchronous trajectory read with a 20-step lag) would tie the delay
+  input to returns of another policy. Fixed rather than measured delay: the schedule is the same in every episode and
+  on every GPU, and the six delays of the specification are covered evenly.
+- **Windows.** A sample is (o at step u − d, the 10 actions executed from step u, d); rewards, discount and the
+  bootstrap are counted from u; the next sample is the window at u + 10 with the same lag. Every step u of an episode
+  gives a sample; the ones whose observation is a real chunk request (u = first executed step of that chunk) are
+  marked `request`, the others `relabelled`, as the specification asks. The terminal window keeps the official
+  convention (planned actions after the last executed one; flagged).
+- **Split by init state**, fixed before any data existed: training 10–39, validation 40–49, test 0–9 (the init states
+  of EXP009–EXP011). Whether the released critics saw the test init states cannot be checked (K46).
+- **Per-step images** are stored at the critic's resolution as integers (`step_images`, x × 1020): the official resize
+  of a 256 × 256 uint8 render is a mean of 2 × 2 pixels, so nothing is lost and a rollout costs 4–9 MB.

@@ -595,3 +595,16 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
 - The two A6000 launchers stop on a machine with fewer than eight GPUs (they would run EXP000 again here).
 - EXP013's config ran for one episode with the official checkpoint (scratch output, not a result). EXP013 was not
   started on the V100: a full-benchmark run for the project lead to decide (`docs/handoff.md` §17).
+
+## 2026-12-06 — EXP014 started: temporal misalignment-aware critic (pilot)
+
+- Specification from the project lead (called EXP013 there; registered as EXP014, D67). Direction of the project:
+  observation–action temporal misalignment; the delay-conditioned critic is the training-based baseline.
+- Audit of the official training code (`experiments/EXP014_*/README.md` §2). Critic: 10-member ensemble on two 64 × 64
+  images and the first 10 actions, SARSA with a pessimistic target, γ 0.99 per step, released at step 10,000. The
+  released code trains on env-unit actions and queries with normalised ones; which the released checkpoints used is
+  open (to be decided on the new d = 0 rollouts).
+- Recording added: the critic's input images of every env step (`output.record_step_observations`, lossless
+  integers). Pre-flight at d = 20: holds for 20 steps, requests every 25 steps, later chunks start at index 20;
+  4.0 and 8.9 MB for episodes of 142 and 320 steps.
+- Collection started: `exp014_collect.yaml`, 6 delays × 4 tasks × 50 episodes (init states 10–49 and 0–9).
