@@ -34,6 +34,7 @@ and RTC correction by region of the chunk (frozen / intermediate / new), guidanc
 quantities (latency, delay, re-planning interval, late chunks, deadline misses, delay-estimate error, underflow, holds),
 chunk latency and delay per rollout job (one condition on one suite),
 chunk latency and delay per rollout job (one condition on one suite),
+chunk latency and delay per rollout job (one condition on one suite),
 suite-level comparisons, the episodes only one of two betas solves, and from exp011_verify_fixed the same-input probe
 and the fixed-delay rollouts per beta.
 Outputs: reports/tables/EXP011_*.{md,csv,json}, reports/figures/EXP011_fig1-14 (+ _data.csv)
@@ -533,10 +534,31 @@ def job_latency_table(ep: pd.DataFrame, chunks: pd.DataFrame, methods: list[str]
     if len(t):
         ref = t[t["beta"] == REFERENCE_BETA].set_index(["horizon", "suite"])
         keys = list(zip(t["horizon"], t["suite"], strict=True))
-        for col, name in (("latency_median_ms", "latency_median_vs_beta5_ms"), ("delay_steps_mean", "delay_steps_mean_vs_beta5")):
+        for col, name in (("latency_median_ms", "latency_median_vs_beta5_ms"), ("delay_steps_mean", "delay_steps_mean_vs_beta5"),
+                          ("successes", "successes_vs_beta5")):  # fmt: skip
             base = np.array([ref[col].get(k, np.nan) for k in keys], dtype=float)
             t[name] = np.where(t["exec"] == "rtc", t[col] - base, np.nan)
     return t
+
+
+def job_latency_association(jobs: pd.DataFrame) -> dict:
+    """Exploratory, not part of the plan: over the rollout jobs with beta != 5, the difference in mean delay from the beta = 5
+    job of the same horizon and suite against the difference in successes (Spearman). beta differs between these jobs as
+    well and the jobs of a condition are not independent draws, so this describes the runs; it is not an estimate of the
+    effect of the delay."""
+    from scipy.stats import spearmanr
+
+    if not len(jobs) or "successes_vs_beta5" not in jobs:
+        return {"jobs": 0}
+    g = jobs[(jobs["exec"] == "rtc") & (jobs["beta"] != REFERENCE_BETA)].dropna(subset=["delay_steps_mean_vs_beta5", "successes_vs_beta5"])
+    out = {"jobs": int(len(g))}
+    if len(g) >= 4:
+        rho, p = spearmanr(g["delay_steps_mean_vs_beta5"], g["successes_vs_beta5"])
+        out.update(slower_than_beta5_job=int((g["latency_median_vs_beta5_ms"] > 0).sum()),
+                   latency_median_diff_mean_ms=float(g["latency_median_vs_beta5_ms"].mean()), delay_diff_mean=float(g["delay_steps_mean_vs_beta5"].mean()),
+                   delay_diff_min=float(g["delay_steps_mean_vs_beta5"].min()), delay_diff_max=float(g["delay_steps_mean_vs_beta5"].max()),
+                   spearman_rho=float(rho), spearman_p=float(p))  # fmt: skip
+    return out
 
 
 def transitions(ep: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
@@ -1096,6 +1118,7 @@ def analyse(source: str, reports_dir: Path) -> None:
     hz, hz_tc = horizon_effect(ep, methods), horizon_effect(ep, methods, "success_tc")
     cont, rt, wt = continuity_table(ep, chunks, methods), realtime_table(ep, chunks, master, methods), weights_table(steps, methods)
     jobs = job_latency_table(ep, chunks, methods)
+    assoc = job_latency_association(jobs)
     tr = transitions(ep, methods)
     counts = transition_counts(tr)
     probe, fixed = probe_tables(), fixed_delay_table()
@@ -1192,10 +1215,11 @@ def analyse(source: str, reports_dir: Path) -> None:
         [[r["arm"], f"{r['episodes']} ({r['successes']})", str(r["request_schedule_as_expected"]), f"{r['replan_interval_steps']:.1f}", f"{r['boundary_jump']:.3f}",
           f"{r['within_chunk_jump']:.3f}", f"{r['frozen_error']:.3f} / {r['intermediate_error']:.3f} / {r['executed_overlap_error']:.3f}",
           f"{r['rtc_velocity_ratio']:.3f}", f"{r['disp_executed']:.3f}"] for _, r in fixed.iterrows()], ["l"] + ["r"] * 8)  # fmt: skip
-    job_md = _md_table(["Condition", "Suite", "Started", "Successes", "Latency median [p5, p95] ms", "vs β = 5 job ms", "Delay d mean (vs β = 5 job)",
+    job_md = _md_table(["Condition", "Suite", "Started", "Successes (vs β = 5 job)", "Latency median [p5, p95] ms", "vs β = 5 job ms", "Delay d mean (vs β = 5 job)",
                         "d ≤ 19 / 20 / 21 / ≥ 22 %", "d_est mean", "Deadline miss %"],
                        [[r["label"], metrics.SUITE_LABELS[r["suite"]], r["started"] + ("" if r["runs"] == 1 else f" ({r['runs']} runs)"),
-                         f"{r['successes']} / {r['episodes']}", f"{r['latency_median_ms']:.0f} [{r['latency_p5_ms']:.0f}, {r['latency_p95_ms']:.0f}]",
+                         f"{r['successes']} / {r['episodes']}" + (f" ({r['successes_vs_beta5']:+.0f})" if pd.notna(r["successes_vs_beta5"]) and r["beta"] != REFERENCE_BETA else ""),
+                         f"{r['latency_median_ms']:.0f} [{r['latency_p5_ms']:.0f}, {r['latency_p95_ms']:.0f}]",
                          f"{r['latency_median_vs_beta5_ms']:+.0f}" if pd.notna(r["latency_median_vs_beta5_ms"]) and r["beta"] != REFERENCE_BETA else "–",
                          f"{r['delay_steps_mean']:.2f}" + (f" ({r['delay_steps_mean_vs_beta5']:+.2f})" if pd.notna(r["delay_steps_mean_vs_beta5"]) and r["beta"] != REFERENCE_BETA else ""),
                          " / ".join(pc(r[k], ".0f") for k in ("delay_le19_share", "delay_20_share", "delay_21_share", "delay_ge22_share")),
@@ -1240,7 +1264,13 @@ def analyse(source: str, reports_dir: Path) -> None:
           + "\n## 14. Chunk latency per rollout job\n\nA rollout job is one condition on one suite: one process on one GPU. Later chunks only; [p5, p95] is the "
           "spread inside the job. β = 5 and naive async are EXP010's jobs, run on another day. vs β = 5 job: median latency, or mean delay, minus that "
           "of the β = 5 job of the same horizon and suite; a difference there is a difference between two jobs and is not caused by β (the sampling "
-          "cost does not depend on β). Delay d = ceil(latency x 20 Hz): 1,000 ms is the boundary between 20 and 21 steps.\n\n" + job_md)  # fmt: skip
+          "cost does not depend on β). Delay d = ceil(latency x 20 Hz): 1,000 ms is the boundary between 20 and 21 steps.\n\n" + job_md
+          + ("" if "spearman_rho" not in assoc else
+             f"\nExploratory (not part of the plan): over the {assoc['jobs']} jobs with β ≠ 5, {assoc['slower_than_beta5_job']} have a higher median latency than "
+             f"the β = 5 job of their horizon and suite (mean difference {assoc['latency_median_diff_mean_ms']:+.1f} ms; mean delay {assoc['delay_diff_mean']:+.2f} steps, "
+             f"from {assoc['delay_diff_min']:+.2f} to {assoc['delay_diff_max']:+.2f}). Rank correlation between a job's difference in mean delay and its difference in "
+             f"successes from that β = 5 job: Spearman ρ = {assoc['spearman_rho']:+.2f} (p = {assoc['spearman_p']:.3f}, unadjusted). β differs between these "
+             "jobs as well, so this is not an estimate of the effect of the delay.\n"))  # fmt: skip
     Path(f"{tp}_results.md").write_text(md)
     made = figures(fp, {"master": master, "continuity": cont, "realtime": rt, "methods": methods, "ep": ep, "chunks": chunks, "curve": curve, "suite": suite,
                         "paired": pr, "horizon_effect": hz, "weights": wt, "jobs": jobs, "probe_summary": None if probe is None else probe[1],
@@ -1249,7 +1279,7 @@ def analyse(source: str, reports_dir: Path) -> None:
         "source": source, "conditions": methods, "joint_integrity": integrity, "master": master.to_dict("records"), "paired": pr.to_dict("records"),
         "paired_time_constrained": pr_tc.to_dict("records"), "horizon_effect": hz.to_dict("records"),
         "horizon_effect_time_constrained": hz_tc.to_dict("records"), "continuity": cont.to_dict("records"), "realtime": rt.to_dict("records"),
-        "latency_by_rollout_job": jobs.to_dict("records"), "transition_counts": counts.to_dict("records"), "adaptability_probe": None if probe is None else probe[1].to_dict("records"),
+        "latency_by_rollout_job": jobs.to_dict("records"), "latency_by_rollout_job_association": assoc, "transition_counts": counts.to_dict("records"), "adaptability_probe": None if probe is None else probe[1].to_dict("records"),
         "fixed_delay_rollouts": None if fixed is None else fixed.to_dict("records")}, indent=2, default=str))  # fmt: skip
     print(f"[analysis] EXP011 tables -> {tp}_*; figures -> {made}")
 

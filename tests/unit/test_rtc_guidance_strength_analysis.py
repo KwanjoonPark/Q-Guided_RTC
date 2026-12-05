@@ -166,3 +166,13 @@ def test_job_latency_table_compares_each_job_with_the_beta_5_job_of_its_suite(tm
     assert t.loc["rtc_s25", "deadline_miss_rate"] == 0.25 and t.loc["rtc_b1_s25", "deadline_miss_rate"] == 1.0  # d_actual > d_est = 20
     assert t.loc["rtc_b1_s25", "started"] == "2026-12-03 20:54" and t.loc["rtc_b1_s25", "runs"] == 1
     assert (t.loc["naive_s25", "successes"], t.loc["rtc_s25", "successes"], t.loc["rtc_b1_s25", "successes"]) == (2, 1, 0)
+    assert t.loc["rtc_b1_s25", "successes_vs_beta5"] == -1.0 and np.isnan(t.loc["naive_s25", "successes_vs_beta5"])
+    assert R.job_latency_association(t.reset_index()) == {"jobs": 1}  # a correlation needs at least four jobs
+
+
+def test_job_latency_association_is_the_rank_correlation_of_delay_and_success_differences():
+    jobs = pd.DataFrame({"exec": "rtc", "beta": [5.0, 1.0, 1.0, 3.0, 3.0, 10.0], "latency_median_vs_beta5_ms": [0.0, 10.0, -5.0, 20.0, 30.0, -8.0],
+                         "delay_steps_mean_vs_beta5": [0.0, 0.2, -0.1, 0.4, 0.6, -0.2], "successes_vs_beta5": [0.0, -1.0, 2.0, -3.0, -5.0, 4.0]})  # fmt: skip
+    a = R.job_latency_association(jobs)
+    assert a["jobs"] == 5 and a["slower_than_beta5_job"] == 3  # the beta = 5 job itself is left out
+    assert a["spearman_rho"] == pytest.approx(-1.0) and a["delay_diff_max"] == pytest.approx(0.6)
