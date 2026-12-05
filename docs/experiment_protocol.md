@@ -167,6 +167,7 @@ anything not recorded is `N/A`, never imputed. Levels: **overall** (all episodes
 | Inference time per 100 env steps | 100 × Σ inference time / Σ env steps |
 | Successful-episode wall-clock duration | mean `episode_wall_s` of successful episodes (synchronous simulation: reset + physics + inference + rendering); also without rendered episodes |
 | Simulated success completion time | success step / control frequency. Control frequency = `env.fps` in `config_resolved.yaml` (20 Hz; robosuite `control_timestep` 0.05 s = 25 × 2 ms MuJoCo substeps, verified 2026-11-27): robot time if actions run at 20 Hz without pauses. **Synchronous variant** (hypothetical): + the episode's inference time, i.e. a robot that stops during every chunk inference |
+| Success time = action time + inference wait | means over successful episodes (`metrics.success_time`, 2026-12-05). Action time = executed (non-hold) env steps until success / control frequency. Inference wait: under ideal sync (no chunk scheduler, or its `sync` mode; the simulator is paused during inference) the episode's inference time, so the success time equals the synchronous variant above; under the real-time modes (delayed sync, naive async, RTC; inference runs while the simulated clock advances) the hold steps (delayed-sync holds + buffer underflow) / control frequency |
 
 ## 8. Real-time chunking evaluation (EXP003, Phase 1) — fixed before Experiments B–E were launched
 

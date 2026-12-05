@@ -549,7 +549,11 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
 
 ## 2026-12-05 — A6000 server: ideal-sync runs started
 
-- On the project lead's go-ahead, `scripts/experiments/run_exp000_exp002_exp013_ideal_sync.sh` started at 23:20: EXP013
+- On the project lead's go-ahead, `scripts/experiments/run_exp000_exp002_exp013_ideal_sync.sh` started at 23:18:57: EXP013
   (official checkpoint, 1,200 episodes) on GPUs 4–7; the reproductions of EXP000 (30 episodes) and EXP002 (1,200
   episodes) with the V100's configs on GPUs 0–3; unpinned (EXP012). Log `outputs/A6000_ideal_sync_<time>.log`.
   Results: TBD.
+- `scripts/analysis/experiment_status.py` (`05ae163`, on the project lead's request): progress and results of any
+  experiment from its run directories, also while it runs; success time = action time + inference wait
+  (`metrics.success_time`, protocol §7). Jobs started before it record `ade0629`, later ones `05ae163` or this docs
+  commit; between them only analysis code and docs changed.
