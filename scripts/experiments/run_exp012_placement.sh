@@ -7,6 +7,12 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 source scripts/setup/env.sh >/dev/null
 say() { echo "[exp012] $(date '+%m-%d %H:%M:%S') $*"; }
+# Written for the A6000 server (eight GPUs). On a machine with fewer GPUs it stops before anything is started:
+# docs/handoff.md section 17 says what to run there instead.
+[ "$(nvidia-smi --query-gpu=index --format=csv,noheader | wc -l)" -ge 8 ] || {
+    echo "[exp012] this launcher is the A6000 server's plan (GPUs 0-7) and this machine has fewer GPUs; see docs/handoff.md section 17"
+    exit 1
+}
 for c in 605m_unpinned 605m_pinned 450m_unpinned 450m_pinned; do
     say "sweep exp012_placement_$c"
     python -m qguided_rtc.evaluation.sweep --gpus 0,1,2,3,4,5,6,7 --config configs/experiment/exp012_placement_$c.yaml \

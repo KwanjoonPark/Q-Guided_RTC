@@ -12,6 +12,10 @@ Usage:
   python -m qguided_rtc.evaluation.sweep --config ... --list-tasks       # Test C: task table per suite
   python -m qguided_rtc.evaluation.sweep --config ... --gpus 1,2         # restrict / reduce workers
 
+GPUs: `--gpus`, or `sweep.gpus` of the config. A config may list the GPUs of the machine it was written on; GPUs of
+`sweep.gpus` that this machine does not have are left out with a notice (fewer jobs at a time), so one config runs on
+servers with different GPU counts. GPUs named with `--gpus` must all exist. The manifest records the GPUs used.
+
 CPU placement (`sweep.cpu_pinning`): absent or `none` leaves every job to the OS scheduler (all runs before EXP012).
 `physical_core_per_gpu` starts the job of each GPU under `taskset` on one physical core (all its hardware threads) of
 that GPU's NUMA node, a different core for every GPU of the sweep, read from sysfs (K65: on the A6000 server the
@@ -161,6 +165,22 @@ def _gpu_bus_ids() -> dict[int, str]:
     out = subprocess.run(["nvidia-smi", "--query-gpu=index,pci.bus_id", "--format=csv,noheader"],
                          capture_output=True, text=True, check=True).stdout  # fmt: skip
     return {int(i): bus.strip().lower() for i, bus in (line.split(",") for line in out.strip().splitlines())}
+
+
+def usable_gpus(requested: list[int], present: list[int], from_cli: bool) -> list[int]:
+    """The GPUs a sweep runs on. `requested`: --gpus (`from_cli`) or `sweep.gpus` of the config; `present`: the GPUs of this
+    machine. Config GPUs that do not exist here are left out with a notice; --gpus must name existing GPUs."""
+    missing = [g for g in requested if g not in present]
+    if not missing:
+        return list(requested)
+    if from_cli:
+        raise SystemExit(f"[sweep] --gpus names GPU {missing}, but this machine has GPUs {present}")
+    usable = [g for g in requested if g in present]
+    if not usable:
+        raise SystemExit(f"[sweep] sweep.gpus of the config is {requested}; none of them exists on this machine (GPUs {present}). Pass --gpus.")
+    print(f"[sweep] sweep.gpus of the config lists GPU {missing}, which this machine does not have (GPUs {present}): "
+          f"running on GPUs {usable}, {len(usable)} jobs at a time instead of {len(requested)}", flush=True)  # fmt: skip
+    return usable
 
 
 def parse_cpulist(text: str) -> list[int]:
@@ -346,7 +366,8 @@ def main(argv: list[str] | None = None) -> None:
         counts = {s: sum(t["suite"] == s for t in tasks) for s in cfg["eval"]["suites"]}
         print(f"tasks per suite: {counts} -> {out}.csv / .md")
         return
-    gpus = [int(g) for g in args.gpus.split(",")] if args.gpus else list(cfg["sweep"]["gpus"])
+    requested = [int(g) for g in args.gpus.split(",")] if args.gpus else list(cfg["sweep"]["gpus"])
+    gpus = usable_gpus(requested, sorted(_gpu_bus_ids()), from_cli=bool(args.gpus))
     busy = {g: foreign_compute_pids(g, set()) for g in gpus}
     print(f"[sweep] foreign compute processes per GPU at start: {busy}", flush=True)
     jobs = plan_jobs(cfg, tasks)

@@ -8,6 +8,12 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 source scripts/setup/env.sh >/dev/null
 say() { echo "[ideal-sync] $(date '+%m-%d %H:%M:%S') $*"; }
+# Written for the A6000 server (eight GPUs). On a machine with fewer GPUs it stops before anything is started:
+# docs/handoff.md section 17 says what to run there instead.
+[ "$(nvidia-smi --query-gpu=index --format=csv,noheader | wc -l)" -ge 8 ] || {
+    echo "[ideal-sync] this launcher is the A6000 server's plan (GPUs 0-7) and this machine has fewer GPUs; see docs/handoff.md section 17"
+    exit 1
+}
 (
     say "EXP013 sweep on GPUs 4-7"
     python -m qguided_rtc.evaluation.sweep --gpus 4,5,6,7 --config configs/experiment/exp013_official_horizon_sweep.yaml \

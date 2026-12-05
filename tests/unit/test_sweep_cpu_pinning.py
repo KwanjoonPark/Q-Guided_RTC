@@ -1,8 +1,8 @@
-"""CPU-only checks of the sweep's per-GPU CPU placement on synthetic topologies (no sysfs, no GPU)."""
+"""CPU-only checks of the sweep's GPU selection and per-GPU CPU placement on synthetic topologies (no sysfs, no GPU)."""
 
 import pytest
 
-from qguided_rtc.evaluation.sweep import cpu_placement, parse_cpulist, pinned_cpus
+from qguided_rtc.evaluation.sweep import cpu_placement, parse_cpulist, pinned_cpus, usable_gpus
 
 # The A6000 server: two sockets of 10 cores with two hardware threads each; all eight GPUs on NUMA node 0.
 NODE_CORES = {0: [(c, c + 20) for c in range(10)], 1: [(c, c + 20) for c in range(10, 20)]}
@@ -35,3 +35,15 @@ def test_placement_modes():
     assert cpu_placement({"sweep": {"cpu_pinning": "none"}}, [0, 1]) is None
     with pytest.raises(ValueError, match="cpu_pinning"):
         cpu_placement({"sweep": {"cpu_pinning": "numa"}}, [0, 1])
+
+
+def test_config_gpus_of_a_larger_machine_are_left_out_and_cli_gpus_must_exist(capsys):
+    eight, four = list(range(8)), [0, 1, 2, 3]
+    assert usable_gpus(eight, eight, from_cli=False) == eight and capsys.readouterr().out == ""  # nothing to say on the machine it was written for
+    assert usable_gpus(eight, four, from_cli=False) == four  # a config written on an 8-GPU server, run on a 4-GPU one
+    assert "4 jobs at a time instead of 8" in capsys.readouterr().out
+    assert usable_gpus([1, 2], four, from_cli=True) == [1, 2]
+    with pytest.raises(SystemExit, match="--gpus names GPU"):
+        usable_gpus([4, 5, 6, 7], four, from_cli=True)  # asked for explicitly: never replaced by other GPUs
+    with pytest.raises(SystemExit, match="none of them exists"):
+        usable_gpus([4, 5, 6, 7], four, from_cli=False)
