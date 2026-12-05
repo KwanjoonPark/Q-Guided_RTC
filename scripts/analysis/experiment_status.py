@@ -4,8 +4,10 @@
   python scripts/analysis/experiment_status.py                         # overview: one row per arm of every config with runs
   python scripts/analysis/experiment_status.py EXP013                  # progress + results of every config of EXP013
   python scripts/analysis/experiment_status.py exp002_baseline_horizon_sweep [--per-suite] [--paired] [--v100]
-Run it with the project's interpreter (the activated `.venv`). Paths come from `scripts/setup/env.sh`: when
-`QRTC_OUTPUT_ROOT` is not set, the script reads them from env.sh itself, so sourcing it first is optional.
+Any python starts it: when the interpreter is not the project's (another environment is active in the shell, or the
+system python), the script runs itself again with this repository's `.venv/bin/python`. Paths come from
+`scripts/setup/env.sh`: when `QRTC_OUTPUT_ROOT` is not set, the script reads them from env.sh itself, so sourcing it
+first is optional.
 
 Progress (per arm and suite): episodes of completed tasks / expected, from `tasks_completed.jsonl` (what every analysis
 module reads), and every running job: its task, the episodes done in that task with their running success rate (the
@@ -55,7 +57,13 @@ try:
     from qguided_rtc.evaluation.sweep import completed_task_records, list_suite_tasks, method_runs, sweep_arms
     from qguided_rtc.utils.config import load_experiment_config
 except ImportError as exc:
-    sys.exit(f"[status] run it in the project environment (source scripts/setup/env.sh): {exc}")
+    # Started with another interpreter (system python, or another project's environment is active in this shell): run
+    # again with this repository's own interpreter, so `python scripts/analysis/experiment_status.py` works from any shell.
+    _python = REPO / ".venv" / "bin" / "python"
+    if __name__ == "__main__" and _python.exists() and os.environ.get("QRTC_STATUS_REEXEC") != "1":
+        os.environ["QRTC_STATUS_REEXEC"] = "1"
+        os.execv(str(_python), [str(_python), str(Path(__file__).resolve()), *sys.argv[1:]])
+    sys.exit(f"[status] the project environment is missing or incomplete (bash scripts/setup/setup_environment.sh): {exc}")
 
 SHORT = {"libero_spatial": "spatial", "libero_object": "object", "libero_goal": "goal", "libero_10": "long", "libero_90": "90"}
 SUITE_ORDER = ["libero_10", "libero_goal", "libero_object", "libero_spatial", "libero_90"]  # columns: long, goal, object, spatial
