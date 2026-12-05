@@ -5,6 +5,11 @@
   python scripts/analysis/experiment_status.py EXP013                  # progress + results of the configs of EXP013
   python scripts/analysis/experiment_status.py exp002_baseline_horizon_sweep [--per-suite] [--paired] [--v100]
   python scripts/analysis/experiment_status.py [EXP011] --all          # also the runs of another size
+  python scripts/analysis/experiment_status.py --lerobot               # only lerobot/smolvla_libero (450 M; EXP000-EXP007)
+  python scripts/analysis/experiment_status.py --huggingface           # only HuggingFaceVLA/smolvla_libero (605 M; EXP008 on)
+The two base policies are different models (docs/known_issues.md K36) and their numbers are not comparable. The
+overview lists them in separate blocks, one per checkpoint; `--lerobot` / `--huggingface` show one of them (also with
+an experiment id).
 Shown by default: full-benchmark arms, i.e. 400 episodes per arm (the 40 tasks of the four LIBERO suites x 10 episodes).
 Configs of another size (verification and pilot runs of a few episodes, validation sweeps, small experiments) are left
 out of the overview and of an experiment's listing and counted in a footer; `--all` shows them, and so does naming the
@@ -74,6 +79,7 @@ SHORT = {"libero_spatial": "spatial", "libero_object": "object", "libero_goal": 
 SUITE_ORDER = ["libero_10", "libero_goal", "libero_object", "libero_spatial", "libero_90"]  # columns: long, goal, object, spatial
 STALE_S = 15 * 60
 MAIN_EPISODES = 400  # a full-benchmark arm: the 40 tasks of the four LIBERO suites x 10 episodes
+CHECKPOINT_ORGS = {"lerobot": "lerobot/", "huggingface": "HuggingFaceVLA/"}  # option -> owner prefix of policy.checkpoint.repo_id
 TQDM = re.compile(r"Stepping through eval batches:\s*\d+%\|[^|]*\|\s*(\d+)/(\d+)[^\r\n]*?running_success_rate=([\d.]+)%")
 _SUITE_TASKS: dict[str, list[int]] = {}
 
@@ -172,6 +178,17 @@ def episodes_per_arm(cfg: dict) -> int:
 def is_main(cfg: dict) -> bool:
     """A full-benchmark config; the others are verification, pilot and validation runs and small experiments."""
     return episodes_per_arm(cfg) == MAIN_EPISODES
+
+
+def checkpoint(cfg: dict) -> str:
+    """The base policy of a config as `repo_id @ revision` (seven characters of the revision)."""
+    c = cfg["policy"]["checkpoint"]
+    return f"{c['repo_id']} @ {str(c.get('revision') or '?')[:7]}"
+
+
+def selected(cfg: dict, orgs: list[str]) -> bool:
+    """Whether the config's checkpoint belongs to one of the chosen owners (`orgs`: keys of CHECKPOINT_ORGS; none = all)."""
+    return not orgs or any(cfg["policy"]["checkpoint"]["repo_id"].startswith(CHECKPOINT_ORGS[o]) for o in orgs)
 
 
 def progress(cfg: dict) -> dict:
@@ -325,9 +342,10 @@ def arm_state(done: int, total: int, running: list[dict], failed: list[dict]) ->
     return state + (f", {len(failed)} failed run(s)" if failed else "")
 
 
-def overview(show_all: bool = False) -> None:
+def overview(show_all: bool = False, orgs: list[str] | None = None) -> None:
     """One row per arm of every full-benchmark config that has runs (arms of one config share its episodes and seeds);
-    with `show_all` the configs of another size as well."""
+    with `show_all` the configs of another size as well. One block per checkpoint; `orgs` restricts the checkpoints."""
+    orgs = orgs or []
     print(f"[status] {datetime.now():%Y-%m-%d %H:%M}  output root {os.environ.get('QRTC_OUTPUT_ROOT', '(QRTC_OUTPUT_ROOT not set)')}")
     rows = []  # (exp id, config stem, arm, {suite: (done, expected)}, state)
     hidden_arms, hidden_configs = 0, 0
@@ -337,7 +355,7 @@ def overview(show_all: bool = False) -> None:
             if not path.exists():
                 continue
             cfg = load_cfg(path)
-            if not any(method_runs(cfg, a["name"]) for a in sweep_arms(cfg)):
+            if not selected(cfg, orgs) or not any(method_runs(cfg, a["name"]) for a in sweep_arms(cfg)):
                 continue
             if not show_all and not is_main(cfg):
                 hidden_arms += sum(bool(method_runs(cfg, a["name"])) for a in sweep_arms(cfg))
@@ -348,7 +366,7 @@ def overview(show_all: bool = False) -> None:
                 per_suite = {suite: (*p["cells"][(arm, suite)], p["succ"][(arm, suite)]) for suite in p["suites"]}  # done, expected, successes
                 done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
                 state = arm_state(done, total, [r for r in p["running"] if r["arm"] == arm], [f for f in p["failed"] if f["arm"] == arm])
-                rows.append((exp_id, path.stem, arm, per_suite, state))
+                rows.append((exp_id, path.stem, arm, per_suite, state, checkpoint(cfg)))
     left_out = (f"  ({hidden_arms} arm(s) of {hidden_configs} config(s) with another size than {MAIN_EPISODES} episodes per arm are not shown: "
                 "verification, pilot and validation runs, small experiments; --all shows them)") if hidden_configs else ""  # fmt: skip
     if not rows:
@@ -364,8 +382,13 @@ def overview(show_all: bool = False) -> None:
 
     print(f"  {'exp':6s}  {'config':{w_cfg}s}  {'arm':{w_arm}s} " + " ".join(f"{SHORT.get(s_, s_):>15s}" for s_ in suites)
           + f" {'total':>11s} {'done':>5s} {'SR %':>7s}  state")  # fmt: skip
-    previous = None
-    for exp_id, stem, arm, per_suite, state in rows:
+    blocks = list(dict.fromkeys(r[5] for r in rows))  # checkpoints in the order of their first experiment
+    rows.sort(key=lambda r: blocks.index(r[5]))  # stable: the registry order inside a block
+    previous, block = None, None
+    for exp_id, stem, arm, per_suite, state, ckpt in rows:
+        if ckpt != block:  # the two base policies are different models: never one list
+            print(f"  -- {ckpt}  ({sum(r[5] == ckpt for r in rows)} arm(s))")
+            block, previous = ckpt, None
         done, total, wins = (sum(v[i] for v in per_suite.values()) for i in range(3))
         cells = [cell(*per_suite[s_]) if s_ in per_suite else "-" for s_ in suites]
         same = (exp_id, stem) == previous
@@ -388,10 +411,17 @@ def main() -> None:
     cli.add_argument("--v100", action="store_true", help="the V100's success rate of the same arm (reports/tables)")
     cli.add_argument("--progress-only", action="store_true", help="skip the results")
     cli.add_argument("--all", action="store_true", help=f"also the configs with another size than {MAIN_EPISODES} episodes per arm (verification, pilot, validation, small experiments)")
+    for option, prefix in CHECKPOINT_ORGS.items():
+        cli.add_argument(f"--{option}", action="store_true", help=f"only the configs whose base policy is {prefix}* (both options: both)")
     args = cli.parse_args()
+    orgs = [o for o in CHECKPOINT_ORGS if getattr(args, o)]
     if not args.target:
-        return overview(args.all)
+        return overview(args.all, orgs)
     configs = [(path, load_cfg(path)) for path in target_configs(args.target)]
+    if orgs and not any(selected(cfg, orgs) for _, cfg in configs):
+        sys.exit(f"[status] {args.target}: no config with a checkpoint of " + " / ".join(CHECKPOINT_ORGS[o] + "*" for o in orgs)
+                 + f" (it uses {', '.join(sorted({checkpoint(cfg) for _, cfg in configs}))})")  # fmt: skip
+    configs = [c for c in configs if selected(c[1], orgs)]
     main_configs = [c for c in configs if is_main(c[1])]
     if not args.all and main_configs and len(main_configs) < len(configs):  # an experiment id: its full-benchmark configs
         print(f"[status] not shown ({MAIN_EPISODES} episodes per arm only; --all or the config's name shows them): "
