@@ -4,7 +4,8 @@
   python scripts/analysis/experiment_status.py                         # overview: every experiment config with runs
   python scripts/analysis/experiment_status.py EXP013                  # progress + results of every config of EXP013
   python scripts/analysis/experiment_status.py exp002_baseline_horizon_sweep [--per-suite] [--paired] [--v100]
-Run it in the project environment (`source scripts/setup/env.sh`; `python3` is then the project's interpreter).
+Run it with the project's interpreter (the activated `.venv`). Paths come from `scripts/setup/env.sh`: when
+`QRTC_OUTPUT_ROOT` is not set, the script reads them from env.sh itself, so sourcing it first is optional.
 
 Progress (per arm and suite): episodes of completed tasks / expected, from `tasks_completed.jsonl` (what every analysis
 module reads), and every running job: its task, the episodes done in that task with their running success rate (the
@@ -31,12 +32,20 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 from datetime import datetime
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
+if "QRTC_OUTPUT_ROOT" not in os.environ:  # the paths of scripts/setup/env.sh (their only definition), read from env.sh itself
+    _env = subprocess.run(["bash", "-c", f'source "{REPO}/scripts/setup/env.sh" >/dev/null 2>&1; env -0'],
+                          capture_output=True, text=True, check=False).stdout  # fmt: skip
+    for _item in _env.split("\0"):
+        _key, _, _value = _item.partition("=")
+        if _key.startswith("QRTC_") or _key in ("LIBERO_CONFIG_PATH", "MUJOCO_GL"):
+            os.environ.setdefault(_key, _value)
 try:
     import pandas as pd
     import yaml
