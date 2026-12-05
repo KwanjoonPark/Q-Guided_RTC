@@ -42,3 +42,23 @@ def test_paired_success_steps_uses_common_successes_only():
     p = metrics.paired_success_steps(ep, ["a", "b"])
     overall = p[p["level"] == "overall"].iloc[0]
     assert overall["common_success_n"] == 1 and overall["diff_mean"] == 90 - 100  # only task 0 / episode 0 succeeds in both
+
+
+def test_success_time_ideal_sync_waits_for_inference_real_time_waits_for_holds():
+    from qguided_rtc.analysis.metrics import success_time
+
+    # ideal sync (no scheduler columns): action = steps / hz, wait = inference time; failures are left out
+    e = pd.DataFrame({"success": [True, True, False], "n_steps": [100, 60, 280], "inference_time_s": [5.0, 3.0, 9.0]})
+    r = success_time(e, 20.0)
+    assert r["success_action_time_s_mean"] == 4.0 and r["success_wait_time_s_mean"] == 4.0
+    assert r["success_time_s_mean"] == 8.0 and r["success_time_basis"].startswith("ideal sync")
+    # delayed sync: the simulated clock already contains the holds; inference time overlapping motion is not a wait
+    e = pd.DataFrame({"success": [True], "n_steps": [140], "hold_steps": [40], "inference_time_s": [9.0],
+                      "execution_mode": ["delayed_sync"]})  # fmt: skip
+    r = success_time(e, 20.0)
+    assert (r["success_action_time_s_mean"], r["success_wait_time_s_mean"], r["success_time_s_mean"]) == (5.0, 2.0, 7.0)
+    assert r["success_time_basis"].startswith("real time")
+    # the scheduler's sync mode is ideal sync; no success -> N/A
+    e = pd.DataFrame({"success": [True], "n_steps": [40], "hold_steps": [0], "inference_time_s": [1.0], "execution_mode": ["sync"]})
+    assert success_time(e, 20.0)["success_time_s_mean"] == 3.0
+    assert np.isnan(success_time(e.assign(success=False), 20.0)["success_time_s_mean"])

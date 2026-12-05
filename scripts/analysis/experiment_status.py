@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""Progress and results of the LIBERO experiments in $QRTC_OUTPUT_ROOT: one read-only command, safe while sweeps run.
+
+  python scripts/analysis/experiment_status.py                         # overview: every experiment config with runs
+  python scripts/analysis/experiment_status.py EXP013                  # progress + results of every config of EXP013
+  python scripts/analysis/experiment_status.py exp002_baseline_horizon_sweep [--per-suite] [--paired] [--v100]
+Run it in the project environment (`source scripts/setup/env.sh`; `python3` is then the project's interpreter).
+
+Progress (per arm and suite): episodes of completed tasks / expected, from `tasks_completed.jsonl` (what every analysis
+module reads), and every running job: its task, the episodes done in that task with their running success rate (the
+tqdm line of the run's stderr.log), the GPU, and how long ago its log was written (`stale?` after 15 min).
+
+Results, from completed tasks only (an arm with fewer episodes than expected is marked `partial`):
+  SR %        success rate with its 95 % Wilson interval, overall and per suite
+  succ step   mean env steps to success (successful episodes)
+  succ time   mean success time of successful episodes = action time + inference wait time
+              (qguided_rtc.analysis.metrics.success_time; docs/experiment_protocol.md §7): under ideal sync the wait is
+              the episode's inference time (the simulator is paused), under the real-time modes it is the hold steps
+  latency     mean steady-state chunk latency; d = mean measured delay in steps where the scheduler measures it
+--per-suite   success time per suite as well
+--paired      every pair of arms on the episodes both have completed: successes, discordant pairs, exact McNemar p (raw,
+              no multiplicity correction; the experiment's analysis module reports the final tests)
+--v100        the success rate of the same arm in reports/tables/<EXP>_master_metrics.csv, the V100's record (two
+              machines side by side, never paired)
+Final tables, figures and statistics come from the experiment's analysis module (docs/handoff.md §5).
+"""
+
+import argparse
+import contextlib
+import io
+import json
+import os
+import re
+import sys
+import time
+from datetime import datetime
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+try:
+    import pandas as pd
+    import yaml
+
+    from qguided_rtc.analysis import metrics
+    from qguided_rtc.analysis.horizon_sweep import load_sweep, paired_comparisons, run_settings
+    from qguided_rtc.evaluation.sweep import completed_task_records, list_suite_tasks, method_runs, sweep_arms
+    from qguided_rtc.utils.config import load_experiment_config
+except ImportError as exc:
+    sys.exit(f"[status] run it in the project environment (source scripts/setup/env.sh): {exc}")
+
+SHORT = {"libero_spatial": "spatial", "libero_object": "object", "libero_goal": "goal", "libero_10": "long", "libero_90": "90"}
+STALE_S = 15 * 60
+TQDM = re.compile(r"Stepping through eval batches:\s*\d+%\|[^|]*\|\s*(\d+)/(\d+)[^\r\n]*?running_success_rate=([\d.]+)%")
+_SUITE_TASKS: dict[str, list[int]] = {}
+
+
+# ---------------------------------------------------------------------------------------------- configs
+def registry() -> dict:
+    return yaml.safe_load((REPO / "experiments" / "registry.yaml").read_text())["experiments"]
+
+
+def target_configs(target: str) -> list[Path]:
+    """An experiment id -> its experiment configs (registry); a config stem or path -> that config."""
+    if re.fullmatch(r"(?i)exp\d{3}", target):
+        entry = registry().get(target.upper())
+        if entry is None:
+            sys.exit(f"[status] {target.upper()} is not in experiments/registry.yaml")
+        paths = [REPO / c for c in entry.get("configs", []) if c.startswith("configs/experiment/")]
+        if not paths:
+            sys.exit(f"[status] {target.upper()} lists no experiment config in the registry")
+        return paths
+    path = Path(target) if target.endswith(".yaml") else REPO / "configs" / "experiment" / f"{target}.yaml"
+    if not path.exists():
+        sys.exit(f"[status] no config {path}")
+    return [path]
+
+
+def load_cfg(path: Path) -> dict:
+    cfg = load_experiment_config(path)
+    if "sweep" not in cfg:  # a single libero_eval run (e.g. EXP000): one arm, named after the method
+        cfg = {**cfg, "sweep": {"arms": [{"name": cfg["method"]["name"], "method": cfg["method"]["name"]}]}}
+    return cfg
+
+
+def expected_tasks(cfg: dict) -> dict[str, list[int]]:
+    """Task ids per suite that the config asks for (LeRobot applies `task_ids` to every listed suite)."""
+    suites, ids = cfg["eval"]["suites"], cfg["eval"]["task_ids"]
+    if ids is not None:
+        return {s: list(ids) for s in suites}
+    missing = [s for s in suites if s not in _SUITE_TASKS]
+    if missing:
+        with contextlib.redirect_stdout(io.StringIO()):  # the LIBERO benchmark prints its task order
+            found = list_suite_tasks(missing)
+        for t in found:
+            _SUITE_TASKS.setdefault(t["suite"], []).append(t["task_id"])
+    return {s: _SUITE_TASKS[s] for s in suites}
+
+
+# ---------------------------------------------------------------------------------------------- progress
+def _ago(seconds: float) -> str:
+    m = int(seconds // 60)
+    return f"{m // 60}h{m % 60:02d}m" if m >= 60 else f"{m}m"
+
+
+def running_jobs(cfg: dict, arms: list[str], tasks: dict[str, list[int]]) -> tuple[list[dict], list[dict]]:
+    """Runs of this config whose metadata says running (with their live progress), and runs that failed."""
+    running, failed = [], []
+    now = time.time()
+    for arm in arms:
+        for run_dir in method_runs(cfg, arm):
+            meta_path = run_dir / "metadata.json"
+            if not meta_path.exists():
+                continue
+            meta = json.loads(meta_path.read_text())
+            if meta.get("status") == "failed":
+                failed.append({"arm": arm, "run": run_dir.name, "error": str(meta.get("error"))[:120]})
+                continue
+            if meta.get("status") != "running":
+                continue
+            order = [(s, t) for s in meta["suites"] for t in (meta["task_ids"] if meta["task_ids"] is not None else tasks.get(s, []))]
+            done_file = run_dir / "tasks_completed.jsonl"
+            n_done = sum(1 for line in done_file.read_text().splitlines() if line.strip()) if done_file.exists() else 0
+            current = order[n_done] if n_done < len(order) else None
+            log = run_dir / "stderr.log"
+            match = None
+            if log.exists():
+                with open(log, "rb") as handle:
+                    handle.seek(max(0, log.stat().st_size - 200_000))
+                    found = TQDM.findall(handle.read().decode(errors="replace"))
+                    match = found[-1] if found else None
+            logs = [p.stat().st_mtime for p in (run_dir / "stderr.log", run_dir / "stdout.log") if p.exists()]
+            age = now - max(logs) if logs else float("nan")
+            running.append({
+                "arm": arm, "run": run_dir.name, "gpu": (meta.get("system", {}).get("devices") or {}).get("compute_physical_gpu"),
+                "tasks_done": n_done, "tasks": len(order), "current": current,
+                "episodes_done": int(match[0]) if match else 0, "episodes": int(match[1]) if match else cfg["eval"]["n_episodes"],
+                "running_sr": float(match[2]) if match else None, "age_s": age,
+                "elapsed_s": now - datetime.fromisoformat(meta["start_time"]).timestamp(),
+            })  # fmt: skip
+    return running, failed
+
+
+def progress(cfg: dict) -> dict:
+    arms = [a["name"] for a in sweep_arms(cfg)]
+    tasks = expected_tasks(cfg)
+    n_eps = cfg["eval"]["n_episodes"]
+    cells = {}
+    for arm in arms:
+        done = completed_task_records(cfg, arm)
+        for suite, ids in tasks.items():
+            cells[(arm, suite)] = (sum(1 for t in ids if (suite, t) in done) * n_eps, len(ids) * n_eps)
+    running, failed = running_jobs(cfg, arms, tasks)
+    has_runs = any(method_runs(cfg, a) for a in arms)
+    return {"arms": arms, "suites": list(tasks), "cells": cells, "running": running, "failed": failed, "has_runs": has_runs}
+
+
+def print_progress(cfg: dict, p: dict) -> None:
+    done = sum(c[0] for c in p["cells"].values())
+    total = sum(c[1] for c in p["cells"].values())
+    live = {(r["arm"], r["current"][0]) for r in p["running"] if r["current"]}
+    width = max(10, *(len(a) for a in p["arms"]))
+    print(f"progress: {done:,} / {total:,} episodes in completed tasks ({100 * done / total:.0f} %), "
+          f"{len(p['running'])} job(s) running, {len(p['failed'])} failed run(s)")  # fmt: skip
+    print(f"  {'arm':{width}s} " + " ".join(f"{SHORT.get(s, s):>12s}" for s in p["suites"]) + f" {'total':>12s}")
+    for arm in p["arms"]:
+        row = []
+        for s in p["suites"]:
+            n, exp = p["cells"][(arm, s)]
+            mark = " run" if (arm, s) in live else ("  ok" if n == exp else ("   -" if n == 0 else "    "))
+            row.append(f"{n:>4d}/{exp:<4d}{mark}")
+        n_arm = sum(p["cells"][(arm, s)][0] for s in p["suites"])
+        exp_arm = sum(p["cells"][(arm, s)][1] for s in p["suites"])
+        print(f"  {arm:{width}s} " + " ".join(f"{c:>12s}" for c in row) + f" {f'{n_arm}/{exp_arm}':>12s}")
+    for r in p["running"]:
+        stale = "  stale?" if r["age_s"] > STALE_S else ""
+        if r["current"]:
+            sr = f", running SR {r['running_sr']:.0f} %" if r["running_sr"] is not None else ""
+            what = (f"{r['current'][0]} task {r['current'][1]} (task {r['tasks_done'] + 1}/{r['tasks']}), "
+                    f"episode {r['episodes_done']}/{r['episodes']} done{sr}")  # fmt: skip
+        else:
+            what = f"all {r['tasks']} task(s) done, writing videos / records"
+        print(f"  running: {r['arm']} on GPU {r['gpu']}: {what}; log {_ago(r['age_s'])} ago, up {_ago(r['elapsed_s'])}{stale}")
+    for f in p["failed"]:
+        print(f"  failed run: {f['arm']} {f['run']}: {f['error']}")
+    print("  (ok = complete, run = a job is on it, - = not started; episodes of a running task count once the task ends)")
+
+
+# ---------------------------------------------------------------------------------------------- results
+def v100_success(cfg: dict, expected: dict[str, int]) -> dict[str, float]:
+    """V100 success rate of each arm, only where the V100 row has as many episodes as this config expects for the arm
+    (an experiment's master table is its main run: a verify config with the same arm names is a different design)."""
+    path = REPO / "reports" / "tables" / f"{cfg['experiment_id']}_master_metrics.csv"
+    if not path.exists():
+        return {}
+    df = pd.read_csv(path)
+    df = df[df["level"] == "overall"] if "level" in df else df
+    return {m: r for m, r, n in zip(df["method"], df["success_rate"], df["episodes"], strict=True) if expected.get(m) == int(n)}
+
+
+def _f(x: float, fmt: str = ".1f") -> str:
+    return "-" if x is None or pd.isna(x) else format(x, fmt)
+
+
+def print_results(cfg: dict, p: dict, args: argparse.Namespace) -> None:
+    ep, tk, sources = load_sweep(cfg)
+    if ep.empty:
+        print("results: no completed task yet")
+        return
+    settings = run_settings(sorted({u["run_dir"] for u in sources["used"]}))
+    hz, flow = settings["control_hz"], settings["num_steps"]
+    arms = [a for a in p["arms"] if a in set(ep["method"])]
+    ov = metrics.summarize(ep, tk, "overall", control_hz=hz, num_steps=flow).set_index("method")
+    su = metrics.summarize(ep, tk, "suite", control_hz=hz, num_steps=flow).set_index(["method", "suite"])
+    width = max(10, *(len(a) for a in arms))
+    expected = {a: sum(p["cells"][(a, s)][1] for s in p["suites"]) for a in arms}
+    ref = v100_success(cfg, expected) if args.v100 else {}
+    print(f"\nresults (completed tasks; control {hz:g} Hz):")
+    head = f"  {'arm':{width}s} {'n':>5s} {'SR %':>6s} {'95% CI':>13s} " + " ".join(f"{SHORT.get(s, s):>11s}" for s in p["suites"])
+    head += f" {'succ step':>9s} {'succ time s = action + wait':>28s} {'latency ms':>10s} {'d':>5s}" + (f" {'V100 SR %':>9s}" if args.v100 else "")
+    print(head)
+    bases = set()
+    for arm in arms:
+        o, e = ov.loc[arm], ep[ep["method"] == arm]
+        t = metrics.success_time(e, hz)
+        bases.add(t["success_time_basis"])
+        per = []
+        for s in p["suites"]:
+            per.append(f"{100 * su.loc[(arm, s), 'success_rate']:5.1f}/{int(su.loc[(arm, s), 'episodes']):<4d}" if (arm, s) in su.index else f"{'-':>10s}")
+        d = o.get("delay_actual_mean", float("nan"))
+        stime = f"{_f(t['success_time_s_mean'])} = {_f(t['success_action_time_s_mean'])} + {_f(t['success_wait_time_s_mean'])}"
+        line = (f"  {arm:{width}s} {int(o['episodes']):5d} {100 * o['success_rate']:6.1f} "
+                f"[{100 * o['success_rate_ci95_low']:4.1f}, {100 * o['success_rate_ci95_high']:4.1f}] " + " ".join(f"{c:>11s}" for c in per)
+                + f" {_f(o['success_step_mean'], '.0f'):>9s} {stime:>28s} {_f(o['latency_mean_ms'], '.0f'):>10s} {_f(d):>5s}")  # fmt: skip
+        if args.v100:
+            line += f" {_f(100 * ref[arm]) if arm in ref else '-':>9s}"
+        if int(o["episodes"]) < expected[arm]:
+            line += "  partial"
+        print(line)
+    print(f"  (suite cells: SR % / episodes; succ time: mean over successful episodes, {'; '.join(sorted(bases))})")
+    if args.per_suite:
+        print(f"\n  success time per suite, s = action + wait (successful episodes):")
+        print(f"  {'arm':{width}s} " + " ".join(f"{SHORT.get(s, s):>22s}" for s in p["suites"]))
+        for arm in arms:
+            cells = []
+            for s in p["suites"]:
+                t = metrics.success_time(ep[(ep["method"] == arm) & (ep["suite"] == s)], hz)
+                cells.append(f"{_f(t['success_time_s_mean'])} = {_f(t['success_action_time_s_mean'])} + {_f(t['success_wait_time_s_mean'])}")
+            print(f"  {arm:{width}s} " + " ".join(f"{c:>22s}" for c in cells))
+    if args.paired and len(arms) < 2:
+        print("\n  paired: needs two arms with completed tasks")
+    elif args.paired:
+        print("\n  paired (episodes both arms completed; raw exact McNemar p, no multiplicity correction):")
+        print(f"  {'pair':{2 * width + 4}s} {'pairs':>6s} {'SR a %':>7s} {'SR b %':>7s} {'Δ pp':>6s} {'b won':>6s} {'a won':>6s} {'p':>7s}")
+        keys = ["suite", "task_id", "episode_index"]
+        for i, a in enumerate(arms):
+            for b in arms[i + 1:]:
+                common = ep[ep["method"] == a][keys].merge(ep[ep["method"] == b][keys])
+                if common.empty:
+                    continue
+                sub = ep[ep["method"].isin([a, b])].merge(common)
+                r = paired_comparisons(sub, [a, b]).iloc[0]
+                print(f"  {a + ' -> ' + b:{2 * width + 4}s} {int(r['pairs']):6d} {100 * r['sr_from']:7.1f} {100 * r['sr_to']:7.1f} "
+                      f"{100 * r['sr_change']:+6.1f} {int(r['improved']):6d} {int(r['regressed']):6d} {r['mcnemar_p']:7.3f}")  # fmt: skip
+    if args.v100 and not ref:
+        print(f"  (--v100: no V100 row with this arm and episode count in reports/tables/{cfg['experiment_id']}_master_metrics.csv)")
+
+
+# ---------------------------------------------------------------------------------------------- main
+def header(path: Path, cfg: dict, p: dict) -> str:
+    n_tasks = sum(len(v) for v in expected_tasks(cfg).values())
+    return (f"== {cfg['experiment_id']}  {path.relative_to(REPO)}  run_tag {cfg['run_tag']}  "
+            f"{cfg['policy']['checkpoint']['repo_id']}  {len(p['arms'])} arm(s) x {n_tasks} task(s) x {cfg['eval']['n_episodes']} episodes")
+
+
+def overview() -> None:
+    print(f"[status] {datetime.now():%Y-%m-%d %H:%M}  output root {os.environ.get('QRTC_OUTPUT_ROOT', '(QRTC_OUTPUT_ROOT not set)')}")
+    for exp_id, entry in registry().items():
+        for c in (c for c in entry.get("configs", []) if c.startswith("configs/experiment/")):
+            path = REPO / c
+            if not path.exists():
+                continue
+            cfg = load_cfg(path)
+            if not any(method_runs(cfg, a["name"]) for a in sweep_arms(cfg)):
+                continue
+            p = progress(cfg)
+            done = sum(x[0] for x in p["cells"].values())
+            total = sum(x[1] for x in p["cells"].values())
+            if done == total:
+                state = "complete" + (f", {len(p['running'])} job(s) still writing videos" if p["running"] else "")
+            else:
+                state = f"{len(p['running'])} running" if p["running"] else "idle"
+            fails = f", {len(p['failed'])} failed run(s)" if p["failed"] else ""
+            print(f"  {exp_id}  {path.stem:42s} {done:6,d} / {total:<6,d} episodes ({100 * done / total:3.0f} %)  {state}{fails}")
+    print("  (details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
+
+
+def main() -> None:
+    cli = argparse.ArgumentParser(description=__doc__.splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    cli.add_argument("target", nargs="?", help="EXP### (every experiment config of it in the registry) or a config stem / path")
+    cli.add_argument("--per-suite", action="store_true", help="success time per suite")
+    cli.add_argument("--paired", action="store_true", help="paired comparison of every arm pair on common episodes")
+    cli.add_argument("--v100", action="store_true", help="the V100's success rate of the same arm (reports/tables)")
+    cli.add_argument("--progress-only", action="store_true", help="skip the results")
+    args = cli.parse_args()
+    if not args.target:
+        return overview()
+    for path in target_configs(args.target):
+        cfg = load_cfg(path)
+        p = progress(cfg)
+        print(header(path, cfg, p))
+        if not p["has_runs"]:
+            print("  no run yet\n")
+            continue
+        print_progress(cfg, p)
+        if not args.progress_only:
+            print_results(cfg, p, args)
+        print()
+
+
+if __name__ == "__main__":
+    main()
