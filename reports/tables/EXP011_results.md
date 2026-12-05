@@ -325,3 +325,20 @@ A rollout job is one condition on one suite: one process on one GPU. Later chunk
 | RTC β=10-S25 | Long | 2026-12-03 22:32 | 21 / 100 (-5) | 992 [960, 1062] | +16 | 20.51 (+0.34) | 0 / 59 / 33 / 8 | 21.34 | 9.1 |
 
 Exploratory (not part of the plan): over the 24 jobs with β ≠ 5, 15 have a higher median latency than the β = 5 job of their horizon and suite (mean difference +11.9 ms; mean delay +0.23 steps, from -0.80 to +1.40). Rank correlation between a job's difference in mean delay and its difference in successes from that β = 5 job: Spearman ρ = -0.38 (p = 0.070, unadjusted). β differs between these jobs as well, so this is not an estimate of the effect of the delay.
+
+## 15. End of failed episodes (exploratory)
+
+Not part of the plan. Per failed episode: standard deviation of the arm action norm (dimensions 0-5, normalised units) over its last 100 executed actions, hold steps left out. A rollout that keeps one motion going until the budget ends has a low value. Below 0.2: share of the failed episodes under a threshold set by hand (number of failed episodes in brackets). The number does not say why a rollout ends this way.
+
+| Condition | Failed episodes | Std of the arm action norm, last 100 actions: median [q25, q75] | Below 0.2: all % | Below 0.2: Spatial % | Below 0.2: Object % | Below 0.2: Goal % | Below 0.2: Long % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Naive-S10 | 246 | 0.565 [0.423, 0.714] | 5 (246) | 5 (65) | 12 (50) | 0 (51) | 4 (80) |
+| RTC β=1-S10 | 244 | 0.447 [0.276, 0.655] | 16 (244) | 15 (67) | 29 (49) | 8 (48) | 14 (80) |
+| RTC β=3-S10 | 233 | 0.380 [0.186, 0.585] | 27 (233) | 15 (59) | 67 (52) | 26 (46) | 9 (76) |
+| RTC β=5-S10 | 230 | 0.428 [0.218, 0.649] | 22 (230) | 7 (61) | 57 (51) | 12 (43) | 16 (75) |
+| RTC β=10-S10 | 230 | 0.493 [0.326, 0.670] | 13 (230) | 5 (61) | 42 (48) | 7 (46) | 7 (75) |
+| Naive-S25 | 261 | 0.559 [0.401, 0.694] | 4 (261) | 3 (68) | 11 (62) | 0 (50) | 2 (81) |
+| RTC β=1-S25 | 246 | 0.440 [0.227, 0.608] | 22 (246) | 19 (63) | 41 (56) | 16 (44) | 13 (83) |
+| RTC β=3-S25 | 226 | 0.381 [0.149, 0.587] | 31 (226) | 18 (57) | 69 (59) | 18 (38) | 15 (72) |
+| RTC β=5-S25 | 230 | 0.407 [0.199, 0.622] | 25 (230) | 13 (60) | 65 (54) | 14 (42) | 12 (74) |
+| RTC β=10-S25 | 238 | 0.484 [0.287, 0.657] | 17 (238) | 13 (63) | 43 (53) | 9 (43) | 8 (79) |

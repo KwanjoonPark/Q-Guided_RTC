@@ -289,3 +289,18 @@ A rollout job is one condition on one suite: one process on one GPU. Later chunk
 | RTC β=10-S25 | Long | 2026-12-03 20:40 | 0 / 2 (+0) | 977 [945, 1030] | -32 | 20.18 (-0.77) | 12 / 60 / 25 / 2 | 21.00 | 7.5 |
 
 Exploratory (not part of the plan): over the 24 jobs with β ≠ 5, 7 have a higher median latency than the β = 5 job of their horizon and suite (mean difference -12.5 ms; mean delay -0.30 steps, from -1.36 to +0.66). Rank correlation between a job's difference in mean delay and its difference in successes from that β = 5 job: Spearman ρ = +0.02 (p = 0.936, unadjusted). β differs between these jobs as well, so this is not an estimate of the effect of the delay.
+
+## 15. End of failed episodes (exploratory)
+
+Not part of the plan. Per failed episode: standard deviation of the arm action norm (dimensions 0-5, normalised units) over its last 100 executed actions, hold steps left out. A rollout that keeps one motion going until the budget ends has a low value. Below 0.2: share of the failed episodes under a threshold set by hand (number of failed episodes in brackets). The number does not say why a rollout ends this way.
+
+| Condition | Failed episodes | Std of the arm action norm, last 100 actions: median [q25, q75] | Below 0.2: all % | Below 0.2: Spatial % | Below 0.2: Object % | Below 0.2: Goal % | Below 0.2: Long % |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RTC β=1-S10 | 6 | 0.612 [0.468, 0.692] | 17 (6) | 0 (1) | 100 (1) | 0 (2) | 0 (2) |
+| RTC β=3-S10 | 5 | 0.684 [0.549, 0.716] | 0 (5) | 0 (1) | 0 (1) | 0 (1) | 0 (2) |
+| RTC β=5-S10 | 7 | 0.716 [0.455, 0.754] | 14 (7) | 0 (2) | 0 (1) | 0 (2) | 50 (2) |
+| RTC β=10-S10 | 5 | 0.693 [0.448, 0.746] | 20 (5) | 0 (2) | 100 (1) | – | 0 (2) |
+| RTC β=1-S25 | 5 | 0.690 [0.605, 0.705] | 0 (5) | 0 (1) | 0 (1) | 0 (1) | 0 (2) |
+| RTC β=3-S25 | 4 | 0.590 [0.556, 0.611] | 0 (4) | 0 (1) | 0 (1) | – | 0 (2) |
+| RTC β=5-S25 | 5 | 0.642 [0.564, 0.691] | 0 (5) | 0 (2) | 0 (1) | – | 0 (2) |
+| RTC β=10-S25 | 5 | 0.722 [0.563, 0.731] | 0 (5) | 0 (2) | 0 (1) | – | 0 (2) |
