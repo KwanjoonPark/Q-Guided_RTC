@@ -1,9 +1,14 @@
 #!/usr/bin/env python3
 """Progress and results of the LIBERO experiments in $QRTC_OUTPUT_ROOT: one read-only command, safe while sweeps run.
 
-  python scripts/analysis/experiment_status.py                         # overview: one row per arm of every config with runs
-  python scripts/analysis/experiment_status.py EXP013                  # progress + results of every config of EXP013
+  python scripts/analysis/experiment_status.py                         # overview: one row per full-benchmark arm
+  python scripts/analysis/experiment_status.py EXP013                  # progress + results of the configs of EXP013
   python scripts/analysis/experiment_status.py exp002_baseline_horizon_sweep [--per-suite] [--paired] [--v100]
+  python scripts/analysis/experiment_status.py [EXP011] --all          # also the runs of another size
+Shown by default: full-benchmark arms, i.e. 400 episodes per arm (the 40 tasks of the four LIBERO suites x 10 episodes).
+Configs of another size (verification and pilot runs of a few episodes, validation sweeps, small experiments) are left
+out of the overview and of an experiment's listing and counted in a footer; `--all` shows them, and so does naming the
+config itself. An experiment without any full-benchmark config is listed in full.
 Any python starts it: when the interpreter is not the project's (another environment is active in the shell, or the
 system python), the script runs itself again with this repository's `.venv/bin/python`. Paths come from
 `scripts/setup/env.sh`: when `QRTC_OUTPUT_ROOT` is not set, the script reads them from env.sh itself, so sourcing it
@@ -68,6 +73,7 @@ except ImportError as exc:
 SHORT = {"libero_spatial": "spatial", "libero_object": "object", "libero_goal": "goal", "libero_10": "long", "libero_90": "90"}
 SUITE_ORDER = ["libero_10", "libero_goal", "libero_object", "libero_spatial", "libero_90"]  # columns: long, goal, object, spatial
 STALE_S = 15 * 60
+MAIN_EPISODES = 400  # a full-benchmark arm: the 40 tasks of the four LIBERO suites x 10 episodes
 TQDM = re.compile(r"Stepping through eval batches:\s*\d+%\|[^|]*\|\s*(\d+)/(\d+)[^\r\n]*?running_success_rate=([\d.]+)%")
 _SUITE_TASKS: dict[str, list[int]] = {}
 
@@ -156,6 +162,16 @@ def running_jobs(cfg: dict, arms: list[str], tasks: dict[str, list[int]]) -> tup
                 "elapsed_s": now - datetime.fromisoformat(meta["start_time"]).timestamp(),
             })  # fmt: skip
     return running, failed
+
+
+def episodes_per_arm(cfg: dict) -> int:
+    """Episodes one arm of the config asks for (every arm of a config has the same tasks and episodes)."""
+    return sum(len(ids) for ids in expected_tasks(cfg).values()) * cfg["eval"]["n_episodes"]
+
+
+def is_main(cfg: dict) -> bool:
+    """A full-benchmark config; the others are verification, pilot and validation runs and small experiments."""
+    return episodes_per_arm(cfg) == MAIN_EPISODES
 
 
 def progress(cfg: dict) -> dict:
@@ -309,10 +325,12 @@ def arm_state(done: int, total: int, running: list[dict], failed: list[dict]) ->
     return state + (f", {len(failed)} failed run(s)" if failed else "")
 
 
-def overview() -> None:
-    """One row per arm of every experiment config that has runs (arms of one config share its episodes and seeds)."""
+def overview(show_all: bool = False) -> None:
+    """One row per arm of every full-benchmark config that has runs (arms of one config share its episodes and seeds);
+    with `show_all` the configs of another size as well."""
     print(f"[status] {datetime.now():%Y-%m-%d %H:%M}  output root {os.environ.get('QRTC_OUTPUT_ROOT', '(QRTC_OUTPUT_ROOT not set)')}")
     rows = []  # (exp id, config stem, arm, {suite: (done, expected)}, state)
+    hidden_arms, hidden_configs = 0, 0
     for exp_id, entry in registry().items():
         for c in (c for c in entry.get("configs", []) if c.startswith("configs/experiment/")):
             path = REPO / c
@@ -321,14 +339,22 @@ def overview() -> None:
             cfg = load_cfg(path)
             if not any(method_runs(cfg, a["name"]) for a in sweep_arms(cfg)):
                 continue
+            if not show_all and not is_main(cfg):
+                hidden_arms += sum(bool(method_runs(cfg, a["name"])) for a in sweep_arms(cfg))
+                hidden_configs += 1
+                continue
             p = progress(cfg)
             for arm in p["started"]:  # arms without any run directory are left out
                 per_suite = {suite: (*p["cells"][(arm, suite)], p["succ"][(arm, suite)]) for suite in p["suites"]}  # done, expected, successes
                 done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
                 state = arm_state(done, total, [r for r in p["running"] if r["arm"] == arm], [f for f in p["failed"] if f["arm"] == arm])
                 rows.append((exp_id, path.stem, arm, per_suite, state))
+    left_out = (f"  ({hidden_arms} arm(s) of {hidden_configs} config(s) with another size than {MAIN_EPISODES} episodes per arm are not shown: "
+                "verification, pilot and validation runs, small experiments; --all shows them)") if hidden_configs else ""  # fmt: skip
     if not rows:
-        print("  no run under the output root yet")
+        print("  no full-benchmark run under the output root yet" if hidden_configs else "  no run under the output root yet")
+        if left_out:
+            print(left_out)
         return
     suites = [s_ for s_ in SUITE_ORDER if any(s_ in r[3] for r in rows)]
     w_cfg, w_arm = max(len(r[1]) for r in rows), max(3, *(len(r[2]) for r in rows))
@@ -350,6 +376,8 @@ def overview() -> None:
     print("  (per suite: episodes of completed tasks / expected and their success rate; SR % over all completed episodes;")
     print("   * = in progress: the value covers only the tasks completed so far;")
     print("   long = libero_10; a partial arm's SR covers only its completed tasks. Details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
+    if left_out:
+        print(left_out)
 
 
 def main() -> None:
@@ -359,11 +387,17 @@ def main() -> None:
     cli.add_argument("--paired", action="store_true", help="paired comparison of every arm pair on common episodes")
     cli.add_argument("--v100", action="store_true", help="the V100's success rate of the same arm (reports/tables)")
     cli.add_argument("--progress-only", action="store_true", help="skip the results")
+    cli.add_argument("--all", action="store_true", help=f"also the configs with another size than {MAIN_EPISODES} episodes per arm (verification, pilot, validation, small experiments)")
     args = cli.parse_args()
     if not args.target:
-        return overview()
-    for path in target_configs(args.target):
-        cfg = load_cfg(path)
+        return overview(args.all)
+    configs = [(path, load_cfg(path)) for path in target_configs(args.target)]
+    main_configs = [c for c in configs if is_main(c[1])]
+    if not args.all and main_configs and len(main_configs) < len(configs):  # an experiment id: its full-benchmark configs
+        print(f"[status] not shown ({MAIN_EPISODES} episodes per arm only; --all or the config's name shows them): "
+              + ", ".join(path.stem for path, cfg in configs if not is_main(cfg)) + chr(10))  # fmt: skip
+        configs = main_configs
+    for path, cfg in configs:
         p = progress(cfg)
         print(header(path, cfg, p))
         if not p["has_runs"]:

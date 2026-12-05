@@ -19,3 +19,12 @@ def test_tqdm_line_of_a_running_task():
 
 def test_ago():
     assert status._ago(59) == "0m" and status._ago(61 * 60) == "1h01m"
+
+
+def test_full_benchmark_configs_are_told_from_runs_of_another_size():
+    suites = ["libero_spatial", "libero_object", "libero_goal", "libero_10"]
+    full = {"eval": {"suites": suites, "task_ids": list(range(10)), "n_episodes": 10}}  # 40 tasks x 10 episodes per arm
+    verify = {"eval": {"suites": suites, "task_ids": [0], "n_episodes": 2}}  # a verification run: 8 episodes per arm
+    assert status.episodes_per_arm(full) == status.MAIN_EPISODES == 400 and status.is_main(full)
+    assert status.episodes_per_arm(verify) == 8 and not status.is_main(verify)
+    assert not status.is_main({"eval": {"suites": suites[:1], "task_ids": list(range(10)), "n_episodes": 10}})  # one suite: 100
