@@ -32,9 +32,8 @@ Holm per family: beta against 5, the other beta pairs, naive async against every
 over tasks), the horizon effect dSR(beta) = SR(s = 10) - SR(s = 25) and its interaction with beta = 5, action continuity
 and RTC correction by region of the chunk (frozen / intermediate / new), guidance weight per flow step, real-time
 quantities (latency, delay, re-planning interval, late chunks, deadline misses, delay-estimate error, underflow, holds),
-chunk latency and delay per rollout job (one condition on one suite),
-chunk latency and delay per rollout job (one condition on one suite),
-chunk latency and delay per rollout job (one condition on one suite),
+chunk latency and delay per rollout job (one condition on one suite), the action variation at the end of failed
+episodes (exploratory),
 suite-level comparisons, the episodes only one of two betas solves, and from exp011_verify_fixed the same-input probe
 and the fixed-delay rollouts per beta.
 Outputs: reports/tables/EXP011_*.{md,csv,json}, reports/figures/EXP011_fig1-14 (+ _data.csv)
@@ -559,6 +558,29 @@ def job_latency_association(jobs: pd.DataFrame) -> dict:
                    delay_diff_min=float(g["delay_steps_mean_vs_beta5"].min()), delay_diff_max=float(g["delay_steps_mean_vs_beta5"].max()),
                    spearman_rho=float(rho), spearman_p=float(p))  # fmt: skip
     return out
+
+
+def failure_end_table(ep: pd.DataFrame, methods: list[str], window: int = 100, low: float = 0.2) -> pd.DataFrame:
+    """Exploratory, not part of the plan: how much the executed arm action still varies at the end of failed episodes. Per
+    failed episode, the standard deviation of the arm action norm (dimensions 0-5, normalised units) over its last `window`
+    executed actions (hold steps left out). `low_variation_share`: episodes below `low`, a threshold set by hand. A rollout
+    that keeps one motion going until the budget ends has a low value; the number does not say why it does."""
+    rows = []
+    failed = ep[~ep["success"].astype(bool) & ep["trajectory_path"].notna() & (ep["trajectory_path"] != "")]
+    for r in failed.itertuples():
+        with np.load(Path(r.run_dir) / r.trajectory_path, allow_pickle=True) as z:
+            tail = z["executed_actions_norm"][z["executed_source_chunk"] >= 0][-window:]
+        if len(tail) >= window // 2:
+            rows.append({"method": r.method, "suite": r.suite, "std": float(np.linalg.norm(tail[:, :6], axis=1).std())})
+    d, out = pd.DataFrame(rows, columns=["method", "suite", "std"]), []
+    for m in methods:
+        for scope in ("all", *SUITES):
+            g = d[(d["method"] == m) & ((d["suite"] == scope) | (scope == "all"))]["std"]
+            if len(g):
+                out.append({"method": m, "label": LABEL[m], **INFO[m], "scope": scope, "failed_episodes": int(len(g)), "end_action_std_median": float(g.median()),
+                            "end_action_std_q25": float(g.quantile(0.25)), "end_action_std_q75": float(g.quantile(0.75)),
+                            "low_variation_share": float((g < low).mean()), "window_actions": window, "low_threshold": low})  # fmt: skip
+    return pd.DataFrame(out)
 
 
 def transitions(ep: pd.DataFrame, methods: list[str]) -> pd.DataFrame:
@@ -1119,6 +1141,7 @@ def analyse(source: str, reports_dir: Path) -> None:
     cont, rt, wt = continuity_table(ep, chunks, methods), realtime_table(ep, chunks, master, methods), weights_table(steps, methods)
     jobs = job_latency_table(ep, chunks, methods)
     assoc = job_latency_association(jobs)
+    ends = failure_end_table(ep, methods)
     tr = transitions(ep, methods)
     counts = transition_counts(tr)
     probe, fixed = probe_tables(), fixed_delay_table()
@@ -1129,7 +1152,7 @@ def analyse(source: str, reports_dir: Path) -> None:
     task = ep.pivot_table(index=["suite", "task_id"], columns="method", values="success", aggfunc="sum").reindex(columns=methods).reset_index()
     for name, df in (("master_metrics", master), ("suite_success", suite), ("task_success", task), ("paired", pr), ("paired_time_constrained", pr_tc),
                      ("paired_by_suite", pr_suite), ("horizon_effect", hz), ("horizon_effect_time_constrained", hz_tc), ("continuity", cont),
-                     ("realtime", rt), ("latency_by_rollout_job", jobs), ("guidance_weight_by_step", wt), ("episode_outcomes_by_beta", tr), ("transition_counts", counts),
+                     ("realtime", rt), ("latency_by_rollout_job", jobs), ("failed_episode_end_motion", ends), ("guidance_weight_by_step", wt), ("episode_outcomes_by_beta", tr), ("transition_counts", counts),
                      ("adaptability_probe", None if probe is None else probe[1]), ("adaptability_probe_by_step", None if probe is None else probe[2]),
                      ("fixed_delay_rollouts", fixed), ("success_within_time", sr_t.reset_index())):  # fmt: skip
         if df is not None and len(df):
@@ -1224,6 +1247,13 @@ def analyse(source: str, reports_dir: Path) -> None:
                          f"{r['delay_steps_mean']:.2f}" + (f" ({r['delay_steps_mean_vs_beta5']:+.2f})" if pd.notna(r["delay_steps_mean_vs_beta5"]) and r["beta"] != REFERENCE_BETA else ""),
                          " / ".join(pc(r[k], ".0f") for k in ("delay_le19_share", "delay_20_share", "delay_21_share", "delay_ge22_share")),
                          F(r["d_est_mean"], ".2f"), pc(r["deadline_miss_rate"])] for _, r in jobs.iterrows()], ["l", "l", "l"] + ["r"] * 7)  # fmt: skip
+    ei = ends.set_index(["method", "scope"]) if len(ends) else ends
+    end_md = _md_table(["Condition", "Failed episodes", "Std of the arm action norm, last 100 actions: median [q25, q75]",
+                        *[f"Below 0.2: {x} %" for x in ("all", *[metrics.SUITE_LABELS[s] for s in SUITES])]],
+                       [[LABEL[m], str(int(ei.loc[(m, "all"), "failed_episodes"])),
+                         f"{ei.loc[(m, 'all'), 'end_action_std_median']:.3f} [{ei.loc[(m, 'all'), 'end_action_std_q25']:.3f}, {ei.loc[(m, 'all'), 'end_action_std_q75']:.3f}]",
+                         *[f"{pc(ei.loc[(m, s), 'low_variation_share'], '.0f')} ({int(ei.loc[(m, s), 'failed_episodes'])})" if (m, s) in ei.index else "–" for s in ("all", *SUITES)]]
+                        for m in methods if (m, "all") in ei.index], ["l"] + ["r"] * 7) if len(ends) else "no failed episode\n"  # fmt: skip
     pairing = integrity["pairing"]
     md = (f"# EXP011 — RTC guidance strength ablation: tables ({source})\n\n"
           "Generated by `python -m qguided_rtc.analysis.rtc_guidance_strength`. Base policy `HuggingFaceVLA/smolvla_libero`, RTC-Identity (LeRobot's "
@@ -1270,7 +1300,11 @@ def analyse(source: str, reports_dir: Path) -> None:
              f"the β = 5 job of their horizon and suite (mean difference {assoc['latency_median_diff_mean_ms']:+.1f} ms; mean delay {assoc['delay_diff_mean']:+.2f} steps, "
              f"from {assoc['delay_diff_min']:+.2f} to {assoc['delay_diff_max']:+.2f}). Rank correlation between a job's difference in mean delay and its difference in "
              f"successes from that β = 5 job: Spearman ρ = {assoc['spearman_rho']:+.2f} (p = {assoc['spearman_p']:.3f}, unadjusted). β differs between these "
-             "jobs as well, so this is not an estimate of the effect of the delay.\n"))  # fmt: skip
+             "jobs as well, so this is not an estimate of the effect of the delay.\n")
+          + "\n## 15. End of failed episodes (exploratory)\n\nNot part of the plan. Per failed episode: standard deviation of the arm action norm (dimensions 0-5, "
+          "normalised units) over its last 100 executed actions, hold steps left out. A rollout that keeps one motion going until the budget ends has a low "
+          "value. Below 0.2: share of the failed episodes under a threshold set by hand (number of failed episodes in brackets). The number does not say why "
+          "a rollout ends this way.\n\n" + end_md)  # fmt: skip
     Path(f"{tp}_results.md").write_text(md)
     made = figures(fp, {"master": master, "continuity": cont, "realtime": rt, "methods": methods, "ep": ep, "chunks": chunks, "curve": curve, "suite": suite,
                         "paired": pr, "horizon_effect": hz, "weights": wt, "jobs": jobs, "probe_summary": None if probe is None else probe[1],
@@ -1279,7 +1313,7 @@ def analyse(source: str, reports_dir: Path) -> None:
         "source": source, "conditions": methods, "joint_integrity": integrity, "master": master.to_dict("records"), "paired": pr.to_dict("records"),
         "paired_time_constrained": pr_tc.to_dict("records"), "horizon_effect": hz.to_dict("records"),
         "horizon_effect_time_constrained": hz_tc.to_dict("records"), "continuity": cont.to_dict("records"), "realtime": rt.to_dict("records"),
-        "latency_by_rollout_job": jobs.to_dict("records"), "latency_by_rollout_job_association": assoc, "transition_counts": counts.to_dict("records"), "adaptability_probe": None if probe is None else probe[1].to_dict("records"),
+        "latency_by_rollout_job": jobs.to_dict("records"), "latency_by_rollout_job_association": assoc, "failed_episode_end_motion": ends.to_dict("records"), "transition_counts": counts.to_dict("records"), "adaptability_probe": None if probe is None else probe[1].to_dict("records"),
         "fixed_delay_rollouts": None if fixed is None else fixed.to_dict("records")}, indent=2, default=str))  # fmt: skip
     print(f"[analysis] EXP011 tables -> {tp}_*; figures -> {made}")
 

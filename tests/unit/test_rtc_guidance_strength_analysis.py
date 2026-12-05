@@ -176,3 +176,16 @@ def test_job_latency_association_is_the_rank_correlation_of_delay_and_success_di
     a = R.job_latency_association(jobs)
     assert a["jobs"] == 5 and a["slower_than_beta5_job"] == 3  # the beta = 5 job itself is left out
     assert a["spearman_rho"] == pytest.approx(-1.0) and a["delay_diff_max"] == pytest.approx(0.6)
+
+
+def test_failure_end_table_measures_the_action_variation_at_the_end_of_failed_episodes(tmp_path):
+    rng = np.random.default_rng(0)
+    steady, moving = np.full((120, 7), 0.5), rng.normal(0.0, 1.0, (120, 7))
+    source = np.r_[np.full(10, -1), np.zeros(110, dtype=int)]  # ten hold steps, left out of the window
+    rows = []
+    for name, actions, success in (("steady", steady, False), ("moving", moving, False), ("solved", moving, True)):
+        np.savez(tmp_path / f"{name}.npz", executed_actions_norm=actions, executed_source_chunk=source)
+        rows.append({"method": "rtc_b10_s10", "suite": "libero_10", "success": success, "run_dir": str(tmp_path), "trajectory_path": f"{name}.npz"})
+    t = R.failure_end_table(pd.DataFrame(rows), ["rtc_b10_s10"]).set_index("scope")
+    assert list(t.index) == ["all", "libero_10"] and t.loc["all", "failed_episodes"] == 2  # the solved episode is not counted
+    assert t.loc["all", "low_variation_share"] == 0.5 and t.loc["all", "end_action_std_q25"] < 0.2 < t.loc["all", "end_action_std_q75"]
