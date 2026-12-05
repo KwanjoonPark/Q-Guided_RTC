@@ -58,6 +58,7 @@ except ImportError as exc:
     sys.exit(f"[status] run it in the project environment (source scripts/setup/env.sh): {exc}")
 
 SHORT = {"libero_spatial": "spatial", "libero_object": "object", "libero_goal": "goal", "libero_10": "long", "libero_90": "90"}
+SUITE_ORDER = ["libero_10", "libero_goal", "libero_object", "libero_spatial", "libero_90"]  # columns: long, goal, object, spatial
 STALE_S = 15 * 60
 TQDM = re.compile(r"Stepping through eval batches:\s*\d+%\|[^|]*\|\s*(\d+)/(\d+)[^\r\n]*?running_success_rate=([\d.]+)%")
 _SUITE_TASKS: dict[str, list[int]] = {}
@@ -160,7 +161,8 @@ def progress(cfg: dict) -> dict:
             cells[(arm, suite)] = (sum(1 for t in ids if (suite, t) in done) * n_eps, len(ids) * n_eps)
     running, failed = running_jobs(cfg, arms, tasks)
     has_runs = any(method_runs(cfg, a) for a in arms)
-    return {"arms": arms, "suites": list(tasks), "cells": cells, "running": running, "failed": failed, "has_runs": has_runs}
+    suites = sorted(tasks, key=lambda x: SUITE_ORDER.index(x) if x in SUITE_ORDER else len(SUITE_ORDER))
+    return {"arms": arms, "suites": suites, "cells": cells, "running": running, "failed": failed, "has_runs": has_runs}
 
 
 def print_progress(cfg: dict, p: dict) -> None:
@@ -283,6 +285,7 @@ def header(path: Path, cfg: dict, p: dict) -> str:
 
 def overview() -> None:
     print(f"[status] {datetime.now():%Y-%m-%d %H:%M}  output root {os.environ.get('QRTC_OUTPUT_ROOT', '(QRTC_OUTPUT_ROOT not set)')}")
+    rows = []
     for exp_id, entry in registry().items():
         for c in (c for c in entry.get("configs", []) if c.startswith("configs/experiment/")):
             path = REPO / c
@@ -292,15 +295,29 @@ def overview() -> None:
             if not any(method_runs(cfg, a["name"]) for a in sweep_arms(cfg)):
                 continue
             p = progress(cfg)
-            done = sum(x[0] for x in p["cells"].values())
-            total = sum(x[1] for x in p["cells"].values())
+            per_suite = {}
+            for suite in p["suites"]:
+                cells = [p["cells"][(arm, suite)] for arm in p["arms"]]
+                per_suite[suite] = (sum(c[0] for c in cells), sum(c[1] for c in cells))
+            done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
             if done == total:
                 state = "complete" + (f", {len(p['running'])} job(s) still writing videos" if p["running"] else "")
             else:
                 state = f"{len(p['running'])} running" if p["running"] else "idle"
-            fails = f", {len(p['failed'])} failed run(s)" if p["failed"] else ""
-            print(f"  {exp_id}  {path.stem:42s} {done:6,d} / {total:<6,d} episodes ({100 * done / total:3.0f} %)  {state}{fails}")
-    print("  (details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
+            if p["failed"]:
+                state += f", {len(p['failed'])} failed run(s)"
+            rows.append((exp_id, path.stem, per_suite, done, total, state))
+    if not rows:
+        print("  no run under the output root yet")
+        return
+    suites = [s_ for s_ in SUITE_ORDER if any(s_ in r[2] for r in rows)]
+    width = max(len(r[1]) for r in rows)
+    print(f"  {'exp':6s}  {'config':{width}s} " + " ".join(f"{SHORT.get(s_, s_):>9s}" for s_ in suites) + f" {'total':>11s} {'':5s}  state")
+    for exp_id, stem, per_suite, done, total, state in rows:
+        cells = [f"{per_suite[s_][0]}/{per_suite[s_][1]}" if s_ in per_suite else "-" for s_ in suites]
+        print(f"  {exp_id:6s}  {stem:{width}s} " + " ".join(f"{c:>9s}" for c in cells)
+              + f" {f'{done:,}/{total:,}':>11s} {f'{100 * done / total:.0f} %':>5s}  {state}")  # fmt: skip
+    print("  (episodes of completed tasks / expected, per suite: long = libero_10; details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
 
 
 def main() -> None:
