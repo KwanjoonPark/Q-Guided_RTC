@@ -96,6 +96,6 @@ experiments:
   EXP013:
     name: official_horizon_sweep
     description: "EXP002's design with the official checkpoint HuggingFaceVLA/smolvla_libero (D63): full LIBERO (40 tasks x 10 episodes) at execution horizon s = 50 / 25 / 10, ideal sync, base policy only, 256 x 256 rendering; A6000 server"
-    status: planned   # config and launcher committed 2026-12-04; not started (waits for the project lead's go-ahead)
+    status: running   # started 2026-12-05 23:20 on GPUs 4-7 of the A6000 server (project lead's go-ahead)
     configs: [configs/experiment/exp013_official_horizon_sweep.yaml, configs/method/base_s50.yaml, configs/method/base_s25.yaml, configs/method/base_s10.yaml, configs/policy/smolvla_hf_libero.yaml]
     readme: experiments/EXP013_official_horizon_sweep/README.md

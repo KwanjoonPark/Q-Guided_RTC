@@ -20,7 +20,7 @@ are) → the README of the experiment you are going to touch.
 | Experiments | EXP000, EXP002–EXP010 completed and reported; EXP001 only planned; **EXP011 running** (section 8) |
 | Episodes recorded | about 22,000 LIBERO rollouts under `outputs/` (26 GB on disk, most of it video) |
 | Hardware so far | NVIDIA DGX Station, 4 × Tesla V100 32 GB (`docs/environment.md` §1) |
-| A6000 server | 8 × RTX A6000 48 GB (`docs/environment.md` §5): environment set up and verified, latency measured, acceptance checks without `checkpoints/agf_official` done on 2026-12-03; EXP012 (CPU placement) done on 2026-12-04; EXP000 / EXP002 / EXP013 (ideal sync) prepared, not started (section 16) |
+| A6000 server | 8 × RTX A6000 48 GB (`docs/environment.md` §5): environment set up and verified, latency measured, acceptance checks without `checkpoints/agf_official` done on 2026-12-03; EXP012 (CPU placement) done on 2026-12-04; EXP000 / EXP002 / EXP013 (ideal sync) running since 2026-12-05 (section 16) |
 | Unit tests | `python -m pytest tests/unit -q` passes (CPU, about 10 s) |
 | Not in this repository | run outputs, checkpoints, model caches, the two extra environments, scratch code, the Kinetix work (section 2) |
 
@@ -445,8 +445,7 @@ Before the LIBERO study, a value-guided RTC ("VG-RTC") was built in the Kinetix 
 - The baseline designs (EXP000, EXP002, EXP006, EXP007) with the official checkpoint on the new server (section
   14.6): requested by the project lead on 2026-12-03, not specified in detail, not started.
 - A6000 server (section 16): `checkpoints/agf_official` to be copied, then the remaining acceptance checks (16.3);
-  ideal-sync runs (EXP000, EXP002, EXP013) prepared, waiting for the project lead's go-ahead; then the
-  measured-latency series (16.4).
+  ideal-sync runs (EXP000, EXP002, EXP013) running since 2026-12-05; then the measured-latency series (16.4).
 - EXP001 (the E0–E5 main comparison) was never specified in detail and never run.
 - Not done anywhere: a second seed; AGF M=1 in our pipeline; guidance on `lerobot/smolvla_libero` (needs critics
   trained for that model); a delay-matched control for QGF (QGF's delay without its guidance); soft masking;
@@ -674,7 +673,7 @@ With `--gate-only` the analysis writes one file, `<reports-dir>/tables/EXP009_ve
   physical core per job, and by the rule fixed beforehand pinning was not adopted (D65, K65,
   `experiments/EXP012_a6000_job_placement/README.md`). Median d under that load: 450 M 7 (naive) / 8 (RTC-Identity),
   605 M 13 / 14.
-- **Order:** EXP012 (done) → ideal-sync runs (prepared, not started; waiting for the project lead's go-ahead: EXP000
+- **Order:** EXP012 (done) → ideal-sync runs (running since 2026-12-05 23:20 on the project lead's go-ahead: EXP000
   and EXP002 reproductions on GPUs 0–3, EXP013 = EXP002's design with the official checkpoint on GPUs 4–7;
   `scripts/experiments/run_exp000_exp002_exp013_ideal_sync.sh`, log to `outputs/A6000_ideal_sync_<time>.log`) →
   the measured-latency series.

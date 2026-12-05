@@ -829,4 +829,4 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   measured-latency series runs unpinned with 8 OpenMP threads per job, as every earlier run. A post-hoc check on the
   window in which all eight jobs ran (EXP012 README) does not change the outcome (605 M spread 13.4 vs 16.6 ms). Delay
   under the load of eight unpinned jobs (median d): 450 M 7 (naive) / 8 (RTC-Identity), 605 M 13 / 14. The ideal-sync
-  runs (EXP000, EXP002 reproductions, EXP013) are prepared to run unpinned; not started (waiting for the go-ahead).
+  runs (EXP000, EXP002 reproductions, EXP013) run unpinned; started on 2026-12-05 after the project lead's go-ahead.

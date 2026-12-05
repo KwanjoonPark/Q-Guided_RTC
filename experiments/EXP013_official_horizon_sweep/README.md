@@ -1,7 +1,6 @@
 # EXP013 — Execution-horizon sweep with the official checkpoint (EXP002's design), ideal sync
 
-**Status: planned (2026-12-04, A6000 server).** Config and launcher committed; not started (waits for the project
-lead's go-ahead). Results: TBD.
+**Status: running (since 2026-12-05 23:20, A6000 server, GPUs 4–7).** Results: TBD.
 
 ## Objective
 

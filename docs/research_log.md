@@ -546,3 +546,10 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
   reproductions of EXP000 (30 episodes) and EXP002 (1,200 episodes) with the V100's configs on GPUs 0–3; unpinned.
   The launch was refused by the session's permission check (a full benchmark needs an explicit go-ahead); waiting for
   the project lead.
+
+## 2026-12-05 — A6000 server: ideal-sync runs started
+
+- On the project lead's go-ahead, `scripts/experiments/run_exp000_exp002_exp013_ideal_sync.sh` started at 23:20: EXP013
+  (official checkpoint, 1,200 episodes) on GPUs 4–7; the reproductions of EXP000 (30 episodes) and EXP002 (1,200
+  episodes) with the V100's configs on GPUs 0–3; unpinned (EXP012). Log `outputs/A6000_ideal_sync_<time>.log`.
+  Results: TBD.
