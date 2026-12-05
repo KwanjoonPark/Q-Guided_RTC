@@ -160,9 +160,11 @@ def progress(cfg: dict) -> dict:
         for suite, ids in tasks.items():
             cells[(arm, suite)] = (sum(1 for t in ids if (suite, t) in done) * n_eps, len(ids) * n_eps)
     running, failed = running_jobs(cfg, arms, tasks)
-    has_runs = any(method_runs(cfg, a) for a in arms)
+    started = [a for a in arms if method_runs(cfg, a)]  # arms with at least one run directory; the others are not shown
+    has_runs = bool(started)
     suites = sorted(tasks, key=lambda x: SUITE_ORDER.index(x) if x in SUITE_ORDER else len(SUITE_ORDER))
-    return {"arms": arms, "suites": suites, "cells": cells, "running": running, "failed": failed, "has_runs": has_runs}
+    return {"arms": arms, "started": started, "suites": suites, "cells": cells, "running": running, "failed": failed,
+            "has_runs": has_runs}  # fmt: skip
 
 
 def print_progress(cfg: dict, p: dict) -> None:
@@ -173,7 +175,7 @@ def print_progress(cfg: dict, p: dict) -> None:
     print(f"progress: {done:,} / {total:,} episodes in completed tasks ({100 * done / total:.0f} %), "
           f"{len(p['running'])} job(s) running, {len(p['failed'])} failed run(s)")  # fmt: skip
     print(f"  {'arm':{width}s} " + " ".join(f"{SHORT.get(s, s):>12s}" for s in p["suites"]) + f" {'total':>12s}")
-    for arm in p["arms"]:
+    for arm in p["started"]:
         row = []
         for s in p["suites"]:
             n, exp = p["cells"][(arm, s)]
@@ -193,7 +195,10 @@ def print_progress(cfg: dict, p: dict) -> None:
         print(f"  running: {r['arm']} on GPU {r['gpu']}: {what}; log {_ago(r['age_s'])} ago, up {_ago(r['elapsed_s'])}{stale}")
     for f in p["failed"]:
         print(f"  failed run: {f['arm']} {f['run']}: {f['error']}")
-    print("  (ok = complete, run = a job is on it, - = not started; episodes of a running task count once the task ends)")
+    unstarted = [a for a in p["arms"] if a not in p["started"]]
+    if unstarted:
+        print(f"  arms without any run (not shown; counted in the total above): {', '.join(unstarted)}")
+    print("  (ok = complete, run = a job is on it, - = no episode yet; episodes of a running task count once the task ends)")
 
 
 # ---------------------------------------------------------------------------------------------- results
@@ -290,7 +295,7 @@ def arm_state(done: int, total: int, running: list[dict], failed: list[dict]) ->
     elif running:
         state = f"running on GPU {gpus}"
     else:
-        state = "not started" if done == 0 else "partial, no job running"
+        state = "no completed task, no job running" if done == 0 else "partial, no job running"
     return state + (f", {len(failed)} failed run(s)" if failed else "")
 
 
@@ -307,7 +312,7 @@ def overview() -> None:
             if not any(method_runs(cfg, a["name"]) for a in sweep_arms(cfg)):
                 continue
             p = progress(cfg)
-            for arm in p["arms"]:
+            for arm in p["started"]:  # arms without any run directory are left out
                 per_suite = {suite: p["cells"][(arm, suite)] for suite in p["suites"]}
                 done, total = sum(v[0] for v in per_suite.values()), sum(v[1] for v in per_suite.values())
                 state = arm_state(done, total, [r for r in p["running"] if r["arm"] == arm], [f for f in p["failed"] if f["arm"] == arm])
