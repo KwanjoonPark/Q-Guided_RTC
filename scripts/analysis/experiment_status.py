@@ -324,21 +324,23 @@ def overview() -> None:
         return
     suites = [s_ for s_ in SUITE_ORDER if any(s_ in r[3] for r in rows)]
     w_cfg, w_arm = max(len(r[1]) for r in rows), max(3, *(len(r[2]) for r in rows))
-    def cell(done: int, expected: int, successes: int) -> str:
-        return f"{done}/{expected} {f'{100 * successes / done:.0f}%' if done else '-':>4s}"
+    def cell(done: int, expected: int, successes: int) -> str:  # * = in progress: some, not all, tasks of the suite done
+        sr = f"{'*' if done < expected else ''}{100 * successes / done:.0f}%" if done else "-"
+        return f"{done}/{expected} {sr:>5s}"
 
-    print(f"  {'exp':6s}  {'config':{w_cfg}s}  {'arm':{w_arm}s} " + " ".join(f"{SHORT.get(s_, s_):>14s}" for s_ in suites)
-          + f" {'total':>11s} {'done':>5s} {'SR %':>6s}  state")  # fmt: skip
+    print(f"  {'exp':6s}  {'config':{w_cfg}s}  {'arm':{w_arm}s} " + " ".join(f"{SHORT.get(s_, s_):>15s}" for s_ in suites)
+          + f" {'total':>11s} {'done':>5s} {'SR %':>7s}  state")  # fmt: skip
     previous = None
     for exp_id, stem, arm, per_suite, state in rows:
         done, total, wins = (sum(v[i] for v in per_suite.values()) for i in range(3))
         cells = [cell(*per_suite[s_]) if s_ in per_suite else "-" for s_ in suites]
         same = (exp_id, stem) == previous
-        sr = f"{100 * wins / done:.1f}" if done else "-"
-        print(f"  {'' if same else exp_id:6s}  {'' if same else stem:{w_cfg}s}  {arm:{w_arm}s} " + " ".join(f"{c:>14s}" for c in cells)
-              + f" {f'{done:,}/{total:,}':>11s} {f'{100 * done / total:.0f}%':>5s} {sr:>6s}  {state}")  # fmt: skip
+        sr = f"{'*' if done < total else ''}{100 * wins / done:.1f}" if done else "-"
+        print(f"  {'' if same else exp_id:6s}  {'' if same else stem:{w_cfg}s}  {arm:{w_arm}s} " + " ".join(f"{c:>15s}" for c in cells)
+              + f" {f'{done:,}/{total:,}':>11s} {f'{100 * done / total:.0f}%':>5s} {sr:>7s}  {state}")  # fmt: skip
         previous = (exp_id, stem)
     print("  (per suite: episodes of completed tasks / expected and their success rate; SR % over all completed episodes;")
+    print("   * = in progress: the value covers only the tasks completed so far;")
     print("   long = libero_10; a partial arm's SR covers only its completed tasks. Details: python scripts/analysis/experiment_status.py <EXP id | config stem>)")
 
 
