@@ -2067,7 +2067,8 @@
       "d_est_mean": 21.166666666666668,
       "deadline_miss_rate": 0.16666666666666666,
       "latency_median_vs_beta5_ms": 6.986782886087894,
-      "delay_steps_mean_vs_beta5": 0.23412698412698418
+      "delay_steps_mean_vs_beta5": 0.23412698412698418,
+      "successes_vs_beta5": 1.0
     },
     {
       "method": "rtc_b1_s10",
@@ -2093,7 +2094,8 @@
       "d_est_mean": 21.473684210526315,
       "deadline_miss_rate": 0.21052631578947367,
       "latency_median_vs_beta5_ms": 33.84743817150593,
-      "delay_steps_mean_vs_beta5": 0.3659147869674193
+      "delay_steps_mean_vs_beta5": 0.3659147869674193,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b1_s10",
@@ -2119,7 +2121,8 @@
       "d_est_mean": 20.866666666666667,
       "deadline_miss_rate": 0.06666666666666667,
       "latency_median_vs_beta5_ms": -39.48655724525452,
-      "delay_steps_mean_vs_beta5": -0.6287356321839077
+      "delay_steps_mean_vs_beta5": -0.6287356321839077,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b1_s10",
@@ -2145,7 +2148,8 @@
       "d_est_mean": 20.653846153846153,
       "deadline_miss_rate": 0.057692307692307696,
       "latency_median_vs_beta5_ms": -27.39139273762703,
-      "delay_steps_mean_vs_beta5": -0.4992307692307705
+      "delay_steps_mean_vs_beta5": -0.4992307692307705,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b3_s10",
@@ -2171,7 +2175,8 @@
       "d_est_mean": 20.0,
       "deadline_miss_rate": 0.1111111111111111,
       "latency_median_vs_beta5_ms": -45.10529153048992,
-      "delay_steps_mean_vs_beta5": -0.7658730158730158
+      "delay_steps_mean_vs_beta5": -0.7658730158730158,
+      "successes_vs_beta5": 1.0
     },
     {
       "method": "rtc_b3_s10",
@@ -2197,7 +2202,8 @@
       "d_est_mean": 20.857142857142858,
       "deadline_miss_rate": 0.14285714285714285,
       "latency_median_vs_beta5_ms": 33.280663192272186,
-      "delay_steps_mean_vs_beta5": 0.09523809523809845
+      "delay_steps_mean_vs_beta5": 0.09523809523809845,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b3_s10",
@@ -2223,7 +2229,8 @@
       "d_est_mean": 20.681818181818183,
       "deadline_miss_rate": 0.13636363636363635,
       "latency_median_vs_beta5_ms": -40.597544983029366,
-      "delay_steps_mean_vs_beta5": -0.6347962382445154
+      "delay_steps_mean_vs_beta5": -0.6347962382445154,
+      "successes_vs_beta5": 1.0
     },
     {
       "method": "rtc_b3_s10",
@@ -2249,7 +2256,8 @@
       "d_est_mean": 21.173076923076923,
       "deadline_miss_rate": 0.07692307692307693,
       "latency_median_vs_beta5_ms": -13.924120925366879,
-      "delay_steps_mean_vs_beta5": -0.3453846153846172
+      "delay_steps_mean_vs_beta5": -0.3453846153846172,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s10",
@@ -2275,7 +2283,8 @@
       "d_est_mean": 21.214285714285715,
       "deadline_miss_rate": 0.10714285714285714,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s10",
@@ -2301,7 +2310,8 @@
       "d_est_mean": 21.285714285714285,
       "deadline_miss_rate": 0.14285714285714285,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s10",
@@ -2327,7 +2337,8 @@
       "d_est_mean": 21.482758620689655,
       "deadline_miss_rate": 0.13793103448275862,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s10",
@@ -2353,7 +2364,8 @@
       "d_est_mean": 21.28,
       "deadline_miss_rate": 0.06,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b10_s10",
@@ -2379,7 +2391,8 @@
       "d_est_mean": 20.714285714285715,
       "deadline_miss_rate": 0.07142857142857142,
       "latency_median_vs_beta5_ms": -24.99487344175577,
-      "delay_steps_mean_vs_beta5": -0.3928571428571459
+      "delay_steps_mean_vs_beta5": -0.3928571428571459,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b10_s10",
@@ -2405,7 +2418,8 @@
       "d_est_mean": 20.238095238095237,
       "deadline_miss_rate": 0.09523809523809523,
       "latency_median_vs_beta5_ms": -11.402418836951256,
-      "delay_steps_mean_vs_beta5": -0.5714285714285694
+      "delay_steps_mean_vs_beta5": -0.5714285714285694,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b10_s10",
@@ -2431,7 +2445,8 @@
       "d_est_mean": 19.928571428571427,
       "deadline_miss_rate": 0.14285714285714285,
       "latency_median_vs_beta5_ms": -71.46701216697693,
-      "delay_steps_mean_vs_beta5": -1.362068965517242
+      "delay_steps_mean_vs_beta5": -1.362068965517242,
+      "successes_vs_beta5": 2.0
     },
     {
       "method": "rtc_b10_s10",
@@ -2457,7 +2472,8 @@
       "d_est_mean": 21.41176470588235,
       "deadline_miss_rate": 0.058823529411764705,
       "latency_median_vs_beta5_ms": -2.17474065721035,
-      "delay_steps_mean_vs_beta5": -0.06823529411764895
+      "delay_steps_mean_vs_beta5": -0.06823529411764895,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b1_s25",
@@ -2483,7 +2499,8 @@
       "d_est_mean": 21.142857142857142,
       "deadline_miss_rate": 0.21428571428571427,
       "latency_median_vs_beta5_ms": 19.095986150205135,
-      "delay_steps_mean_vs_beta5": 0.4415584415584419
+      "delay_steps_mean_vs_beta5": 0.4415584415584419,
+      "successes_vs_beta5": 1.0
     },
     {
       "method": "rtc_b1_s25",
@@ -2509,7 +2526,8 @@
       "d_est_mean": 20.625,
       "deadline_miss_rate": 0.125,
       "latency_median_vs_beta5_ms": 15.562628395855427,
-      "delay_steps_mean_vs_beta5": 0.1875
+      "delay_steps_mean_vs_beta5": 0.1875,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b1_s25",
@@ -2535,7 +2553,8 @@
       "d_est_mean": 21.5,
       "deadline_miss_rate": 0.0625,
       "latency_median_vs_beta5_ms": -9.441200643777847,
-      "delay_steps_mean_vs_beta5": -0.3249999999999993
+      "delay_steps_mean_vs_beta5": -0.3249999999999993,
+      "successes_vs_beta5": -1.0
     },
     {
       "method": "rtc_b1_s25",
@@ -2561,7 +2580,8 @@
       "d_est_mean": 20.725,
       "deadline_miss_rate": 0.05,
       "latency_median_vs_beta5_ms": -35.42774356901646,
-      "delay_steps_mean_vs_beta5": -0.9250000000000007
+      "delay_steps_mean_vs_beta5": -0.9250000000000007,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b3_s25",
@@ -2587,7 +2607,8 @@
       "d_est_mean": 21.357142857142858,
       "deadline_miss_rate": 0.21428571428571427,
       "latency_median_vs_beta5_ms": 29.266564175486565,
-      "delay_steps_mean_vs_beta5": 0.6558441558441537
+      "delay_steps_mean_vs_beta5": 0.6558441558441537,
+      "successes_vs_beta5": 1.0
     },
     {
       "method": "rtc_b3_s25",
@@ -2613,7 +2634,8 @@
       "d_est_mean": 20.8125,
       "deadline_miss_rate": 0.125,
       "latency_median_vs_beta5_ms": -10.863841511309147,
-      "delay_steps_mean_vs_beta5": -0.0625
+      "delay_steps_mean_vs_beta5": -0.0625,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b3_s25",
@@ -2639,7 +2661,8 @@
       "d_est_mean": 20.8,
       "deadline_miss_rate": 0.1,
       "latency_median_vs_beta5_ms": -14.120847918093204,
-      "delay_steps_mean_vs_beta5": -0.1999999999999993
+      "delay_steps_mean_vs_beta5": -0.1999999999999993,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b3_s25",
@@ -2665,7 +2688,8 @@
       "d_est_mean": 21.075,
       "deadline_miss_rate": 0.075,
       "latency_median_vs_beta5_ms": -32.57343638688326,
-      "delay_steps_mean_vs_beta5": -0.875
+      "delay_steps_mean_vs_beta5": -0.875,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s25",
@@ -2691,7 +2715,8 @@
       "d_est_mean": 20.90909090909091,
       "deadline_miss_rate": 0.09090909090909091,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s25",
@@ -2717,7 +2742,8 @@
       "d_est_mean": 20.8125,
       "deadline_miss_rate": 0.125,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s25",
@@ -2743,7 +2769,8 @@
       "d_est_mean": 20.8,
       "deadline_miss_rate": 0.2,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_s25",
@@ -2769,7 +2796,8 @@
       "d_est_mean": 21.7,
       "deadline_miss_rate": 0.075,
       "latency_median_vs_beta5_ms": 0.0,
-      "delay_steps_mean_vs_beta5": 0.0
+      "delay_steps_mean_vs_beta5": 0.0,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b10_s25",
@@ -2795,7 +2823,8 @@
       "d_est_mean": 20.545454545454547,
       "deadline_miss_rate": 0.13636363636363635,
       "latency_median_vs_beta5_ms": 5.00732846558094,
-      "delay_steps_mean_vs_beta5": -0.045454545454546746
+      "delay_steps_mean_vs_beta5": -0.045454545454546746,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b10_s25",
@@ -2821,7 +2850,8 @@
       "d_est_mean": 20.625,
       "deadline_miss_rate": 0.125,
       "latency_median_vs_beta5_ms": -7.937783375382423,
-      "delay_steps_mean_vs_beta5": -0.0625
+      "delay_steps_mean_vs_beta5": -0.0625,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b10_s25",
@@ -2847,7 +2877,8 @@
       "d_est_mean": 20.5,
       "deadline_miss_rate": 0.3,
       "latency_median_vs_beta5_ms": -23.395957425236702,
-      "delay_steps_mean_vs_beta5": -0.5999999999999979
+      "delay_steps_mean_vs_beta5": -0.5999999999999979,
+      "successes_vs_beta5": 0.0
     },
     {
       "method": "rtc_b10_s25",
@@ -2873,9 +2904,20 @@
       "d_est_mean": 21.0,
       "deadline_miss_rate": 0.075,
       "latency_median_vs_beta5_ms": -32.39639662206173,
-      "delay_steps_mean_vs_beta5": -0.7749999999999986
+      "delay_steps_mean_vs_beta5": -0.7749999999999986,
+      "successes_vs_beta5": 0.0
     }
   ],
+  "latency_by_rollout_job_association": {
+    "jobs": 24,
+    "slower_than_beta5_job": 7,
+    "latency_median_diff_mean_ms": -12.485573689142862,
+    "delay_diff_mean": -0.29828676360653655,
+    "delay_diff_min": -1.362068965517242,
+    "delay_diff_max": 0.6558441558441537,
+    "spearman_rho": 0.017442549106085715,
+    "spearman_p": 0.9355255584405486
+  },
   "transition_counts": [
     {
       "horizon": 10,
