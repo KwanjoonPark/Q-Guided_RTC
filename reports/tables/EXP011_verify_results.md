@@ -132,7 +132,7 @@ Weight LeRobot applied (mean over the later chunks of the condition), flow time 
 
 ## 9. Real-time quantities
 
-Later chunks = every chunk after the first of an episode. Late chunk: d_actual > s. Deadline miss (RTC): d_actual > d_est, where d_est = min(max of the last 10 measured delays or the initial estimate 20, prefix length) is what RTC was given when the chunk was requested; denominator = all later chunks. Delay-estimate error: d_actual − d_est. Underflow: hold steps because the current chunk ran out. Inference / success: total inference time of the condition divided by its successes.
+Later chunks = every chunk after the first of an episode. Late chunk: d_actual > s. Deadline miss (RTC): d_actual > d_est, where d_est = min(max of the last 10 measured delays or the initial estimate 20, prefix length) is what RTC was given when the chunk was requested; denominator = all later chunks. Delay-estimate error: d_actual − d_est. Underflow: hold steps because the current chunk ran out. Inference / success: total inference time of the condition divided by its successes. Latency per rollout job: section 14.
 
 | Condition | Chunk latency mean / median / p95 ms | Delay d mean / median / p95 | Re-plan interval | Executed per chunk | Obs→action age | Late chunks d > s % | Deadline miss % (misses / later chunks) | d_actual − d_est mean (exact / early %) | d_est capped by prefix % | Underflow steps / ep (episodes %) | Hold steps / ep (ratio %) | Calls / ep | Inference / success s |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -248,3 +248,42 @@ The request schedule is the same for every β; too few episodes for success rate
 | rtc_b3_s25_d20 | 8 (4) | True | 28.2 | 0.518 | 0.513 | 0.212 / 0.776 / 0.769 | 0.522 | 0.133 |
 | rtc_b5_s25_d20 | 8 (3) | True | 27.6 | 0.470 | 0.509 | 0.148 / 0.739 / 0.736 | 0.708 | 0.152 |
 | rtc_b10_s25_d20 | 8 (3) | True | 27.4 | 0.498 | 0.522 | 0.032 / 0.688 / 0.688 | 0.993 | 0.180 |
+
+## 14. Chunk latency per rollout job
+
+A rollout job is one condition on one suite: one process on one GPU. Later chunks only; [p5, p95] is the spread inside the job. β = 5 and naive async are EXP010's jobs, run on another day. vs β = 5 job: median latency, or mean delay, minus that of the β = 5 job of the same horizon and suite; a difference there is a difference between two jobs and is not caused by β (the sampling cost does not depend on β). Delay d = ceil(latency x 20 Hz): 1,000 ms is the boundary between 20 and 21 steps.
+
+| Condition | Suite | Started | Successes | Latency median [p5, p95] ms | vs β = 5 job ms | Delay d mean (vs β = 5 job) | d ≤ 19 / 20 / 21 / ≥ 22 % | d_est mean | Deadline miss % |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| RTC β=1-S10 | Spatial | 2026-12-03 20:43 | 1 / 2 | 997 [949, 1077] | +7 | 20.56 (+0.23) | 11 / 39 / 39 / 11 | 21.17 | 16.7 |
+| RTC β=1-S10 | Object | 2026-12-03 20:44 | 1 / 2 | 1002 [950, 1076] | +34 | 20.84 (+0.37) | 5 / 37 / 32 / 26 | 21.47 | 21.1 |
+| RTC β=1-S10 | Goal | 2026-12-03 20:42 | 0 / 2 | 976 [954, 1029] | -39 | 20.23 (-0.63) | 3 / 70 / 27 / 0 | 20.87 | 6.7 |
+| RTC β=1-S10 | Long | 2026-12-03 20:37 | 0 / 2 | 964 [943, 1022] | -27 | 19.98 (-0.50) | 15 / 71 / 13 / 0 | 20.65 | 5.8 |
+| RTC β=3-S10 | Spatial | 2026-12-03 20:44 | 1 / 2 | 945 [927, 1016] | -45 | 19.56 (-0.77) | 56 / 33 / 11 / 0 | 20.00 | 11.1 |
+| RTC β=3-S10 | Object | 2026-12-03 20:44 | 1 / 2 | 1001 [967, 1040] | +33 | 20.57 (+0.10) | 0 / 48 / 48 / 5 | 20.86 | 14.3 |
+| RTC β=3-S10 | Goal | 2026-12-03 20:42 | 1 / 2 | 975 [945, 1032] | -41 | 20.23 (-0.63) | 14 / 55 / 27 / 5 | 20.68 | 13.6 |
+| RTC β=3-S10 | Long | 2026-12-03 20:37 | 0 / 2 | 978 [942, 1042] | -14 | 20.13 (-0.35) | 17 / 56 / 23 / 4 | 21.17 | 7.7 |
+| RTC β=5-S10 | Spatial | 2026-12-03 20:45 | 0 / 2 | 990 [956, 1039] | – | 20.32 | 0 / 71 / 25 / 4 | 21.21 | 10.7 |
+| RTC β=5-S10 | Object | 2026-12-03 20:45 | 1 / 2 | 968 [952, 1049] | – | 20.48 | 0 / 57 / 38 / 5 | 21.29 | 14.3 |
+| RTC β=5-S10 | Goal | 2026-12-03 20:42 | 0 / 2 | 1016 [979, 1079] | – | 20.86 | 0 / 31 / 52 / 17 | 21.48 | 13.8 |
+| RTC β=5-S10 | Long | 2026-12-03 20:37 | 0 / 2 | 992 [962, 1052] | – | 20.48 | 0 / 58 / 36 / 6 | 21.28 | 6.0 |
+| RTC β=10-S10 | Spatial | 2026-12-03 20:45 | 0 / 2 | 965 [935, 1030] | -25 | 19.93 (-0.39) | 25 / 61 / 11 / 4 | 20.71 | 7.1 |
+| RTC β=10-S10 | Object | 2026-12-03 20:46 | 1 / 2 | 957 [919, 1023] | -11 | 19.90 (-0.57) | 38 / 33 / 29 / 0 | 20.24 | 9.5 |
+| RTC β=10-S10 | Goal | 2026-12-03 20:42 | 2 / 2 | 944 [925, 1009] | -71 | 19.50 (-1.36) | 57 / 36 / 7 / 0 | 19.93 | 14.3 |
+| RTC β=10-S10 | Long | 2026-12-03 20:37 | 0 / 2 | 989 [965, 1056] | -2 | 20.41 (-0.07) | 0 / 67 / 27 / 6 | 21.41 | 5.9 |
+| RTC β=1-S25 | Spatial | 2026-12-03 20:48 | 1 / 2 | 1001 [956, 1063] | +19 | 20.71 (+0.44) | 0 / 50 / 29 / 21 | 21.14 | 21.4 |
+| RTC β=1-S25 | Object | 2026-12-03 20:48 | 1 / 2 | 996 [966, 1034] | +16 | 20.44 (+0.19) | 0 / 56 / 44 / 0 | 20.62 | 12.5 |
+| RTC β=1-S25 | Goal | 2026-12-03 20:47 | 1 / 2 | 995 [958, 1051] | -9 | 20.38 (-0.32) | 0 / 75 / 19 / 6 | 21.50 | 6.2 |
+| RTC β=1-S25 | Long | 2026-12-03 20:40 | 0 / 2 | 974 [935, 1014] | -35 | 20.02 (-0.93) | 15 / 68 / 18 / 0 | 20.73 | 5.0 |
+| RTC β=3-S25 | Spatial | 2026-12-03 20:48 | 1 / 2 | 1011 [976, 1093] | +29 | 20.93 (+0.66) | 0 / 29 / 50 / 21 | 21.36 | 21.4 |
+| RTC β=3-S25 | Object | 2026-12-03 20:48 | 1 / 2 | 970 [946, 1052] | -11 | 20.19 (-0.06) | 12 / 69 / 6 / 12 | 20.81 | 12.5 |
+| RTC β=3-S25 | Goal | 2026-12-03 20:47 | 2 / 2 | 990 [959, 1037] | -14 | 20.50 (-0.20) | 0 / 60 / 30 / 10 | 20.80 | 10.0 |
+| RTC β=3-S25 | Long | 2026-12-03 20:40 | 0 / 2 | 976 [946, 1029] | -33 | 20.07 (-0.88) | 18 / 60 / 20 / 2 | 21.07 | 7.5 |
+| RTC β=5-S25 | Spatial | 2026-12-03 20:49 | 0 / 2 | 982 [964, 1020] | – | 20.27 | 0 / 73 / 27 / 0 | 20.91 | 9.1 |
+| RTC β=5-S25 | Object | 2026-12-03 20:49 | 1 / 2 | 981 [962, 1039] | – | 20.25 | 0 / 75 / 25 / 0 | 20.81 | 12.5 |
+| RTC β=5-S25 | Goal | 2026-12-03 20:47 | 2 / 2 | 1004 [980, 1048] | – | 20.70 | 0 / 30 / 70 / 0 | 20.80 | 20.0 |
+| RTC β=5-S25 | Long | 2026-12-03 20:40 | 0 / 2 | 1009 [983, 1064] | – | 20.95 | 0 / 22 / 60 / 18 | 21.70 | 7.5 |
+| RTC β=10-S25 | Spatial | 2026-12-03 20:49 | 0 / 2 | 987 [948, 1046] | +5 | 20.23 (-0.05) | 14 / 50 / 36 / 0 | 20.55 | 13.6 |
+| RTC β=10-S25 | Object | 2026-12-03 20:50 | 1 / 2 | 973 [942, 1049] | -8 | 20.19 (-0.06) | 19 / 56 / 19 / 6 | 20.62 | 12.5 |
+| RTC β=10-S25 | Goal | 2026-12-03 20:47 | 2 / 2 | 981 [943, 1031] | -23 | 20.10 (-0.60) | 20 / 50 / 30 / 0 | 20.50 | 30.0 |
+| RTC β=10-S25 | Long | 2026-12-03 20:40 | 0 / 2 | 977 [945, 1030] | -32 | 20.18 (-0.77) | 12 / 60 / 25 / 2 | 21.00 | 7.5 |

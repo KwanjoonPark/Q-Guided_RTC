@@ -1,0 +1,1131 @@
+method,label,protocol,t_s,success_rate
+naive_s10,Naive-S10,naive,0.0,0.0
+naive_s10,Naive-S10,naive,0.25,0.0
+naive_s10,Naive-S10,naive,0.5,0.0
+naive_s10,Naive-S10,naive,0.75,0.0
+naive_s10,Naive-S10,naive,1.0,0.0
+naive_s10,Naive-S10,naive,1.25,0.0
+naive_s10,Naive-S10,naive,1.5,0.0
+naive_s10,Naive-S10,naive,1.75,0.0
+naive_s10,Naive-S10,naive,2.0,0.0
+naive_s10,Naive-S10,naive,2.25,0.0
+naive_s10,Naive-S10,naive,2.5,0.0
+naive_s10,Naive-S10,naive,2.75,0.0
+naive_s10,Naive-S10,naive,3.0,0.0
+naive_s10,Naive-S10,naive,3.25,0.0
+naive_s10,Naive-S10,naive,3.5,0.0
+naive_s10,Naive-S10,naive,3.75,0.0
+naive_s10,Naive-S10,naive,4.0,0.0
+naive_s10,Naive-S10,naive,4.25,0.0025
+naive_s10,Naive-S10,naive,4.5,0.0075
+naive_s10,Naive-S10,naive,4.75,0.0225
+naive_s10,Naive-S10,naive,5.0,0.04
+naive_s10,Naive-S10,naive,5.25,0.0775
+naive_s10,Naive-S10,naive,5.5,0.105
+naive_s10,Naive-S10,naive,5.75,0.1125
+naive_s10,Naive-S10,naive,6.0,0.1225
+naive_s10,Naive-S10,naive,6.25,0.135
+naive_s10,Naive-S10,naive,6.5,0.1475
+naive_s10,Naive-S10,naive,6.75,0.1625
+naive_s10,Naive-S10,naive,7.0,0.185
+naive_s10,Naive-S10,naive,7.25,0.21
+naive_s10,Naive-S10,naive,7.5,0.23
+naive_s10,Naive-S10,naive,7.75,0.2475
+naive_s10,Naive-S10,naive,8.0,0.2575
+naive_s10,Naive-S10,naive,8.25,0.295
+naive_s10,Naive-S10,naive,8.5,0.3025
+naive_s10,Naive-S10,naive,8.75,0.31
+naive_s10,Naive-S10,naive,9.0,0.315
+naive_s10,Naive-S10,naive,9.25,0.3175
+naive_s10,Naive-S10,naive,9.5,0.3225
+naive_s10,Naive-S10,naive,9.75,0.3275
+naive_s10,Naive-S10,naive,10.0,0.3275
+naive_s10,Naive-S10,naive,10.25,0.33
+naive_s10,Naive-S10,naive,10.5,0.335
+naive_s10,Naive-S10,naive,10.75,0.335
+naive_s10,Naive-S10,naive,11.0,0.34
+naive_s10,Naive-S10,naive,11.25,0.34
+naive_s10,Naive-S10,naive,11.5,0.345
+naive_s10,Naive-S10,naive,11.75,0.345
+naive_s10,Naive-S10,naive,12.0,0.35
+naive_s10,Naive-S10,naive,12.25,0.3525
+naive_s10,Naive-S10,naive,12.5,0.3575
+naive_s10,Naive-S10,naive,12.75,0.36
+naive_s10,Naive-S10,naive,13.0,0.3675
+naive_s10,Naive-S10,naive,13.25,0.3675
+naive_s10,Naive-S10,naive,13.5,0.3725
+naive_s10,Naive-S10,naive,13.75,0.3725
+naive_s10,Naive-S10,naive,14.0,0.3775
+naive_s10,Naive-S10,naive,14.25,0.3775
+naive_s10,Naive-S10,naive,14.5,0.3775
+naive_s10,Naive-S10,naive,14.75,0.3775
+naive_s10,Naive-S10,naive,15.0,0.3775
+naive_s10,Naive-S10,naive,15.25,0.3775
+naive_s10,Naive-S10,naive,15.5,0.3775
+naive_s10,Naive-S10,naive,15.75,0.3775
+naive_s10,Naive-S10,naive,16.0,0.3775
+naive_s10,Naive-S10,naive,16.25,0.3775
+naive_s10,Naive-S10,naive,16.5,0.38
+naive_s10,Naive-S10,naive,16.75,0.38
+naive_s10,Naive-S10,naive,17.0,0.38
+naive_s10,Naive-S10,naive,17.25,0.38
+naive_s10,Naive-S10,naive,17.5,0.38
+naive_s10,Naive-S10,naive,17.75,0.38
+naive_s10,Naive-S10,naive,18.0,0.38
+naive_s10,Naive-S10,naive,18.25,0.38
+naive_s10,Naive-S10,naive,18.5,0.38
+naive_s10,Naive-S10,naive,18.75,0.38
+naive_s10,Naive-S10,naive,19.0,0.38
+naive_s10,Naive-S10,naive,19.25,0.3825
+naive_s10,Naive-S10,naive,19.5,0.3825
+naive_s10,Naive-S10,naive,19.75,0.3825
+naive_s10,Naive-S10,naive,20.0,0.385
+naive_s10,Naive-S10,naive,20.25,0.385
+naive_s10,Naive-S10,naive,20.5,0.385
+naive_s10,Naive-S10,naive,20.75,0.385
+naive_s10,Naive-S10,naive,21.0,0.385
+naive_s10,Naive-S10,naive,21.25,0.385
+naive_s10,Naive-S10,naive,21.5,0.385
+naive_s10,Naive-S10,naive,21.75,0.385
+naive_s10,Naive-S10,naive,22.0,0.385
+naive_s10,Naive-S10,naive,22.25,0.385
+naive_s10,Naive-S10,naive,22.5,0.385
+naive_s10,Naive-S10,naive,22.75,0.385
+naive_s10,Naive-S10,naive,23.0,0.385
+naive_s10,Naive-S10,naive,23.25,0.385
+naive_s10,Naive-S10,naive,23.5,0.385
+naive_s10,Naive-S10,naive,23.75,0.385
+naive_s10,Naive-S10,naive,24.0,0.385
+naive_s10,Naive-S10,naive,24.25,0.385
+naive_s10,Naive-S10,naive,24.5,0.385
+naive_s10,Naive-S10,naive,24.75,0.385
+naive_s10,Naive-S10,naive,25.0,0.385
+naive_s10,Naive-S10,naive,25.25,0.385
+naive_s10,Naive-S10,naive,25.5,0.385
+naive_s10,Naive-S10,naive,25.75,0.385
+naive_s10,Naive-S10,naive,26.0,0.385
+naive_s10,Naive-S10,naive,26.25,0.385
+naive_s10,Naive-S10,naive,26.5,0.385
+naive_s10,Naive-S10,naive,26.75,0.385
+naive_s10,Naive-S10,naive,27.0,0.385
+naive_s10,Naive-S10,naive,27.25,0.385
+naive_s10,Naive-S10,naive,27.5,0.385
+naive_s10,Naive-S10,naive,27.75,0.385
+naive_s10,Naive-S10,naive,28.0,0.385
+rtc_b1_s10,RTC β=1-S10,rtc,0.0,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,0.25,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,0.5,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,0.75,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,1.0,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,1.25,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,1.5,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,1.75,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,2.0,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,2.25,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,2.5,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,2.75,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,3.0,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,3.25,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,3.5,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,3.75,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,4.0,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,4.25,0.0
+rtc_b1_s10,RTC β=1-S10,rtc,4.5,0.0075
+rtc_b1_s10,RTC β=1-S10,rtc,4.75,0.0225
+rtc_b1_s10,RTC β=1-S10,rtc,5.0,0.0325
+rtc_b1_s10,RTC β=1-S10,rtc,5.25,0.0625
+rtc_b1_s10,RTC β=1-S10,rtc,5.5,0.0875
+rtc_b1_s10,RTC β=1-S10,rtc,5.75,0.105
+rtc_b1_s10,RTC β=1-S10,rtc,6.0,0.12
+rtc_b1_s10,RTC β=1-S10,rtc,6.25,0.1325
+rtc_b1_s10,RTC β=1-S10,rtc,6.5,0.14
+rtc_b1_s10,RTC β=1-S10,rtc,6.75,0.155
+rtc_b1_s10,RTC β=1-S10,rtc,7.0,0.175
+rtc_b1_s10,RTC β=1-S10,rtc,7.25,0.1975
+rtc_b1_s10,RTC β=1-S10,rtc,7.5,0.2225
+rtc_b1_s10,RTC β=1-S10,rtc,7.75,0.245
+rtc_b1_s10,RTC β=1-S10,rtc,8.0,0.26
+rtc_b1_s10,RTC β=1-S10,rtc,8.25,0.285
+rtc_b1_s10,RTC β=1-S10,rtc,8.5,0.3
+rtc_b1_s10,RTC β=1-S10,rtc,8.75,0.3075
+rtc_b1_s10,RTC β=1-S10,rtc,9.0,0.3125
+rtc_b1_s10,RTC β=1-S10,rtc,9.25,0.3225
+rtc_b1_s10,RTC β=1-S10,rtc,9.5,0.33
+rtc_b1_s10,RTC β=1-S10,rtc,9.75,0.33
+rtc_b1_s10,RTC β=1-S10,rtc,10.0,0.335
+rtc_b1_s10,RTC β=1-S10,rtc,10.25,0.3425
+rtc_b1_s10,RTC β=1-S10,rtc,10.5,0.345
+rtc_b1_s10,RTC β=1-S10,rtc,10.75,0.35
+rtc_b1_s10,RTC β=1-S10,rtc,11.0,0.35
+rtc_b1_s10,RTC β=1-S10,rtc,11.25,0.35
+rtc_b1_s10,RTC β=1-S10,rtc,11.5,0.3525
+rtc_b1_s10,RTC β=1-S10,rtc,11.75,0.355
+rtc_b1_s10,RTC β=1-S10,rtc,12.0,0.36
+rtc_b1_s10,RTC β=1-S10,rtc,12.25,0.365
+rtc_b1_s10,RTC β=1-S10,rtc,12.5,0.365
+rtc_b1_s10,RTC β=1-S10,rtc,12.75,0.3675
+rtc_b1_s10,RTC β=1-S10,rtc,13.0,0.3675
+rtc_b1_s10,RTC β=1-S10,rtc,13.25,0.3725
+rtc_b1_s10,RTC β=1-S10,rtc,13.5,0.3725
+rtc_b1_s10,RTC β=1-S10,rtc,13.75,0.375
+rtc_b1_s10,RTC β=1-S10,rtc,14.0,0.375
+rtc_b1_s10,RTC β=1-S10,rtc,14.25,0.375
+rtc_b1_s10,RTC β=1-S10,rtc,14.5,0.375
+rtc_b1_s10,RTC β=1-S10,rtc,14.75,0.375
+rtc_b1_s10,RTC β=1-S10,rtc,15.0,0.375
+rtc_b1_s10,RTC β=1-S10,rtc,15.25,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,15.5,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,15.75,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,16.0,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,16.25,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,16.5,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,16.75,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,17.0,0.3775
+rtc_b1_s10,RTC β=1-S10,rtc,17.25,0.38
+rtc_b1_s10,RTC β=1-S10,rtc,17.5,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,17.75,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,18.0,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,18.25,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,18.5,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,18.75,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,19.0,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,19.25,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,19.5,0.3825
+rtc_b1_s10,RTC β=1-S10,rtc,19.75,0.3875
+rtc_b1_s10,RTC β=1-S10,rtc,20.0,0.3875
+rtc_b1_s10,RTC β=1-S10,rtc,20.25,0.3875
+rtc_b1_s10,RTC β=1-S10,rtc,20.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,20.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,21.0,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,21.25,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,21.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,21.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,22.0,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,22.25,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,22.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,22.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,23.0,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,23.25,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,23.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,23.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,24.0,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,24.25,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,24.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,24.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,25.0,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,25.25,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,25.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,25.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,26.0,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,26.25,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,26.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,26.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,27.0,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,27.25,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,27.5,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,27.75,0.39
+rtc_b1_s10,RTC β=1-S10,rtc,28.0,0.39
+rtc_b3_s10,RTC β=3-S10,rtc,0.0,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,0.25,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,0.5,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,0.75,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,1.0,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,1.25,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,1.5,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,1.75,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,2.0,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,2.25,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,2.5,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,2.75,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,3.0,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,3.25,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,3.5,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,3.75,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,4.0,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,4.25,0.0
+rtc_b3_s10,RTC β=3-S10,rtc,4.5,0.0025
+rtc_b3_s10,RTC β=3-S10,rtc,4.75,0.0275
+rtc_b3_s10,RTC β=3-S10,rtc,5.0,0.04
+rtc_b3_s10,RTC β=3-S10,rtc,5.25,0.075
+rtc_b3_s10,RTC β=3-S10,rtc,5.5,0.1125
+rtc_b3_s10,RTC β=3-S10,rtc,5.75,0.1225
+rtc_b3_s10,RTC β=3-S10,rtc,6.0,0.1475
+rtc_b3_s10,RTC β=3-S10,rtc,6.25,0.165
+rtc_b3_s10,RTC β=3-S10,rtc,6.5,0.1675
+rtc_b3_s10,RTC β=3-S10,rtc,6.75,0.1875
+rtc_b3_s10,RTC β=3-S10,rtc,7.0,0.195
+rtc_b3_s10,RTC β=3-S10,rtc,7.25,0.2275
+rtc_b3_s10,RTC β=3-S10,rtc,7.5,0.25
+rtc_b3_s10,RTC β=3-S10,rtc,7.75,0.27
+rtc_b3_s10,RTC β=3-S10,rtc,8.0,0.2875
+rtc_b3_s10,RTC β=3-S10,rtc,8.25,0.3075
+rtc_b3_s10,RTC β=3-S10,rtc,8.5,0.325
+rtc_b3_s10,RTC β=3-S10,rtc,8.75,0.335
+rtc_b3_s10,RTC β=3-S10,rtc,9.0,0.34
+rtc_b3_s10,RTC β=3-S10,rtc,9.25,0.34
+rtc_b3_s10,RTC β=3-S10,rtc,9.5,0.35
+rtc_b3_s10,RTC β=3-S10,rtc,9.75,0.3525
+rtc_b3_s10,RTC β=3-S10,rtc,10.0,0.3625
+rtc_b3_s10,RTC β=3-S10,rtc,10.25,0.3625
+rtc_b3_s10,RTC β=3-S10,rtc,10.5,0.3625
+rtc_b3_s10,RTC β=3-S10,rtc,10.75,0.365
+rtc_b3_s10,RTC β=3-S10,rtc,11.0,0.3675
+rtc_b3_s10,RTC β=3-S10,rtc,11.25,0.3675
+rtc_b3_s10,RTC β=3-S10,rtc,11.5,0.3675
+rtc_b3_s10,RTC β=3-S10,rtc,11.75,0.375
+rtc_b3_s10,RTC β=3-S10,rtc,12.0,0.3775
+rtc_b3_s10,RTC β=3-S10,rtc,12.25,0.38
+rtc_b3_s10,RTC β=3-S10,rtc,12.5,0.385
+rtc_b3_s10,RTC β=3-S10,rtc,12.75,0.39
+rtc_b3_s10,RTC β=3-S10,rtc,13.0,0.3975
+rtc_b3_s10,RTC β=3-S10,rtc,13.25,0.4
+rtc_b3_s10,RTC β=3-S10,rtc,13.5,0.4025
+rtc_b3_s10,RTC β=3-S10,rtc,13.75,0.4025
+rtc_b3_s10,RTC β=3-S10,rtc,14.0,0.4025
+rtc_b3_s10,RTC β=3-S10,rtc,14.25,0.4025
+rtc_b3_s10,RTC β=3-S10,rtc,14.5,0.4025
+rtc_b3_s10,RTC β=3-S10,rtc,14.75,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,15.0,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,15.25,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,15.5,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,15.75,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,16.0,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,16.25,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,16.5,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,16.75,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,17.0,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,17.25,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,17.5,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,17.75,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,18.0,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,18.25,0.405
+rtc_b3_s10,RTC β=3-S10,rtc,18.5,0.4075
+rtc_b3_s10,RTC β=3-S10,rtc,18.75,0.4075
+rtc_b3_s10,RTC β=3-S10,rtc,19.0,0.4075
+rtc_b3_s10,RTC β=3-S10,rtc,19.25,0.4075
+rtc_b3_s10,RTC β=3-S10,rtc,19.5,0.4075
+rtc_b3_s10,RTC β=3-S10,rtc,19.75,0.4075
+rtc_b3_s10,RTC β=3-S10,rtc,20.0,0.41
+rtc_b3_s10,RTC β=3-S10,rtc,20.25,0.41
+rtc_b3_s10,RTC β=3-S10,rtc,20.5,0.4125
+rtc_b3_s10,RTC β=3-S10,rtc,20.75,0.4125
+rtc_b3_s10,RTC β=3-S10,rtc,21.0,0.415
+rtc_b3_s10,RTC β=3-S10,rtc,21.25,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,21.5,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,21.75,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,22.0,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,22.25,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,22.5,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,22.75,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,23.0,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,23.25,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,23.5,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,23.75,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,24.0,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,24.25,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,24.5,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,24.75,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,25.0,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,25.25,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,25.5,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,25.75,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,26.0,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,26.25,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,26.5,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,26.75,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,27.0,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,27.25,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,27.5,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,27.75,0.4175
+rtc_b3_s10,RTC β=3-S10,rtc,28.0,0.4175
+rtc_s10,RTC β=5-S10,rtc,0.0,0.0
+rtc_s10,RTC β=5-S10,rtc,0.25,0.0
+rtc_s10,RTC β=5-S10,rtc,0.5,0.0
+rtc_s10,RTC β=5-S10,rtc,0.75,0.0
+rtc_s10,RTC β=5-S10,rtc,1.0,0.0
+rtc_s10,RTC β=5-S10,rtc,1.25,0.0
+rtc_s10,RTC β=5-S10,rtc,1.5,0.0
+rtc_s10,RTC β=5-S10,rtc,1.75,0.0
+rtc_s10,RTC β=5-S10,rtc,2.0,0.0
+rtc_s10,RTC β=5-S10,rtc,2.25,0.0
+rtc_s10,RTC β=5-S10,rtc,2.5,0.0
+rtc_s10,RTC β=5-S10,rtc,2.75,0.0
+rtc_s10,RTC β=5-S10,rtc,3.0,0.0
+rtc_s10,RTC β=5-S10,rtc,3.25,0.0
+rtc_s10,RTC β=5-S10,rtc,3.5,0.0
+rtc_s10,RTC β=5-S10,rtc,3.75,0.0
+rtc_s10,RTC β=5-S10,rtc,4.0,0.0
+rtc_s10,RTC β=5-S10,rtc,4.25,0.0
+rtc_s10,RTC β=5-S10,rtc,4.5,0.005
+rtc_s10,RTC β=5-S10,rtc,4.75,0.0275
+rtc_s10,RTC β=5-S10,rtc,5.0,0.0375
+rtc_s10,RTC β=5-S10,rtc,5.25,0.07
+rtc_s10,RTC β=5-S10,rtc,5.5,0.1075
+rtc_s10,RTC β=5-S10,rtc,5.75,0.1275
+rtc_s10,RTC β=5-S10,rtc,6.0,0.145
+rtc_s10,RTC β=5-S10,rtc,6.25,0.1525
+rtc_s10,RTC β=5-S10,rtc,6.5,0.165
+rtc_s10,RTC β=5-S10,rtc,6.75,0.1775
+rtc_s10,RTC β=5-S10,rtc,7.0,0.1925
+rtc_s10,RTC β=5-S10,rtc,7.25,0.225
+rtc_s10,RTC β=5-S10,rtc,7.5,0.235
+rtc_s10,RTC β=5-S10,rtc,7.75,0.245
+rtc_s10,RTC β=5-S10,rtc,8.0,0.2675
+rtc_s10,RTC β=5-S10,rtc,8.25,0.295
+rtc_s10,RTC β=5-S10,rtc,8.5,0.31
+rtc_s10,RTC β=5-S10,rtc,8.75,0.3325
+rtc_s10,RTC β=5-S10,rtc,9.0,0.3425
+rtc_s10,RTC β=5-S10,rtc,9.25,0.345
+rtc_s10,RTC β=5-S10,rtc,9.5,0.3525
+rtc_s10,RTC β=5-S10,rtc,9.75,0.355
+rtc_s10,RTC β=5-S10,rtc,10.0,0.3575
+rtc_s10,RTC β=5-S10,rtc,10.25,0.36
+rtc_s10,RTC β=5-S10,rtc,10.5,0.365
+rtc_s10,RTC β=5-S10,rtc,10.75,0.365
+rtc_s10,RTC β=5-S10,rtc,11.0,0.365
+rtc_s10,RTC β=5-S10,rtc,11.25,0.3675
+rtc_s10,RTC β=5-S10,rtc,11.5,0.3675
+rtc_s10,RTC β=5-S10,rtc,11.75,0.3725
+rtc_s10,RTC β=5-S10,rtc,12.0,0.375
+rtc_s10,RTC β=5-S10,rtc,12.25,0.385
+rtc_s10,RTC β=5-S10,rtc,12.5,0.3875
+rtc_s10,RTC β=5-S10,rtc,12.75,0.3925
+rtc_s10,RTC β=5-S10,rtc,13.0,0.4025
+rtc_s10,RTC β=5-S10,rtc,13.25,0.405
+rtc_s10,RTC β=5-S10,rtc,13.5,0.41
+rtc_s10,RTC β=5-S10,rtc,13.75,0.41
+rtc_s10,RTC β=5-S10,rtc,14.0,0.41
+rtc_s10,RTC β=5-S10,rtc,14.25,0.41
+rtc_s10,RTC β=5-S10,rtc,14.5,0.41
+rtc_s10,RTC β=5-S10,rtc,14.75,0.41
+rtc_s10,RTC β=5-S10,rtc,15.0,0.41
+rtc_s10,RTC β=5-S10,rtc,15.25,0.41
+rtc_s10,RTC β=5-S10,rtc,15.5,0.41
+rtc_s10,RTC β=5-S10,rtc,15.75,0.41
+rtc_s10,RTC β=5-S10,rtc,16.0,0.4125
+rtc_s10,RTC β=5-S10,rtc,16.25,0.4125
+rtc_s10,RTC β=5-S10,rtc,16.5,0.4125
+rtc_s10,RTC β=5-S10,rtc,16.75,0.4125
+rtc_s10,RTC β=5-S10,rtc,17.0,0.4125
+rtc_s10,RTC β=5-S10,rtc,17.25,0.4125
+rtc_s10,RTC β=5-S10,rtc,17.5,0.4125
+rtc_s10,RTC β=5-S10,rtc,17.75,0.415
+rtc_s10,RTC β=5-S10,rtc,18.0,0.415
+rtc_s10,RTC β=5-S10,rtc,18.25,0.415
+rtc_s10,RTC β=5-S10,rtc,18.5,0.415
+rtc_s10,RTC β=5-S10,rtc,18.75,0.4175
+rtc_s10,RTC β=5-S10,rtc,19.0,0.4175
+rtc_s10,RTC β=5-S10,rtc,19.25,0.4175
+rtc_s10,RTC β=5-S10,rtc,19.5,0.4175
+rtc_s10,RTC β=5-S10,rtc,19.75,0.4175
+rtc_s10,RTC β=5-S10,rtc,20.0,0.4175
+rtc_s10,RTC β=5-S10,rtc,20.25,0.4175
+rtc_s10,RTC β=5-S10,rtc,20.5,0.42
+rtc_s10,RTC β=5-S10,rtc,20.75,0.42
+rtc_s10,RTC β=5-S10,rtc,21.0,0.42
+rtc_s10,RTC β=5-S10,rtc,21.25,0.42
+rtc_s10,RTC β=5-S10,rtc,21.5,0.4225
+rtc_s10,RTC β=5-S10,rtc,21.75,0.425
+rtc_s10,RTC β=5-S10,rtc,22.0,0.425
+rtc_s10,RTC β=5-S10,rtc,22.25,0.425
+rtc_s10,RTC β=5-S10,rtc,22.5,0.425
+rtc_s10,RTC β=5-S10,rtc,22.75,0.425
+rtc_s10,RTC β=5-S10,rtc,23.0,0.425
+rtc_s10,RTC β=5-S10,rtc,23.25,0.425
+rtc_s10,RTC β=5-S10,rtc,23.5,0.425
+rtc_s10,RTC β=5-S10,rtc,23.75,0.425
+rtc_s10,RTC β=5-S10,rtc,24.0,0.425
+rtc_s10,RTC β=5-S10,rtc,24.25,0.425
+rtc_s10,RTC β=5-S10,rtc,24.5,0.425
+rtc_s10,RTC β=5-S10,rtc,24.75,0.425
+rtc_s10,RTC β=5-S10,rtc,25.0,0.425
+rtc_s10,RTC β=5-S10,rtc,25.25,0.425
+rtc_s10,RTC β=5-S10,rtc,25.5,0.425
+rtc_s10,RTC β=5-S10,rtc,25.75,0.425
+rtc_s10,RTC β=5-S10,rtc,26.0,0.425
+rtc_s10,RTC β=5-S10,rtc,26.25,0.425
+rtc_s10,RTC β=5-S10,rtc,26.5,0.425
+rtc_s10,RTC β=5-S10,rtc,26.75,0.425
+rtc_s10,RTC β=5-S10,rtc,27.0,0.425
+rtc_s10,RTC β=5-S10,rtc,27.25,0.425
+rtc_s10,RTC β=5-S10,rtc,27.5,0.425
+rtc_s10,RTC β=5-S10,rtc,27.75,0.425
+rtc_s10,RTC β=5-S10,rtc,28.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,0.0,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,0.25,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,0.5,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,0.75,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,1.0,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,1.25,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,1.5,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,1.75,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,2.0,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,2.25,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,2.5,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,2.75,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,3.0,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,3.25,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,3.5,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,3.75,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,4.0,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,4.25,0.0
+rtc_b10_s10,RTC β=10-S10,rtc,4.5,0.0025
+rtc_b10_s10,RTC β=10-S10,rtc,4.75,0.025
+rtc_b10_s10,RTC β=10-S10,rtc,5.0,0.0375
+rtc_b10_s10,RTC β=10-S10,rtc,5.25,0.0675
+rtc_b10_s10,RTC β=10-S10,rtc,5.5,0.0975
+rtc_b10_s10,RTC β=10-S10,rtc,5.75,0.12
+rtc_b10_s10,RTC β=10-S10,rtc,6.0,0.13
+rtc_b10_s10,RTC β=10-S10,rtc,6.25,0.15
+rtc_b10_s10,RTC β=10-S10,rtc,6.5,0.155
+rtc_b10_s10,RTC β=10-S10,rtc,6.75,0.18
+rtc_b10_s10,RTC β=10-S10,rtc,7.0,0.1975
+rtc_b10_s10,RTC β=10-S10,rtc,7.25,0.215
+rtc_b10_s10,RTC β=10-S10,rtc,7.5,0.2375
+rtc_b10_s10,RTC β=10-S10,rtc,7.75,0.27
+rtc_b10_s10,RTC β=10-S10,rtc,8.0,0.2875
+rtc_b10_s10,RTC β=10-S10,rtc,8.25,0.31
+rtc_b10_s10,RTC β=10-S10,rtc,8.5,0.3325
+rtc_b10_s10,RTC β=10-S10,rtc,8.75,0.345
+rtc_b10_s10,RTC β=10-S10,rtc,9.0,0.3525
+rtc_b10_s10,RTC β=10-S10,rtc,9.25,0.355
+rtc_b10_s10,RTC β=10-S10,rtc,9.5,0.355
+rtc_b10_s10,RTC β=10-S10,rtc,9.75,0.36
+rtc_b10_s10,RTC β=10-S10,rtc,10.0,0.3675
+rtc_b10_s10,RTC β=10-S10,rtc,10.25,0.37
+rtc_b10_s10,RTC β=10-S10,rtc,10.5,0.3725
+rtc_b10_s10,RTC β=10-S10,rtc,10.75,0.3725
+rtc_b10_s10,RTC β=10-S10,rtc,11.0,0.375
+rtc_b10_s10,RTC β=10-S10,rtc,11.25,0.3775
+rtc_b10_s10,RTC β=10-S10,rtc,11.5,0.3775
+rtc_b10_s10,RTC β=10-S10,rtc,11.75,0.38
+rtc_b10_s10,RTC β=10-S10,rtc,12.0,0.38
+rtc_b10_s10,RTC β=10-S10,rtc,12.25,0.385
+rtc_b10_s10,RTC β=10-S10,rtc,12.5,0.3875
+rtc_b10_s10,RTC β=10-S10,rtc,12.75,0.39
+rtc_b10_s10,RTC β=10-S10,rtc,13.0,0.4025
+rtc_b10_s10,RTC β=10-S10,rtc,13.25,0.4075
+rtc_b10_s10,RTC β=10-S10,rtc,13.5,0.4075
+rtc_b10_s10,RTC β=10-S10,rtc,13.75,0.41
+rtc_b10_s10,RTC β=10-S10,rtc,14.0,0.41
+rtc_b10_s10,RTC β=10-S10,rtc,14.25,0.41
+rtc_b10_s10,RTC β=10-S10,rtc,14.5,0.4125
+rtc_b10_s10,RTC β=10-S10,rtc,14.75,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,15.0,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,15.25,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,15.5,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,15.75,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,16.0,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,16.25,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,16.5,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,16.75,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,17.0,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,17.25,0.415
+rtc_b10_s10,RTC β=10-S10,rtc,17.5,0.4175
+rtc_b10_s10,RTC β=10-S10,rtc,17.75,0.4175
+rtc_b10_s10,RTC β=10-S10,rtc,18.0,0.4175
+rtc_b10_s10,RTC β=10-S10,rtc,18.25,0.4175
+rtc_b10_s10,RTC β=10-S10,rtc,18.5,0.4175
+rtc_b10_s10,RTC β=10-S10,rtc,18.75,0.4175
+rtc_b10_s10,RTC β=10-S10,rtc,19.0,0.42
+rtc_b10_s10,RTC β=10-S10,rtc,19.25,0.42
+rtc_b10_s10,RTC β=10-S10,rtc,19.5,0.42
+rtc_b10_s10,RTC β=10-S10,rtc,19.75,0.42
+rtc_b10_s10,RTC β=10-S10,rtc,20.0,0.42
+rtc_b10_s10,RTC β=10-S10,rtc,20.25,0.42
+rtc_b10_s10,RTC β=10-S10,rtc,20.5,0.42
+rtc_b10_s10,RTC β=10-S10,rtc,20.75,0.4225
+rtc_b10_s10,RTC β=10-S10,rtc,21.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,21.25,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,21.5,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,21.75,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,22.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,22.25,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,22.5,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,22.75,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,23.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,23.25,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,23.5,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,23.75,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,24.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,24.25,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,24.5,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,24.75,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,25.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,25.25,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,25.5,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,25.75,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,26.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,26.25,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,26.5,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,26.75,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,27.0,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,27.25,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,27.5,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,27.75,0.425
+rtc_b10_s10,RTC β=10-S10,rtc,28.0,0.425
+naive_s25,Naive-S25,naive,0.0,0.0
+naive_s25,Naive-S25,naive,0.25,0.0
+naive_s25,Naive-S25,naive,0.5,0.0
+naive_s25,Naive-S25,naive,0.75,0.0
+naive_s25,Naive-S25,naive,1.0,0.0
+naive_s25,Naive-S25,naive,1.25,0.0
+naive_s25,Naive-S25,naive,1.5,0.0
+naive_s25,Naive-S25,naive,1.75,0.0
+naive_s25,Naive-S25,naive,2.0,0.0
+naive_s25,Naive-S25,naive,2.25,0.0
+naive_s25,Naive-S25,naive,2.5,0.0
+naive_s25,Naive-S25,naive,2.75,0.0
+naive_s25,Naive-S25,naive,3.0,0.0
+naive_s25,Naive-S25,naive,3.25,0.0
+naive_s25,Naive-S25,naive,3.5,0.0
+naive_s25,Naive-S25,naive,3.75,0.0
+naive_s25,Naive-S25,naive,4.0,0.0
+naive_s25,Naive-S25,naive,4.25,0.0
+naive_s25,Naive-S25,naive,4.5,0.01
+naive_s25,Naive-S25,naive,4.75,0.0275
+naive_s25,Naive-S25,naive,5.0,0.0525
+naive_s25,Naive-S25,naive,5.25,0.08
+naive_s25,Naive-S25,naive,5.5,0.1025
+naive_s25,Naive-S25,naive,5.75,0.12
+naive_s25,Naive-S25,naive,6.0,0.1325
+naive_s25,Naive-S25,naive,6.25,0.1375
+naive_s25,Naive-S25,naive,6.5,0.1475
+naive_s25,Naive-S25,naive,6.75,0.1625
+naive_s25,Naive-S25,naive,7.0,0.19
+naive_s25,Naive-S25,naive,7.25,0.2175
+naive_s25,Naive-S25,naive,7.5,0.225
+naive_s25,Naive-S25,naive,7.75,0.24
+naive_s25,Naive-S25,naive,8.0,0.2575
+naive_s25,Naive-S25,naive,8.25,0.27
+naive_s25,Naive-S25,naive,8.5,0.275
+naive_s25,Naive-S25,naive,8.75,0.2775
+naive_s25,Naive-S25,naive,9.0,0.28
+naive_s25,Naive-S25,naive,9.25,0.28
+naive_s25,Naive-S25,naive,9.5,0.2825
+naive_s25,Naive-S25,naive,9.75,0.29
+naive_s25,Naive-S25,naive,10.0,0.295
+naive_s25,Naive-S25,naive,10.25,0.2975
+naive_s25,Naive-S25,naive,10.5,0.2975
+naive_s25,Naive-S25,naive,10.75,0.3
+naive_s25,Naive-S25,naive,11.0,0.3025
+naive_s25,Naive-S25,naive,11.25,0.3025
+naive_s25,Naive-S25,naive,11.5,0.305
+naive_s25,Naive-S25,naive,11.75,0.3075
+naive_s25,Naive-S25,naive,12.0,0.3125
+naive_s25,Naive-S25,naive,12.25,0.3175
+naive_s25,Naive-S25,naive,12.5,0.3225
+naive_s25,Naive-S25,naive,12.75,0.3225
+naive_s25,Naive-S25,naive,13.0,0.325
+naive_s25,Naive-S25,naive,13.25,0.3325
+naive_s25,Naive-S25,naive,13.5,0.3325
+naive_s25,Naive-S25,naive,13.75,0.3325
+naive_s25,Naive-S25,naive,14.0,0.335
+naive_s25,Naive-S25,naive,14.25,0.335
+naive_s25,Naive-S25,naive,14.5,0.335
+naive_s25,Naive-S25,naive,14.75,0.335
+naive_s25,Naive-S25,naive,15.0,0.335
+naive_s25,Naive-S25,naive,15.25,0.335
+naive_s25,Naive-S25,naive,15.5,0.3375
+naive_s25,Naive-S25,naive,15.75,0.3375
+naive_s25,Naive-S25,naive,16.0,0.3375
+naive_s25,Naive-S25,naive,16.25,0.3375
+naive_s25,Naive-S25,naive,16.5,0.3375
+naive_s25,Naive-S25,naive,16.75,0.3375
+naive_s25,Naive-S25,naive,17.0,0.3375
+naive_s25,Naive-S25,naive,17.25,0.3375
+naive_s25,Naive-S25,naive,17.5,0.3375
+naive_s25,Naive-S25,naive,17.75,0.3375
+naive_s25,Naive-S25,naive,18.0,0.3375
+naive_s25,Naive-S25,naive,18.25,0.3375
+naive_s25,Naive-S25,naive,18.5,0.3375
+naive_s25,Naive-S25,naive,18.75,0.3375
+naive_s25,Naive-S25,naive,19.0,0.3375
+naive_s25,Naive-S25,naive,19.25,0.3375
+naive_s25,Naive-S25,naive,19.5,0.3375
+naive_s25,Naive-S25,naive,19.75,0.3375
+naive_s25,Naive-S25,naive,20.0,0.34
+naive_s25,Naive-S25,naive,20.25,0.34
+naive_s25,Naive-S25,naive,20.5,0.34
+naive_s25,Naive-S25,naive,20.75,0.34
+naive_s25,Naive-S25,naive,21.0,0.34
+naive_s25,Naive-S25,naive,21.25,0.34
+naive_s25,Naive-S25,naive,21.5,0.34
+naive_s25,Naive-S25,naive,21.75,0.34
+naive_s25,Naive-S25,naive,22.0,0.34
+naive_s25,Naive-S25,naive,22.25,0.3425
+naive_s25,Naive-S25,naive,22.5,0.3425
+naive_s25,Naive-S25,naive,22.75,0.345
+naive_s25,Naive-S25,naive,23.0,0.345
+naive_s25,Naive-S25,naive,23.25,0.345
+naive_s25,Naive-S25,naive,23.5,0.345
+naive_s25,Naive-S25,naive,23.75,0.3475
+naive_s25,Naive-S25,naive,24.0,0.3475
+naive_s25,Naive-S25,naive,24.25,0.3475
+naive_s25,Naive-S25,naive,24.5,0.3475
+naive_s25,Naive-S25,naive,24.75,0.3475
+naive_s25,Naive-S25,naive,25.0,0.3475
+naive_s25,Naive-S25,naive,25.25,0.3475
+naive_s25,Naive-S25,naive,25.5,0.3475
+naive_s25,Naive-S25,naive,25.75,0.3475
+naive_s25,Naive-S25,naive,26.0,0.3475
+naive_s25,Naive-S25,naive,26.25,0.3475
+naive_s25,Naive-S25,naive,26.5,0.3475
+naive_s25,Naive-S25,naive,26.75,0.3475
+naive_s25,Naive-S25,naive,27.0,0.3475
+naive_s25,Naive-S25,naive,27.25,0.3475
+naive_s25,Naive-S25,naive,27.5,0.3475
+naive_s25,Naive-S25,naive,27.75,0.3475
+naive_s25,Naive-S25,naive,28.0,0.3475
+rtc_b1_s25,RTC β=1-S25,rtc,0.0,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,0.25,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,0.5,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,0.75,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,1.0,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,1.25,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,1.5,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,1.75,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,2.0,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,2.25,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,2.5,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,2.75,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,3.0,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,3.25,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,3.5,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,3.75,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,4.0,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,4.25,0.0
+rtc_b1_s25,RTC β=1-S25,rtc,4.5,0.0025
+rtc_b1_s25,RTC β=1-S25,rtc,4.75,0.0275
+rtc_b1_s25,RTC β=1-S25,rtc,5.0,0.035
+rtc_b1_s25,RTC β=1-S25,rtc,5.25,0.085
+rtc_b1_s25,RTC β=1-S25,rtc,5.5,0.1125
+rtc_b1_s25,RTC β=1-S25,rtc,5.75,0.1375
+rtc_b1_s25,RTC β=1-S25,rtc,6.0,0.145
+rtc_b1_s25,RTC β=1-S25,rtc,6.25,0.15
+rtc_b1_s25,RTC β=1-S25,rtc,6.5,0.1625
+rtc_b1_s25,RTC β=1-S25,rtc,6.75,0.1675
+rtc_b1_s25,RTC β=1-S25,rtc,7.0,0.2075
+rtc_b1_s25,RTC β=1-S25,rtc,7.25,0.2325
+rtc_b1_s25,RTC β=1-S25,rtc,7.5,0.255
+rtc_b1_s25,RTC β=1-S25,rtc,7.75,0.265
+rtc_b1_s25,RTC β=1-S25,rtc,8.0,0.2875
+rtc_b1_s25,RTC β=1-S25,rtc,8.25,0.31
+rtc_b1_s25,RTC β=1-S25,rtc,8.5,0.315
+rtc_b1_s25,RTC β=1-S25,rtc,8.75,0.325
+rtc_b1_s25,RTC β=1-S25,rtc,9.0,0.3275
+rtc_b1_s25,RTC β=1-S25,rtc,9.25,0.33
+rtc_b1_s25,RTC β=1-S25,rtc,9.5,0.3325
+rtc_b1_s25,RTC β=1-S25,rtc,9.75,0.3375
+rtc_b1_s25,RTC β=1-S25,rtc,10.0,0.34
+rtc_b1_s25,RTC β=1-S25,rtc,10.25,0.3425
+rtc_b1_s25,RTC β=1-S25,rtc,10.5,0.3425
+rtc_b1_s25,RTC β=1-S25,rtc,10.75,0.3425
+rtc_b1_s25,RTC β=1-S25,rtc,11.0,0.35
+rtc_b1_s25,RTC β=1-S25,rtc,11.25,0.35
+rtc_b1_s25,RTC β=1-S25,rtc,11.5,0.35
+rtc_b1_s25,RTC β=1-S25,rtc,11.75,0.35
+rtc_b1_s25,RTC β=1-S25,rtc,12.0,0.35
+rtc_b1_s25,RTC β=1-S25,rtc,12.25,0.3525
+rtc_b1_s25,RTC β=1-S25,rtc,12.5,0.355
+rtc_b1_s25,RTC β=1-S25,rtc,12.75,0.36
+rtc_b1_s25,RTC β=1-S25,rtc,13.0,0.3675
+rtc_b1_s25,RTC β=1-S25,rtc,13.25,0.3675
+rtc_b1_s25,RTC β=1-S25,rtc,13.5,0.3675
+rtc_b1_s25,RTC β=1-S25,rtc,13.75,0.3725
+rtc_b1_s25,RTC β=1-S25,rtc,14.0,0.3775
+rtc_b1_s25,RTC β=1-S25,rtc,14.25,0.38
+rtc_b1_s25,RTC β=1-S25,rtc,14.5,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,14.75,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,15.0,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,15.25,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,15.5,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,15.75,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,16.0,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,16.25,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,16.5,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,16.75,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,17.0,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,17.25,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,17.5,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,17.75,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,18.0,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,18.25,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,18.5,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,18.75,0.3825
+rtc_b1_s25,RTC β=1-S25,rtc,19.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,19.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,19.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,19.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,20.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,20.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,20.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,20.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,21.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,21.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,21.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,21.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,22.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,22.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,22.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,22.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,23.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,23.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,23.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,23.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,24.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,24.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,24.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,24.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,25.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,25.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,25.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,25.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,26.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,26.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,26.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,26.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,27.0,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,27.25,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,27.5,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,27.75,0.385
+rtc_b1_s25,RTC β=1-S25,rtc,28.0,0.385
+rtc_b3_s25,RTC β=3-S25,rtc,0.0,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,0.25,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,0.5,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,0.75,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,1.0,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,1.25,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,1.5,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,1.75,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,2.0,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,2.25,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,2.5,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,2.75,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,3.0,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,3.25,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,3.5,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,3.75,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,4.0,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,4.25,0.0
+rtc_b3_s25,RTC β=3-S25,rtc,4.5,0.0025
+rtc_b3_s25,RTC β=3-S25,rtc,4.75,0.0275
+rtc_b3_s25,RTC β=3-S25,rtc,5.0,0.055
+rtc_b3_s25,RTC β=3-S25,rtc,5.25,0.1
+rtc_b3_s25,RTC β=3-S25,rtc,5.5,0.13
+rtc_b3_s25,RTC β=3-S25,rtc,5.75,0.155
+rtc_b3_s25,RTC β=3-S25,rtc,6.0,0.1625
+rtc_b3_s25,RTC β=3-S25,rtc,6.25,0.1725
+rtc_b3_s25,RTC β=3-S25,rtc,6.5,0.185
+rtc_b3_s25,RTC β=3-S25,rtc,6.75,0.2025
+rtc_b3_s25,RTC β=3-S25,rtc,7.0,0.235
+rtc_b3_s25,RTC β=3-S25,rtc,7.25,0.2675
+rtc_b3_s25,RTC β=3-S25,rtc,7.5,0.295
+rtc_b3_s25,RTC β=3-S25,rtc,7.75,0.305
+rtc_b3_s25,RTC β=3-S25,rtc,8.0,0.3175
+rtc_b3_s25,RTC β=3-S25,rtc,8.25,0.34
+rtc_b3_s25,RTC β=3-S25,rtc,8.5,0.3425
+rtc_b3_s25,RTC β=3-S25,rtc,8.75,0.3525
+rtc_b3_s25,RTC β=3-S25,rtc,9.0,0.3525
+rtc_b3_s25,RTC β=3-S25,rtc,9.25,0.355
+rtc_b3_s25,RTC β=3-S25,rtc,9.5,0.36
+rtc_b3_s25,RTC β=3-S25,rtc,9.75,0.365
+rtc_b3_s25,RTC β=3-S25,rtc,10.0,0.365
+rtc_b3_s25,RTC β=3-S25,rtc,10.25,0.3675
+rtc_b3_s25,RTC β=3-S25,rtc,10.5,0.37
+rtc_b3_s25,RTC β=3-S25,rtc,10.75,0.37
+rtc_b3_s25,RTC β=3-S25,rtc,11.0,0.37
+rtc_b3_s25,RTC β=3-S25,rtc,11.25,0.3725
+rtc_b3_s25,RTC β=3-S25,rtc,11.5,0.3775
+rtc_b3_s25,RTC β=3-S25,rtc,11.75,0.38
+rtc_b3_s25,RTC β=3-S25,rtc,12.0,0.3825
+rtc_b3_s25,RTC β=3-S25,rtc,12.25,0.3925
+rtc_b3_s25,RTC β=3-S25,rtc,12.5,0.395
+rtc_b3_s25,RTC β=3-S25,rtc,12.75,0.4
+rtc_b3_s25,RTC β=3-S25,rtc,13.0,0.4075
+rtc_b3_s25,RTC β=3-S25,rtc,13.25,0.4125
+rtc_b3_s25,RTC β=3-S25,rtc,13.5,0.4175
+rtc_b3_s25,RTC β=3-S25,rtc,13.75,0.4175
+rtc_b3_s25,RTC β=3-S25,rtc,14.0,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,14.25,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,14.5,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,14.75,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,15.0,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,15.25,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,15.5,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,15.75,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,16.0,0.4225
+rtc_b3_s25,RTC β=3-S25,rtc,16.25,0.425
+rtc_b3_s25,RTC β=3-S25,rtc,16.5,0.425
+rtc_b3_s25,RTC β=3-S25,rtc,16.75,0.425
+rtc_b3_s25,RTC β=3-S25,rtc,17.0,0.425
+rtc_b3_s25,RTC β=3-S25,rtc,17.25,0.425
+rtc_b3_s25,RTC β=3-S25,rtc,17.5,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,17.75,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,18.0,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,18.25,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,18.5,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,18.75,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,19.0,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,19.25,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,19.5,0.4275
+rtc_b3_s25,RTC β=3-S25,rtc,19.75,0.43
+rtc_b3_s25,RTC β=3-S25,rtc,20.0,0.43
+rtc_b3_s25,RTC β=3-S25,rtc,20.25,0.43
+rtc_b3_s25,RTC β=3-S25,rtc,20.5,0.4325
+rtc_b3_s25,RTC β=3-S25,rtc,20.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,21.0,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,21.25,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,21.5,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,21.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,22.0,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,22.25,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,22.5,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,22.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,23.0,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,23.25,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,23.5,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,23.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,24.0,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,24.25,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,24.5,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,24.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,25.0,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,25.25,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,25.5,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,25.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,26.0,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,26.25,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,26.5,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,26.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,27.0,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,27.25,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,27.5,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,27.75,0.435
+rtc_b3_s25,RTC β=3-S25,rtc,28.0,0.435
+rtc_s25,RTC β=5-S25,rtc,0.0,0.0
+rtc_s25,RTC β=5-S25,rtc,0.25,0.0
+rtc_s25,RTC β=5-S25,rtc,0.5,0.0
+rtc_s25,RTC β=5-S25,rtc,0.75,0.0
+rtc_s25,RTC β=5-S25,rtc,1.0,0.0
+rtc_s25,RTC β=5-S25,rtc,1.25,0.0
+rtc_s25,RTC β=5-S25,rtc,1.5,0.0
+rtc_s25,RTC β=5-S25,rtc,1.75,0.0
+rtc_s25,RTC β=5-S25,rtc,2.0,0.0
+rtc_s25,RTC β=5-S25,rtc,2.25,0.0
+rtc_s25,RTC β=5-S25,rtc,2.5,0.0
+rtc_s25,RTC β=5-S25,rtc,2.75,0.0
+rtc_s25,RTC β=5-S25,rtc,3.0,0.0
+rtc_s25,RTC β=5-S25,rtc,3.25,0.0
+rtc_s25,RTC β=5-S25,rtc,3.5,0.0
+rtc_s25,RTC β=5-S25,rtc,3.75,0.0
+rtc_s25,RTC β=5-S25,rtc,4.0,0.0
+rtc_s25,RTC β=5-S25,rtc,4.25,0.0
+rtc_s25,RTC β=5-S25,rtc,4.5,0.0
+rtc_s25,RTC β=5-S25,rtc,4.75,0.0225
+rtc_s25,RTC β=5-S25,rtc,5.0,0.0425
+rtc_s25,RTC β=5-S25,rtc,5.25,0.085
+rtc_s25,RTC β=5-S25,rtc,5.5,0.1225
+rtc_s25,RTC β=5-S25,rtc,5.75,0.145
+rtc_s25,RTC β=5-S25,rtc,6.0,0.1525
+rtc_s25,RTC β=5-S25,rtc,6.25,0.1625
+rtc_s25,RTC β=5-S25,rtc,6.5,0.175
+rtc_s25,RTC β=5-S25,rtc,6.75,0.19
+rtc_s25,RTC β=5-S25,rtc,7.0,0.21
+rtc_s25,RTC β=5-S25,rtc,7.25,0.265
+rtc_s25,RTC β=5-S25,rtc,7.5,0.285
+rtc_s25,RTC β=5-S25,rtc,7.75,0.2925
+rtc_s25,RTC β=5-S25,rtc,8.0,0.305
+rtc_s25,RTC β=5-S25,rtc,8.25,0.33
+rtc_s25,RTC β=5-S25,rtc,8.5,0.34
+rtc_s25,RTC β=5-S25,rtc,8.75,0.35
+rtc_s25,RTC β=5-S25,rtc,9.0,0.35
+rtc_s25,RTC β=5-S25,rtc,9.25,0.3525
+rtc_s25,RTC β=5-S25,rtc,9.5,0.3525
+rtc_s25,RTC β=5-S25,rtc,9.75,0.3575
+rtc_s25,RTC β=5-S25,rtc,10.0,0.36
+rtc_s25,RTC β=5-S25,rtc,10.25,0.3625
+rtc_s25,RTC β=5-S25,rtc,10.5,0.365
+rtc_s25,RTC β=5-S25,rtc,10.75,0.3675
+rtc_s25,RTC β=5-S25,rtc,11.0,0.3675
+rtc_s25,RTC β=5-S25,rtc,11.25,0.3675
+rtc_s25,RTC β=5-S25,rtc,11.5,0.3675
+rtc_s25,RTC β=5-S25,rtc,11.75,0.37
+rtc_s25,RTC β=5-S25,rtc,12.0,0.3725
+rtc_s25,RTC β=5-S25,rtc,12.25,0.38
+rtc_s25,RTC β=5-S25,rtc,12.5,0.3875
+rtc_s25,RTC β=5-S25,rtc,12.75,0.39
+rtc_s25,RTC β=5-S25,rtc,13.0,0.3975
+rtc_s25,RTC β=5-S25,rtc,13.25,0.405
+rtc_s25,RTC β=5-S25,rtc,13.5,0.4075
+rtc_s25,RTC β=5-S25,rtc,13.75,0.4075
+rtc_s25,RTC β=5-S25,rtc,14.0,0.4075
+rtc_s25,RTC β=5-S25,rtc,14.25,0.4075
+rtc_s25,RTC β=5-S25,rtc,14.5,0.4075
+rtc_s25,RTC β=5-S25,rtc,14.75,0.4075
+rtc_s25,RTC β=5-S25,rtc,15.0,0.4075
+rtc_s25,RTC β=5-S25,rtc,15.25,0.4075
+rtc_s25,RTC β=5-S25,rtc,15.5,0.4075
+rtc_s25,RTC β=5-S25,rtc,15.75,0.4075
+rtc_s25,RTC β=5-S25,rtc,16.0,0.4075
+rtc_s25,RTC β=5-S25,rtc,16.25,0.4075
+rtc_s25,RTC β=5-S25,rtc,16.5,0.4075
+rtc_s25,RTC β=5-S25,rtc,16.75,0.4075
+rtc_s25,RTC β=5-S25,rtc,17.0,0.4075
+rtc_s25,RTC β=5-S25,rtc,17.25,0.41
+rtc_s25,RTC β=5-S25,rtc,17.5,0.41
+rtc_s25,RTC β=5-S25,rtc,17.75,0.41
+rtc_s25,RTC β=5-S25,rtc,18.0,0.41
+rtc_s25,RTC β=5-S25,rtc,18.25,0.41
+rtc_s25,RTC β=5-S25,rtc,18.5,0.41
+rtc_s25,RTC β=5-S25,rtc,18.75,0.41
+rtc_s25,RTC β=5-S25,rtc,19.0,0.41
+rtc_s25,RTC β=5-S25,rtc,19.25,0.41
+rtc_s25,RTC β=5-S25,rtc,19.5,0.41
+rtc_s25,RTC β=5-S25,rtc,19.75,0.41
+rtc_s25,RTC β=5-S25,rtc,20.0,0.415
+rtc_s25,RTC β=5-S25,rtc,20.25,0.415
+rtc_s25,RTC β=5-S25,rtc,20.5,0.4175
+rtc_s25,RTC β=5-S25,rtc,20.75,0.4175
+rtc_s25,RTC β=5-S25,rtc,21.0,0.42
+rtc_s25,RTC β=5-S25,rtc,21.25,0.42
+rtc_s25,RTC β=5-S25,rtc,21.5,0.42
+rtc_s25,RTC β=5-S25,rtc,21.75,0.42
+rtc_s25,RTC β=5-S25,rtc,22.0,0.42
+rtc_s25,RTC β=5-S25,rtc,22.25,0.42
+rtc_s25,RTC β=5-S25,rtc,22.5,0.42
+rtc_s25,RTC β=5-S25,rtc,22.75,0.4225
+rtc_s25,RTC β=5-S25,rtc,23.0,0.4225
+rtc_s25,RTC β=5-S25,rtc,23.25,0.4225
+rtc_s25,RTC β=5-S25,rtc,23.5,0.4225
+rtc_s25,RTC β=5-S25,rtc,23.75,0.4225
+rtc_s25,RTC β=5-S25,rtc,24.0,0.4225
+rtc_s25,RTC β=5-S25,rtc,24.25,0.425
+rtc_s25,RTC β=5-S25,rtc,24.5,0.425
+rtc_s25,RTC β=5-S25,rtc,24.75,0.425
+rtc_s25,RTC β=5-S25,rtc,25.0,0.425
+rtc_s25,RTC β=5-S25,rtc,25.25,0.425
+rtc_s25,RTC β=5-S25,rtc,25.5,0.425
+rtc_s25,RTC β=5-S25,rtc,25.75,0.425
+rtc_s25,RTC β=5-S25,rtc,26.0,0.425
+rtc_s25,RTC β=5-S25,rtc,26.25,0.425
+rtc_s25,RTC β=5-S25,rtc,26.5,0.425
+rtc_s25,RTC β=5-S25,rtc,26.75,0.425
+rtc_s25,RTC β=5-S25,rtc,27.0,0.425
+rtc_s25,RTC β=5-S25,rtc,27.25,0.425
+rtc_s25,RTC β=5-S25,rtc,27.5,0.425
+rtc_s25,RTC β=5-S25,rtc,27.75,0.425
+rtc_s25,RTC β=5-S25,rtc,28.0,0.425
+rtc_b10_s25,RTC β=10-S25,rtc,0.0,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,0.25,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,0.5,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,0.75,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,1.0,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,1.25,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,1.5,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,1.75,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,2.0,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,2.25,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,2.5,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,2.75,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,3.0,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,3.25,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,3.5,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,3.75,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,4.0,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,4.25,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,4.5,0.0
+rtc_b10_s25,RTC β=10-S25,rtc,4.75,0.0225
+rtc_b10_s25,RTC β=10-S25,rtc,5.0,0.0375
+rtc_b10_s25,RTC β=10-S25,rtc,5.25,0.0625
+rtc_b10_s25,RTC β=10-S25,rtc,5.5,0.1075
+rtc_b10_s25,RTC β=10-S25,rtc,5.75,0.1225
+rtc_b10_s25,RTC β=10-S25,rtc,6.0,0.1375
+rtc_b10_s25,RTC β=10-S25,rtc,6.25,0.1475
+rtc_b10_s25,RTC β=10-S25,rtc,6.5,0.1525
+rtc_b10_s25,RTC β=10-S25,rtc,6.75,0.17
+rtc_b10_s25,RTC β=10-S25,rtc,7.0,0.1925
+rtc_b10_s25,RTC β=10-S25,rtc,7.25,0.225
+rtc_b10_s25,RTC β=10-S25,rtc,7.5,0.2625
+rtc_b10_s25,RTC β=10-S25,rtc,7.75,0.27
+rtc_b10_s25,RTC β=10-S25,rtc,8.0,0.2775
+rtc_b10_s25,RTC β=10-S25,rtc,8.25,0.31
+rtc_b10_s25,RTC β=10-S25,rtc,8.5,0.3275
+rtc_b10_s25,RTC β=10-S25,rtc,8.75,0.3325
+rtc_b10_s25,RTC β=10-S25,rtc,9.0,0.3375
+rtc_b10_s25,RTC β=10-S25,rtc,9.25,0.3375
+rtc_b10_s25,RTC β=10-S25,rtc,9.5,0.3375
+rtc_b10_s25,RTC β=10-S25,rtc,9.75,0.3425
+rtc_b10_s25,RTC β=10-S25,rtc,10.0,0.3425
+rtc_b10_s25,RTC β=10-S25,rtc,10.25,0.345
+rtc_b10_s25,RTC β=10-S25,rtc,10.5,0.345
+rtc_b10_s25,RTC β=10-S25,rtc,10.75,0.345
+rtc_b10_s25,RTC β=10-S25,rtc,11.0,0.3525
+rtc_b10_s25,RTC β=10-S25,rtc,11.25,0.3525
+rtc_b10_s25,RTC β=10-S25,rtc,11.5,0.3575
+rtc_b10_s25,RTC β=10-S25,rtc,11.75,0.36
+rtc_b10_s25,RTC β=10-S25,rtc,12.0,0.36
+rtc_b10_s25,RTC β=10-S25,rtc,12.25,0.3675
+rtc_b10_s25,RTC β=10-S25,rtc,12.5,0.375
+rtc_b10_s25,RTC β=10-S25,rtc,12.75,0.38
+rtc_b10_s25,RTC β=10-S25,rtc,13.0,0.3825
+rtc_b10_s25,RTC β=10-S25,rtc,13.25,0.385
+rtc_b10_s25,RTC β=10-S25,rtc,13.5,0.3875
+rtc_b10_s25,RTC β=10-S25,rtc,13.75,0.39
+rtc_b10_s25,RTC β=10-S25,rtc,14.0,0.3925
+rtc_b10_s25,RTC β=10-S25,rtc,14.25,0.3925
+rtc_b10_s25,RTC β=10-S25,rtc,14.5,0.3925
+rtc_b10_s25,RTC β=10-S25,rtc,14.75,0.3925
+rtc_b10_s25,RTC β=10-S25,rtc,15.0,0.395
+rtc_b10_s25,RTC β=10-S25,rtc,15.25,0.395
+rtc_b10_s25,RTC β=10-S25,rtc,15.5,0.395
+rtc_b10_s25,RTC β=10-S25,rtc,15.75,0.395
+rtc_b10_s25,RTC β=10-S25,rtc,16.0,0.395
+rtc_b10_s25,RTC β=10-S25,rtc,16.25,0.395
+rtc_b10_s25,RTC β=10-S25,rtc,16.5,0.395
+rtc_b10_s25,RTC β=10-S25,rtc,16.75,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,17.0,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,17.25,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,17.5,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,17.75,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,18.0,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,18.25,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,18.5,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,18.75,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,19.0,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,19.25,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,19.5,0.3975
+rtc_b10_s25,RTC β=10-S25,rtc,19.75,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,20.0,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,20.25,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,20.5,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,20.75,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,21.0,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,21.25,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,21.5,0.4
+rtc_b10_s25,RTC β=10-S25,rtc,21.75,0.4025
+rtc_b10_s25,RTC β=10-S25,rtc,22.0,0.4025
+rtc_b10_s25,RTC β=10-S25,rtc,22.25,0.4025
+rtc_b10_s25,RTC β=10-S25,rtc,22.5,0.4025
+rtc_b10_s25,RTC β=10-S25,rtc,22.75,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,23.0,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,23.25,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,23.5,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,23.75,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,24.0,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,24.25,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,24.5,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,24.75,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,25.0,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,25.25,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,25.5,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,25.75,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,26.0,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,26.25,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,26.5,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,26.75,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,27.0,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,27.25,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,27.5,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,27.75,0.405
+rtc_b10_s25,RTC β=10-S25,rtc,28.0,0.405
