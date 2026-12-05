@@ -17,8 +17,8 @@ are) → the README of the experiment you are going to touch.
 | Item | State on 2026-12-03, 21:30 KST |
 |---|---|
 | Repository | `q-guided_rtc/`, branch `main`; remote `origin` = `https://github.com/KwanjoonPark/Q-Guided_RTC.git`, created by the project lead on 2026-12-03 for the move (`git log origin/main..main` lists what is not pushed) |
-| Experiments | EXP000, EXP002–EXP010 completed and reported; EXP001 only planned; **EXP011 running** (section 8) |
-| Episodes recorded | about 22,000 LIBERO rollouts under `outputs/` (26 GB on disk, most of it video) |
+| Experiments | EXP000, EXP002–EXP011 completed and reported on the V100 server (EXP011 on 2026-12-06, section 8); EXP001 only planned |
+| Episodes recorded | about 24,400 LIBERO rollouts under the V100 server's `outputs/` (29 GB on disk, most of it video) |
 | Hardware so far | NVIDIA DGX Station, 4 × Tesla V100 32 GB (`docs/environment.md` §1) |
 | A6000 server | 8 × RTX A6000 48 GB (`docs/environment.md` §5): environment set up and verified, latency measured, acceptance checks without `checkpoints/agf_official` done on 2026-12-03; EXP012 (CPU placement) done on 2026-12-04; EXP000 / EXP002 / EXP013 (ideal sync) running since 2026-12-05 (section 16) |
 | Unit tests | `python -m pytest tests/unit -q` passes (CPU, about 10 s) |
@@ -243,7 +243,7 @@ horizon. All of it was measured on the V100 server.
 | EXP008 | audit and reproduction of the official AGF release | official code, 4 tasks × 50 × {Vanilla, QGF, AGF M=1, AGF M=4} | 800 | official code `09ed9a9` | completed |
 | EXP009 | official QGF / AGF M=4 in our pipeline, ideal sync | 40 tasks × {Vanilla, QGF, AGF M=4}, s = 10 | 1,200 | `b34c08a`, `fd50891` | completed |
 | EXP010 | value guidance under real delay | 23 conditions: ideal sync, delayed sync, naive async, RTC-Identity × {–, QGF, AGF M=4} × s = 10 / 25, + delay-aligned hard mask | 9,200 | `837faef`, `2aa07d2`, `1f6bcc9` | completed |
-| EXP011 | does RTC's guidance strength explain the missing gain at s = 10 | RTC-Identity, max guidance weight β = 1 / 3 / 10 × s = 10 / 25 (β = 5 = EXP010) | 2,400 planned | `e20f49a` and later | **running** |
+| EXP011 | does RTC's guidance strength explain the missing gain at s = 10 | RTC-Identity, max guidance weight β = 1 / 3 / 10 × s = 10 / 25 (β = 5 = EXP010) | 2,400 | `e20f49a`, `bdccbdd`, `1617234` | completed |
 
 ### 7.1 Policy `lerobot/smolvla_libero` (450 M), chunk latency about 0.47 s on a V100 (d ≈ 10 steps)
 
@@ -294,51 +294,70 @@ What EXP010 established (`experiments/EXP010_guided_realtime_execution/README.md
 - QGF costs 250–350 ms per chunk. Where the robot waits this costs time; where it keeps moving, success falls. That
   the latency and not the guidance direction causes the fall is a hypothesis (no delay-matched control was run).
 
+EXP011 (RTC-Identity alone, max guidance weight β; β = 5 and naive async are EXP010's runs):
+
+| s | Naive async | β = 1 | β = 3 | β = 5 | β = 10 | SR(s = 10) − SR(s = 25) for β = 1 / 3 / 5 / 10 |
+|---:|---:|---:|---:|---:|---:|---|
+| 10 | 38.5 | 39.0 | 41.8 | 42.5 | 42.5 | +0.5 / −1.8 / 0.0 / +2.0 points, every interval includes 0 |
+| 25 | 34.8 | 38.5 | 43.5 | 42.5 | 40.5 | |
+
+What EXP011 established (`experiments/EXP011_rtc_guidance_strength_ablation/README.md`; section 8 below):
+
+- No β differs significantly from β = 5; lowering β does not raise success; the horizon effect does not depend on β.
+- β is a bound on a flow-time weight. Raising it tightens the frozen prefix (distance to the old plan 0.60 → 0.03 from
+  β = 1 to 10) but 3–5 % of the executed actions lie there, and the jump at a chunk switch does not fall above β = 3.
+- The latency level differs between rollout jobs (median 943–1,036 ms; 1,000 ms separates 20 from 21 delay steps).
+  The one significant comparison between two β (1 → 3 at s = 25) coincides with the slowest job. β and latency are
+  not separated for success.
+
 Reference latencies on a V100 with four jobs on the machine, mean per chunk: plain sampling 872–897 ms, RTC-Identity
 985 ms, + AGF M=4 989–1,032 ms, + QGF 1,199–1,255 ms.
 
-## 8. EXP011 — in progress
+## 8. EXP011 — completed (2026-12-06)
 
-Specification: `docs/decisions.md` D59; verification outcome: D60; plan: `experiments/EXP011_rtc_guidance_strength_ablation/README.md`.
+Specification: `docs/decisions.md` D59; verification outcome: D60; completion: D66; report:
+`experiments/EXP011_rtc_guidance_strength_ablation/README.md` (12 items, the four research questions answered in its
+section 14); tables `reports/tables/EXP011_results.md` (15 sections); figures `reports/figures/EXP011_fig1`–`fig14`.
 
 - Question: from s = 25 to s = 10 ideal sync and naive async gain and RTC does not. Is that related to the strength
-  of RTC's guidance? RTC's max guidance weight β is set to 1, 3, 10; β = 5 is EXP010's `rtc_s10` / `rtc_s25` and is
-  not run again; EXP010's naive async is the reference without RTC.
+  of RTC's guidance? RTC's max guidance weight β was set to 1, 3, 10; β = 5 is EXP010's `rtc_s10` / `rtc_s25` and
+  was not run again; EXP010's naive async is the reference without RTC.
+- Runs: pre-flight (12 checks), fixed-delay verify run (136 episodes), measured-latency verify run (64), main sweep
+  (2,400 episodes, 24 jobs, 2026-12-03 20:54 – 2026-12-04 03:14, none failed). All gates passed. The jobs record
+  `e20f49a` (4), `bdccbdd` (4) and `1617234` (16); between them only documents and the analysis package changed.
+- Answer: no. Success at β = 1 / 3 / 5 / 10 is 39.0 / 41.8 / 42.5 / 42.5 % (s = 10) and 38.5 / 43.5 / 42.5 / 40.5 %
+  (s = 25); nothing differs significantly from β = 5; ΔSR(β) = SR(s = 10) − SR(s = 25) is +0.5 / −1.8 / 0.0 / +2.0
+  points with every interval including 0. Lowering β lowers success, not significantly.
 - β is the upper bound of a flow-time dependent weight, min(β, ((1 − τ)² + τ²) / (τ(1 − τ))). With 10 flow steps
   β = 1 is the weight in all 10 steps, β = 3 in 5, β = 5 in 3, β = 10 in 1 (K60).
-- Done: code (`59ec6d2`, `4290d9c`), pre-flight on the real model (12 checks passed), fixed-delay verify run (gate
-  passed), measured-latency verify run (gate passed).
-- Running since 2026-12-03 20:54 on the V100 server: `scripts/experiments/run_exp011_main.sh` (24 jobs, 2,400
-  episodes, expected to end on 2026-12-04 between 03:30 and 04:00). Log:
-  `outputs/EXP011_scheduler_main_20261203-205403.log`; gate report: `outputs/EXP011/gates/main/`.
-- The first four jobs record commit `e20f49a`; jobs that start later record the commit of this handoff or a later
-  one. Between them only documentation, the analysis module, tests and scripts changed; nothing under
-  `src/qguided_rtc/{execution,guidance,evaluation}` or `configs/`
-  (`git diff e20f49a..HEAD --stat -- src/qguided_rtc/execution src/qguided_rtc/guidance src/qguided_rtc/evaluation configs` is empty).
 
-To finish EXP011 after the sweep ends (on the V100 server):
+What a follow-up has to take into account (K59, K62, K66):
+
+- With a delay of about 20 steps every chunk at s = 10 is late; the robot re-plans every 21.1–21.7 steps at s = 10
+  and every 28.0–28.1 steps at s = 25, and a chunk executes 20.2–20.5 and 25.0 actions. The comparison of the two
+  horizons is a comparison of 21 against 28 steps, for every β and for naive async.
+- 3–5 % of the executed actions lie in the frozen region, the part of the chunk β tightens most. Above β = 3 the
+  jump at a chunk switch does not fall (0.42 / 0.43 / 0.46 at β = 3 / 5 / 10).
+- The latency level differs between rollout jobs (one condition on one suite): median 943–1,036 ms, steady inside a
+  job, and 1,000 ms is the boundary between d = 20 and d = 21. The cause is not known; on the A6000 server the chunk
+  latency was found to depend on the CPU placement of the process (K65), which was not recorded on the V100. The
+  analysis reports the latency of every job next to its successes (section 14 of the tables, figure 14). Differences
+  of a few points between two conditions on a suite cannot be separated from it.
+- The effect of β on the actions was measured with the latency fixed (fixed-delay rollouts, same-input probe). For
+  success no fixed-delay control exists.
+
+To regenerate the report (the runs of EXP011 and EXP010's `naive_s*` / `rtc_s*` have to be under `outputs/`):
 
 ```bash
 source scripts/setup/env.sh
-python -m qguided_rtc.analysis.rtc_guidance_strength                   # gate of the main run, tables, figures 1-13
+python -m qguided_rtc.analysis.rtc_guidance_strength                   # gate of the main run, tables, figures 1-14
 python -m qguided_rtc.analysis.rtc_guidance_strength --source verify   # the measured-latency verify run
-bash scripts/experiments/run_exp011_comparison_videos.sh               # CPU only
-# then: experiments/EXP011_*/README.md (the report: 12 items and the four research questions of D59),
-# experiments/registry.yaml (status, main sweep id), docs/research_log.md, README.md, this file
+bash scripts/experiments/run_exp011_comparison_videos.sh               # CPU only, 168 videos
 ```
 
-Structural facts that the report must take into account (K59, K62; from EXP010's β = 5 runs):
-
-- With a delay of about 20 steps every chunk at s = 10 is late; the robot re-plans every 21.1 steps at s = 10 and
-  every 28.1 steps at s = 25, and a chunk executes 20.2 and 25.0 actions. The comparison of the two horizons is a
-  comparison of 21 against 28 steps, and of which RTC region the executed actions come from (s = 10: 47 %
-  intermediate, 49 % new; s = 25: 16 %, 81 %).
-- The mean latency (about 985 ms) sits on the boundary between d = 20 and d = 21 (1,000 ms), and jobs differ by
-  about ±2 %; small differences between conditions cannot be separated from that.
-
-**EXP011 must be finished on the V100 server.** Its six new conditions are compared with EXP010's β = 5 runs, which
-were measured with the V100's latency. A remaining job run on another GPU would have another delay and could not be
-paired with them.
+EXP011 was run and finished on the V100 server. Its six new conditions are compared with EXP010's β = 5 runs, which
+were measured with the V100's latency; a run of the same conditions on another GPU has another delay and is another
+experiment (section 14).
 
 ## 9. What changes on other hardware
 
@@ -441,7 +460,9 @@ Before the LIBERO study, a value-guided RTC ("VG-RTC") was built in the Kinetix 
 
 ## 13. Open items
 
-- EXP011: main sweep running; analysis, videos and report to follow (section 8).
+- EXP011 is completed. Not run: its conditions at a fixed delay on the full benchmark, which would separate β from
+  the latency level of a job (EXP011 README, sections 9 and 14). Whether to run it is the project lead's decision; a
+  fixed delay does not depend on the GPU (section 9), so it can run on either server.
 - Reproduction of EXP000, EXP002, EXP006, EXP007 and EXP011 on the new server (section 14): not started.
 - The baseline designs (EXP000, EXP002, EXP006, EXP007) with the official checkpoint on the new server (section
   14.6): requested by the project lead on 2026-12-03, not specified in detail, not started.

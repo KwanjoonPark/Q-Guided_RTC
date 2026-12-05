@@ -177,11 +177,16 @@ reused. Field definitions: `docs/experiment_protocol.md`.
   window 0–9 lies before the chunk's start index 20–26). A hard mask with the window moved to the executed indices
   raises that to 79–89 % under RTC but not success (QGF 39.0 / 38.0 %, AGF 43.2 / 40.8 %). QGF's extra 250–350 ms
   per chunk causes underflow in naive async and RTC; whether that causes its drop is a hypothesis.
-- **EXP011 (Phase 2): RTC guidance strength ablation — running since 2026-12-03** —
+- **EXP011 (Phase 2): RTC guidance strength ablation — completed 2026-12-06** —
   `experiments/EXP011_rtc_guidance_strength_ablation/README.md`. RTC-Identity with max guidance weight β = 1, 3, 10
   at s = 10 / 25 (2,400 episodes); β = 5 is EXP010's RTC condition, EXP010's naive async the reference. β is the upper
   bound of a flow-time dependent weight (the weight in 10 / 5 / 3 / 1 of the 10 flow steps for β = 1 / 3 / 5 / 10).
-  Pre-flight and both verify runs passed; results: TBD.
+  Success at β = 1 / 3 / 5 / 10: 39.0 / 41.8 / 42.5 / 42.5 % (s = 10) and 38.5 / 43.5 / 42.5 / 40.5 % (s = 25). No β
+  differs significantly from β = 5, and lowering β does not raise success. The horizon effect SR(s = 10) − SR(s = 25)
+  is +0.5 / −1.8 / 0.0 / +2.0 points: never different from 0 and not ordered by β. The jump at a chunk switch falls
+  from β = 1 to 3 (0.65 → 0.42) and not above, although the frozen prefix is matched ever more closely: only 3–5 % of
+  the executed actions lie in the frozen region. The latency level differs between rollout jobs (median
+  943–1,036 ms, around the boundary between 20 and 21 delay steps), so β and latency are not separated for success.
 
 ### Multi-arm evaluation (EXP002)
 
@@ -293,7 +298,7 @@ python -m qguided_rtc.analysis.rtc_guidance_strength                    # gate, 
 python -m qguided_rtc.analysis.rtc_guidance_strength --source verify
 ```
 
-Tables: `reports/tables/EXP011_*`; figures: `reports/figures/EXP011_fig1–13`; demo videos:
+Tables: `reports/tables/EXP011_*`; figures: `reports/figures/EXP011_fig1–14`; demo videos:
 `outputs/EXP011/demo_videos/<run>/<condition>/<suite>/`; comparison videos: `outputs/EXP011/comparison_videos/<set>/`
 (`scripts/experiments/run_exp011_comparison_videos.sh`).
 

@@ -830,3 +830,25 @@ Each entry: decision, alternatives considered, evidence. Newest last.
   window in which all eight jobs ran (EXP012 README) does not change the outcome (605 M spread 13.4 vs 16.6 ms). Delay
   under the load of eight unpinned jobs (median d): 450 M 7 (naive) / 8 (RTC-Identity), 605 M 13 / 14. The ideal-sync
   runs (EXP000, EXP002 reproductions, EXP013) run unpinned; started on 2026-12-05 after the project lead's go-ahead.
+
+## D66 — EXP011 completed: what was and was not done when the latency of the jobs turned out to differ (2026-12-06)
+
+- **No job was run again.** The first finished job of the main sweep (β = 1, s = 25, LIBERO-Long) had a median chunk
+  latency of 1,036 ms against 977 ms for EXP010's β = 5 job of the same suite. Results are never overwritten
+  (`AGENTS.md` rule 5), and repeating a job until its latency fits would be a selection of results. The sweep ran on
+  as launched; the difference is reported (K62; EXP011 README sections 6, 9 and 11).
+- **Per-job reporting added to the analysis** (`1617234`, while the sweep ran; rollout code and configs untouched):
+  latency, delay-step shares and successes of every rollout job, and the difference from the β = 5 job of the same
+  horizon and suite (tables section 14, figure 14).
+- **Two analyses were added after the results were seen** and are labelled exploratory in the tables and the report:
+  the rank correlation between a job's difference in delay and in successes from its β = 5 job (`56b160c`), and the
+  variation of the arm action at the end of failed episodes (`1a54383`), which answers the specification's question
+  whether a high β keeps a wrong motion going. Its threshold (0.2) was set by hand.
+- **No causal statement about β and success.** The specification says not to conclude causally if guidance strength
+  and latency are not separated; they are not (measured latency was required for the main run). The report states the
+  effect of β on the actions, which was measured at a fixed delay, and no effect of β on success.
+- **Not done, for the project lead to decide:** the six conditions and β = 5 at a fixed delay on the full benchmark
+  (2,800 episodes), the control that would separate β from the latency of a job. It is a new experiment, outside
+  EXP011's specification.
+- Figure 3 has two panels (all conditions; the RTC conditions alone with β as the marker shape) because the eight RTC
+  points lie within 0.26 units and 5 points of each other; figures 13 and 14 are supplementary to the twelve required.

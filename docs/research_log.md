@@ -557,3 +557,31 @@ between a measured A6000 series and fixed V100 delays is the project lead's (han
   experiment from its run directories, also while it runs; success time = action time + inference wait
   (`metrics.success_time`, protocol §7). Jobs started before it record `ade0629`, later ones `05ae163` or this docs
   commit; between them only analysis code and docs changed.
+
+## 2026-12-06 — EXP011 completed on the V100 server: RTC guidance strength
+
+- Main sweep 2026-12-03 20:54 – 2026-12-04 03:14: 24 jobs, 2,400 episodes, none failed; gate passed (settings differ
+  from EXP010's RTC runs in β only; first chunk = EXP010's in all 2,390 episodes with an identical initial
+  observation). Analysis, 168 comparison videos and the report on 2026-12-06 (the session that was to do it ended
+  before the sweep did). Report: `experiments/EXP011_rtc_guidance_strength_ablation/README.md`.
+- Success at β = 1 / 3 / 5 / 10: 39.0 / 41.8 / 42.5 / 42.5 % (s = 10), 38.5 / 43.5 / 42.5 / 40.5 % (s = 25); naive
+  async 38.5 / 34.8 %. No comparison with β = 5 is significant after Holm. Of 12 comparisons between two β one is
+  (β = 1 → 3 at s = 25, +5.0 points, Holm p 0.017).
+- Horizon effect SR(s = 10) − SR(s = 25): +0.5 / −1.8 / 0.0 / +2.0 points for β = 1 / 3 / 5 / 10, every interval and
+  every interaction with β = 5 includes 0. The hypothesis that weaker guidance brings back the gain at s = 10 is not
+  supported.
+- Actions: correction / base velocity 0.25 → 0.95 and frozen-prefix distance 0.60 → 0.03 from β = 1 to 10; boundary
+  jump 0.65 / 0.42 / 0.43 / 0.46. 3–5 % of the executed actions are in the frozen region (K66). Same-input probe:
+  pull of the executed actions towards the old plan 0.43 / 0.71 / 0.76 / 0.81.
+- Latency: steady inside a job, different between jobs (median 943–1,036 ms; K62 updated). The β = 1, s = 25 job of
+  LIBERO-Long was the slowest (1,036 ms, d ≥ 21 in 98 % of the chunks) and has 17 successes against 26–28 for
+  β = 3 / 5; 11 of the 20 successes behind the one significant comparison are from that suite. Exploratory: over the
+  24 new jobs, difference in delay against difference in successes from the β = 5 job, Spearman ρ = −0.38 (p = 0.07).
+  β and latency are not separated for success; no job was run again (D66).
+- Exploratory: failed episodes that end with a nearly constant arm action are far more frequent with RTC than with
+  naive async (13–31 % against 4–5 %; Object 29–69 %) and not more frequent at β = 10 than at β = 3 or 5.
+- Analysis changes on the way: per-job latency table and figure 14 (`1617234`), figure layout on the main data
+  (`cdbac16`), per-job success difference (`56b160c`), end of failed episodes (`1a54383`). The project lead pulled
+  the A6000 server's commits into this clone on 2026-12-06 (merge `ffdb450`); the unit tests pass on the merged tree
+  (182) and the regenerated EXP011 tables are identical.
+- Open, for the project lead: the β conditions at a fixed delay on the full benchmark.
